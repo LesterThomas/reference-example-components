@@ -217,6 +217,46 @@ test('Every operation on data needs a token, and the API description does not', 
   assert.equal((await call('GET', enforced + '/api-docs')).status, 200);
 });
 
+test('The entry point shows the operations that the token allows', async () => {
+  const shown = async (url, options) => {
+    const res = await call('GET', url, options);
+    assert.equal(res.status, 200, res.text);
+    const { self, ...links } = res.body._links;
+    assert.equal(self.title, 'Service Catalog Management');
+    return Object.entries(links).map(([name, { method }]) => [name, method]);
+  };
+  const names = async (...args) => (await shown(...args)).map(([name]) => name).sort();
+
+  for (const url of [enforced, enforced + '/']) {
+    const viewer = await shown(url, { roles: ['a-viewer'] });
+    assert.ok(viewer.every(([, method]) => method === 'GET'), JSON.stringify(viewer));
+    assert.deepEqual(viewer.map(([name]) => name).filter(name => name.startsWith('list')).sort(),
+      ['listServiceCandidate', 'listServiceCatalog', 'listServiceCategory', 'listServiceSpecification']);
+  }
+  const editor = await names(enforced, { roles: ['a-editor'] });
+  for (const name of ['createServiceCatalog', 'patchServiceCategory', 'deleteServiceSpecification', 'registerListener']) assert.ok(editor.includes(name), name);
+  assert.ok(!editor.some(name => /Job|^listenTo/.test(name)), editor.join());
+  assert.deepEqual(await names(enforced, { roles: ['job-viewer'] }), ['listImportJob', 'retrieveImportJob']);
+  assert.ok((await names(enforced, { roles: ['administrator'] })).includes('deleteServiceCatalog'));
+
+  assert.deepEqual(await names(enforced), []);
+  assert.deepEqual(await names(enforced, { roles: ['unknown'] }), []);
+  const bad = await call('GET', enforced, { bearer: await token(['administrator'], { expires: Math.floor(Date.now() / 1000) - 60 }) });
+  assert.equal(bad.status, 401);
+  assert.match(bad.headers.get('www-authenticate'), /invalid_token/);
+  assert.ok((await names(logged, { roles: ['a-viewer'] })).includes('listenToServiceCatalogCreateEvent'));
+
+  // What is shown is what the API then does
+  const everything = Object.values((await call('GET', logged)).body._links).slice(1).filter(({ href }) => !/\/(listener|hub)/.test(href));
+  for (const role of ['a-viewer', 'a-editor', 'job-viewer', 'administrator', 'catalog-only']) {
+    const offered = Object.values((await call('GET', enforced, { roles: [role] })).body._links).map(({ method, href }) => method + ' ' + href);
+    for (const { method, href } of everything) {
+      const { status } = await call(method, new URL(href.replace('{id}', 'none'), enforced).href, { roles: [role], body: method === 'GET' || method === 'DELETE' ? undefined : [] });
+      assert.equal(status !== 403, offered.includes(method + ' ' + href), `${role} ${method} ${href} ${status}`);
+    }
+  }
+});
+
 test('A valid token without a permission that applies gets a 403', async () => {
   for (const roles of [[], ['unknown'], ['no-limit'], ['empty-limit'], ['other-limit'], ['canvasRole'], ['job-viewer']]) {
     assert.equal((await call('GET', enforced + '/serviceCatalog', { roles })).status, 403, roles.join());

@@ -52,8 +52,8 @@ console.log('Adding entrypoint at:', basePath);
 app.use(authorization.middleware(basePath));
 
 // Create routes for entrypoint
-app.get(basePath, entrypointUtils.entrypoint);
-app.get(basePath + '/', entrypointUtils.entrypoint);
+app.get(basePath, authorization.entrypoint(basePath), entrypointUtils.entrypoint);
+app.get(basePath + '/', authorization.entrypoint(basePath), entrypointUtils.entrypoint);
 
 var expressAppConfig = oas3Tools.expressAppConfig(modifiedOasPath, options);
 var oasApp = expressAppConfig.getApp();

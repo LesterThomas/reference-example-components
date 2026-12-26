@@ -97,7 +97,7 @@ These files started as copies of the `templates/source/utils/` directory in the 
 | `operations.js` | `processAssignmentRules` |
 | `ruleUtils.js` | `validateRequest` |
 | `rules.js` | Schema rule definitions |
-| `entrypoint.js` | Middleware that returns a `_links` document at the API root |
+| `entrypoint.js` | Middleware that returns a `_links` document at the API root, with the operations that the caller may use |
 | `errorUtils.js` | `TError`, `TErrorEnum`, `sendError` |
 | `writer.js` | HTTP response helpers |
 | `downstreamAPI.js` | Helpers for calling dependent APIs |
@@ -125,6 +125,7 @@ The Service Catalog API can check every request against the roles in the caller'
 | A reference to a resource the caller cannot see | 400 |
 | The keys or the permission sets cannot be read | 503 |
 
+- The entry point, at the root of the API, lists only the operations that the caller's roles allow, so a role that can only read sees only GET operations. The hub is listed for roles that can change something, although a role that can only read may also register a listener. The listener operations are not listed. Without a token the entry point lists no operations, and an invalid token gets a 401. In the modes `off` and `log` it lists everything.
 - References to another organization's resources are left out of responses. A PATCH keeps the ones that the caller was not shown.
 - A resource created before it is linked to a catalog belongs to the organization of the role that created it. The database keeps this in `_organization`, which is never returned. A role for several organizations must say which one it means, through a parent category or `relatedParty`.
 - A resource that belongs to no organization, and anything from a downstream catalog, is only visible to roles for all organizations.
@@ -137,10 +138,12 @@ The Service Catalog API can check every request against the roles in the caller'
 The TMF672 API (`permissionspecapi`, whose source is in [`ProductCatalog`](../ProductCatalog/permissionSpecificationSetMicroservice/implementation/)) has the same three modes.
 
 - Only the role in the chart's `security.authorization.administratorRole` can change them, because whoever can change permission sets can give any role any access.
-- Other roles can read them with a permission that has the `function` `PermissionSpecificationSet` and the action `Read`. `ReadWrite` allows no more than that. These permissions take no limit: one that has a limit grants nothing.
+- Everyone can read the permission sets of their own roles. A list has only those sets, and any other set answers 404.
+- A role can read all of them with a permission that has the `function` `PermissionSpecificationSet` and the action `Read`. `ReadWrite` allows no more than that. These permissions take no limit: one that has a limit grants nothing.
 - With `enforce`, the Component declares this role and the Canvas role as static roles, because the job that creates the Canvas role has no token.
+- The entry point lists every operation for the administrator role, and only the GET operations for other roles. Otherwise it follows the same rules as the one of the Service Catalog API.
 - Registering a listener needs no token, because the Canvas registers one without it. Listeners are told the id, name and role of the set that changed, and not its permissions.
-- The Service Catalog API reads the permission sets on a second port, 8081, which needs no token and can only read. It has its own Service, and the gateway has no route to it.
+- The Service Catalog API reads the permission sets on a second port, 8081, which needs no token and can only read. It has its own Service, the gateway has no route to it, and a NetworkPolicy lets only the Service Catalog API connect to it. Other applications, such as the [user interface](../ServiceCatalogUI/), use the TMF672 API with the person's token.
 
 Other components use the same image. Without `AUTHORIZATION_MODE` it needs no token, as before.
 
@@ -155,7 +158,7 @@ The images are published to Docker Hub, in the `tmforumodacanvas` organization o
 
 | Image | Dockerfile |
 |-------|------------|
-| `lesterthomas/servicecatalogapi:1.0.2` | `svcatapi-dockerfile` |
+| `lesterthomas/servicecatalogapi:1.0.3` | `svcatapi-dockerfile` |
 | `lesterthomas/servicequalityapi:1.0.1` | `svcqualapi-dockerfile` |
 | `lesterthomas/processflowapi:1.0.1` | `procflowapi-dockerfile` |
 | `lesterthomas/servicecatalogmetrics:1.0.1` | `openMetricsMicroservice-dockerfile` |

@@ -3,9 +3,9 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
-import { accessOf } from '../server/access.js';
+import { accessInLinks, accessInSets } from '../server/access.js';
 import { createAuth } from '../server/auth.js';
-import { RESOURCE_TYPES, createHandler } from '../server/handler.js';
+import { RESOURCES, createHandler } from '../server/handler.js';
 
 const COMPONENT = 'r1-servicecatalogmanagement';
 const permission = (fn, action, ...organizations) => ({
@@ -14,23 +14,37 @@ const permission = (fn, action, ...organizations) => ({
     ? [{ name: 'organizationId', characteristicValueSpecification: organizations.map((value) => ({ value })) }] : undefined,
 });
 const SETS = [
-  { name: 'viewer', permissionSpecification: [permission('ServiceCatalog', 'Read', 'vodafone'), permission('ServiceCategory', 'Read')] },
+  { name: 'levels', permissionSpecification: [permission('ServiceLevelObjective', 'Read'), permission('ServiceLevelSpecification', 'Read', 'vodafone')] },
   { name: 'set', involvementRole: 'editor', permissionSpecification: [
-    permission('ServiceCatalog', 'ReadWrite', '*'), permission('ImportJob', 'ReadWrite'), permission('PermissionSpecificationSet', 'ReadWrite')] },
+    permission('ServiceCatalog', 'ReadWrite', '*'), permission('ServiceLevelObjective', 'ReadWrite'), permission('ServiceLevelSpecification', 'Read', '*')] },
 ];
-const access = (...roles) => accessOf(roles, SETS, RESOURCE_TYPES, 'boss');
 
-test('access follows the permission sets of the roles', () => {
+test('service levels follow the permission sets of the roles', () => {
+  const access = (...roles) => accessInSets(SETS, RESOURCES.quality, roles);
   expect(access()).toEqual({});
-  expect(access('viewer')).toEqual({ serviceCatalog: 'Read' }); // a category permission without a limit grants nothing
+  expect(access('levels')).toEqual({ serviceLevelObjective: 'Read' }); // service levels cannot be limited to an organization
   expect(access('set')).toEqual({}); // the role is the involvementRole
-  expect(access('viewer', 'editor')).toMatchObject({ serviceCatalog: 'ReadWrite', importJob: 'ReadWrite' });
+  expect(access('levels', 'editor')).toEqual({ serviceLevelObjective: 'ReadWrite', serviceLevelSpecification: 'Read' });
 });
 
-test('only the administrator role changes permission sets', () => {
-  expect(access('editor').permissionSpecificationSet).toBe('Read');
-  expect(access('boss')).toEqual({ permissionSpecificationSet: 'ReadWrite' });
+// The entry point of an API that offers these operations.
+const offers = (operations) => ({ _links: { self: { href: '/base/v4/' }, ...Object.fromEntries(operations.map((operation) => {
+  const [method, path] = operation.split(' ');
+  return [operation, { method, href: `/base/v4/${path}` }];
+})) } });
+
+test('other resources follow the operations in the entry point', () => {
+  const access = (...operations) => accessInLinks(offers(operations)._links, RESOURCES.catalog);
+  expect(access()).toEqual({});
+  expect(access('GET serviceCatalog', 'GET serviceCatalog/{id}', 'GET importJob', 'POST importJob', 'DELETE importJob/{id}', 'POST hub', 'GET hub'))
+    .toEqual({ serviceCatalog: 'Read', importJob: 'ReadWrite' });
 });
+
+const OFFERS = {
+  viewer: { catalog: ['GET serviceCatalog', 'GET serviceCatalog/{id}'] },
+  editor: { catalog: ['GET serviceCatalog', 'POST serviceCatalog', 'GET importJob', 'POST importJob'] },
+  boss: { permissions: ['POST permissionSpecificationSet'] },
+};
 
 // --- A stand-in for Keycloak and the component --------------------------------------------
 
@@ -51,11 +65,19 @@ beforeAll(async () => {
   keycloak = await listen(async (req, res) => {
     let body = '';
     for await (const chunk of req) body += chunk;
-    if (req.url === '/sets') {
-      res.writeHead(state.setsStatus);
-      return res.end(JSON.stringify(SETS));
+    const [, service, rest] = req.url.split('/');
+    if (['catalog', 'permissions'].includes(service) && (rest === '' || (rest === 'permissionSpecificationSet' && req.method === 'GET'))) {
+      // Like the component, this answers for the roles in the token
+      const token = req.headers.authorization;
+      state.accessReads.push([req.url, token]);
+      if (!token || state.rejects?.(token)) { res.writeHead(401); return res.end('{"message":"The access token has expired"}'); }
+      const { roles } = JSON.parse(Buffer.from(token.split('.')[1], 'base64url')).resource_access[COMPONENT];
+      res.writeHead(state.accessStatus);
+      return res.end(JSON.stringify(rest ? SETS.filter((set) => roles.includes(set.involvementRole || set.name))
+        : offers(['GET permissionSpecificationSet'].filter(() => service === 'permissions')
+          .concat(roles.flatMap((role) => OFFERS[role]?.[service] || [])))));
     }
-    if (req.url.startsWith('/catalog')) {
+    if (['catalog', 'quality', 'permissions'].includes(service)) {
       const token = req.headers.authorization;
       state.calls.push({ method: req.method, authorization: token, ...(body && { body }) });
       if (state.rejects?.(token)) {
@@ -80,16 +102,17 @@ beforeAll(async () => {
   const staticDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ui-'));
   ui = await listen((...args) => state.handler(...args));
   state = {};
+  const upstreams = { catalog: `${keycloak}/catalog`, quality: `${keycloak}/quality`, permissions: `${keycloak}/permissions` };
   open.makeHandler = () => createHandler({
-    component: COMPONENT, staticDir, basePath: '/ui', upstreams: { catalog: `${keycloak}/catalog`, quality: `${keycloak}/catalog`, permissions: `${keycloak}/catalog` },
+    component: COMPONENT, staticDir, basePath: '/ui', upstreams,
     auth: createAuth({
       issuer: 'http://keycloak.test/realms/r', internalUrl: `${keycloak}/realms/r`, clientId: 'ui', publicUrl: 'https://ui.test/', prefix: '/ui',
-      componentClientId: COMPONENT, administratorRole: 'boss', permissionsUrl: `${keycloak}/sets`, types: RESOURCE_TYPES,
+      componentClientId: COMPONENT, upstreams, resources: RESOURCES,
     }),
   });
 });
 beforeEach(() => {
-  state = { handler: open.makeHandler(), roles: ['viewer'], setsStatus: 200, expiresIn: 300, claims: {}, calls: [], tokenRequests: [] };
+  state = { handler: open.makeHandler(), roles: ['viewer'], accessStatus: 200, expiresIn: 300, claims: {}, calls: [], accessReads: [], tokenRequests: [] };
 });
 afterAll(() => open.forEach((server) => { server.closeAllConnections(); server.close(); }));
 
@@ -118,7 +141,7 @@ test('signs in with PKCE and keeps the tokens on the server', async () => {
   expect(state.tokenRequests[0]).toMatchObject({ host: 'keycloak.test', code: 'c', code_verifier: expect.any(String) });
 
   const config = await (await get('/config.json', session)).json();
-  expect(config).toEqual({ component: COMPONENT, signIn: 'https://ui.test/ui/auth/login', user: { name: 'Ann', access: { serviceCatalog: 'Read' } } });
+  expect(config).toEqual({ component: COMPONENT, signIn: 'https://ui.test/ui/auth/login', user: { name: 'Ann', access: { serviceCatalog: 'Read', permissionSpecificationSet: 'Read' } } });
   await get('/api/catalog/serviceCatalog', session, { headers: { Authorization: 'Bearer other' } });
   expect(state.calls).toEqual([{ method: 'GET', authorization: expect.stringMatching(/^Bearer x\./) }]);
 });
@@ -157,12 +180,38 @@ test('refuses what the role does not allow, before the component is called', asy
   expect((await get('/api/permissions/permissionSpecificationSet', boss, body)).status).toBe(200);
 });
 
-test('refuses everything while the permission sets cannot be read', async () => {
-  state.setsStatus = 500;
+test('refuses everything while the component does not say what is allowed', async () => {
+  state.accessStatus = 500;
   const { session } = await signIn();
   expect((await get('/api/catalog/serviceCatalog', session)).status).toBe(503);
-  state.setsStatus = 200;
+  state.accessStatus = 200;
   expect((await get('/api/catalog/serviceCatalog', session)).status).toBe(200);
+});
+
+test('asks the component what each person may do, with their token', async () => {
+  const { session } = await signIn();
+  const catalog = () => get('/api/catalog/serviceCatalog', session);
+  await Promise.all([catalog(), catalog()]);
+  expect(state.accessReads).toEqual([['/catalog/', state.calls[0].authorization]]); // once, and only from the API that is called
+
+  state.roles = ['editor'];
+  const editor = (await signIn()).session;
+  const accessOf = async (cookie) => (await (await get('/config.json', cookie)).json()).user.access;
+  expect(await accessOf(editor)).toEqual({
+    serviceCatalog: 'ReadWrite', importJob: 'ReadWrite', serviceLevelObjective: 'ReadWrite', serviceLevelSpecification: 'Read', permissionSpecificationSet: 'Read',
+  });
+  expect(await accessOf(session)).toEqual({ serviceCatalog: 'Read', permissionSpecificationSet: 'Read' });
+});
+
+test('asks to sign in again when the session ends while the component is asked', async () => {
+  state.expiresIn = 0;
+  const { session } = await signIn();
+  await setLetExpire(session, true);
+  Object.assign(state, { rejects: () => true, refuse: true });
+  const response = await get('/config.json', session);
+  expect(response.status).toBe(200);
+  expect((await response.json()).user).toBeUndefined();
+  expect((await get('/api/catalog/serviceCatalog', session)).status).toBe(401);
 });
 
 test('refreshes a token once, and ends the session when Keycloak refuses', async () => {
@@ -225,11 +274,11 @@ test('can let the component reject an expired token, and then renews it once and
   ]);
   expect(responses.map(({ status }) => status)).toEqual([200, 200]);
   expect(state.tokenRequests).toHaveLength(2);
-  expect(state.calls.filter((call) => call.body === body)).toHaveLength(2);
+  expect(state.calls.filter((call) => call.body === body)).toHaveLength(1); // the entry point rejected the token first
 
-  const calls = (await readLog(session)).entries.slice(3);
+  const calls = (await readLog(session)).entries.slice(2);
   const at = (text) => calls.findIndex((entry) => entry.text.includes(text));
-  expect(at('rejected the call: The access token has expired. Sent with token 1, which expired')).toBe(0);
+  expect(at('the entry point of the service catalog API: The access token has expired. Sent with token 1, which expired')).toBe(0);
   expect(at('replace token 1, which expired')).toBeGreaterThan(0);
   expect(at('Sent with token 2')).toBeGreaterThan(at('replace token 1'));
 });
@@ -241,17 +290,15 @@ test('goes back to early renewal when the component accepts an expired token', a
   await get('/api/catalog/serviceCatalog', session);
   const log = await readLog(session);
   expect(log.letExpire).toBe(false);
-  expect(log.entries.at(-1).text).toContain('not checking tokens');
+  expect(log.entries.filter(({ text }) => text.includes('not checking tokens'))).toHaveLength(1);
 });
 
 test('never sends an expired token to the service level API, which would not notice', async () => {
   state.roles = ['levels'];
-  SETS.push({ name: 'levels', permissionSpecification: [permission('ServiceLevelObjective', 'Read')] });
   state.expiresIn = 0;
   const { session } = await signIn();
   await setLetExpire(session, true);
   expect((await get('/api/quality/serviceLevelObjective', session)).status).toBe(200);
-  SETS.pop();
   expect(state.tokenRequests.at(-1).grant_type).toBe('refresh_token');
 });
 

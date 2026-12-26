@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
 import http from 'node:http';
 import https from 'node:https';
-import { accessOf, createSetReader } from './access.js';
-import { createLog, span } from './log.js';
+import { accessInLinks, accessInSets } from './access.js';
+import { createLog, reasonIn, sentWith, span } from './log.js';
 
 // Sign-in with Keycloak: OpenID Connect authorization code flow with PKCE. The tokens stay in
 // this server's memory. The browser only holds a cookie with a random session id.
@@ -12,6 +12,9 @@ const LOGIN_MS = 10 * 60 * 1000;
 const MAX_LOGINS = 1000;
 const REFRESH_BEFORE_MS = 30 * 1000;
 const TIMEOUT_MS = 10000;
+// How long the interface keeps what a person may do.
+const ACCESS_MS = 10 * 1000;
+const ACCESS_TIMEOUT_MS = 3000;
 // How long the log of a session that ended stays readable, so that the panel can show why.
 const ENDED_MS = 10 * 60 * 1000;
 // The component accepts a token for 5 seconds after it expires. Longer than this means that it does not check.
@@ -46,17 +49,30 @@ function claimsOf(token) {
  * @param {string} internalUrl - the realm as this server reaches it, if that differs
  * @param {string} publicUrl - where browsers reach this interface, without the base path
  * @param {string} componentClientId - the Keycloak client that holds the component's roles
- * @param {string} permissionsUrl - the permission sets, readable without a token
+ * @param {object} upstreams - the base URLs of the component's APIs: catalog, quality and permissions
+ * @param {object} resources - the types of resource in each of those APIs
  */
 export function createAuth({
-  issuer, internalUrl, clientId, clientSecret, publicUrl, prefix = '', componentClientId, administratorRole, permissionsUrl, types,
+  issuer, internalUrl, clientId, clientSecret, publicUrl, prefix = '', componentClientId, upstreams, resources,
 }) {
   const realm = issuer.replace(/\/+$/, '');
   const backChannel = (internalUrl || realm).replace(/\/+$/, '');
   const home = `${new URL(publicUrl).origin}${prefix}`;
   const redirectUri = `${home}/auth/callback`;
   const secure = home.startsWith('https:') ? '; Secure' : '';
-  const readSets = createSetReader(permissionsUrl);
+  const urlOf = (service) => upstreams[service].replace(/\/+$/, '');
+  const entryPoint = (service, name) => ({
+    url: `${urlOf(service)}/`, what: `the entry point of the ${name} API`,
+    accessIn: (answer) => accessInLinks(answer._links, resources[service]),
+  });
+  const accessSources = {
+    catalog: entryPoint('catalog', 'service catalog'),
+    permissions: entryPoint('permissions', 'permission'),
+    quality: {
+      url: `${urlOf('permissions')}/permissionSpecificationSet`, what: 'the permission sets of your roles, which cover service levels',
+      accessIn: (sets, roles) => accessInSets(sets, resources.quality, roles),
+    },
+  };
   const logins = new Map();
   const sessions = new Map();
   const loginPath = new URL(`${realm}/protocol/openid-connect/auth`).pathname;
@@ -117,7 +133,9 @@ export function createAuth({
     session.accessExpires = now + answer.expires_in * 1000;
     session.expires = now + (answer.refresh_expires_in || answer.expires_in) * 1000;
     const roles = claimsOf(answer.access_token).resource_access?.[componentClientId]?.roles;
+    const before = session.roles;
     session.roles = Array.isArray(roles) ? roles : [];
+    if (String(before) !== String(session.roles)) session.access = {};
   }
 
   const lifetimes = (session) => `Token ${session.token} is valid for ${span(session.accessExpires - Date.now())}, and the refresh token for ${span(session.expires - Date.now())}.`;
@@ -217,6 +235,69 @@ export function createAuth({
     return !session.ended;
   }
 
+  /** After the component rejected a token: true if there is a newer one to try with. */
+  async function renewAfter(session, rejectedToken) {
+    if (session.ended) return false;
+    if (session.accessToken !== rejectedToken) return true; // another request already did it
+    if (!session.letExpire && session.accessExpires > Date.now()) return false; // not rejected for its age
+    return renew(session);
+  }
+
+  /** Stops letting tokens expire if the component accepts them anyway. Otherwise a session could outlive Keycloak's. */
+  function accepted(session, sentLeft) {
+    if (!session.letExpire || sentLeft > -UNCHECKED_AFTER_MS) return false;
+    session.letExpire = false;
+    return true;
+  }
+
+  /** Reads what the person may do from the component, with their own token, and once more if only that token had expired. */
+  async function read(session, { url, what }, mayRetry = true) {
+    const { accessToken } = session;
+    const left = session.accessExpires - Date.now();
+    const sent = sentWith(session.token, left);
+    const call = { to: 'component', method: 'GET', path: new URL(url).pathname, started: Date.now() };
+    let response;
+    let text;
+    try {
+      response = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(ACCESS_TIMEOUT_MS) });
+      text = await response.text();
+    } catch (error) {
+      session.log.add({ ...call, result: 'No answer', rejected: true, text: `The interface could not read ${what}. ${sent}` });
+      throw error;
+    }
+    const { status } = response;
+    if (!response.ok) {
+      const reason = reasonIn(text).replace(/\.$/, '') || `status ${status}`;
+      session.log.add({ ...call, status, rejected: true, text: `The component rejected the call for ${what}: ${reason}. ${sent}` });
+      if (status === 401 && mayRetry && await renewAfter(session, accessToken)) return read(session, { url, what }, false);
+      throw new Error(`status ${status}`);
+    }
+    const unchecked = accepted(session, left) ? ' The component accepted it anyway, so it is not checking tokens. The interface renews them early again.' : '';
+    session.log.add({ ...call, status, text: `The interface read ${what}, to work out what you may do. ${sent}${unchecked}` });
+    return JSON.parse(text);
+  }
+
+  /** What a session may do with the resources of one of the component's APIs. Its requests share the answer for a while. */
+  async function accessToService(session, service) {
+    const source = accessSources[service];
+    const known = session.access[service];
+    if (!known || Date.now() > known.expires) {
+      const answer = read(session, source);
+      const entry = { answer, expires: Date.now() + ACCESS_MS };
+      session.access[service] = entry;
+      // A failed read is not kept.
+      answer.catch(() => { if (session.access[service] === entry) delete session.access[service]; });
+    }
+    try {
+      return source.accessIn(await session.access[service].answer, session.roles);
+    } catch (error) {
+      if (session.ended) throw new AuthError(401, 'Not signed in', 'Your sign-in has ended.');
+      console.error(`What a person may do could not be read from ${source.url}: ${error.message}`);
+      throw new AuthError(503, 'Permissions unavailable',
+        'What you may do could not be read from the component. This needs Service Catalog Management chart 1.0.11 or later.');
+    }
+  }
+
   /** What the log panel shows. It must not renew the token, or watching would keep a session alive. */
   function sendLog(req, res, query) {
     const session = sessions.get(cookiesOf(req)[SESSION_COOKIE]);
@@ -255,31 +336,14 @@ export function createAuth({
       return await renew(session) ? session : null;
     },
 
-    /** After the component rejected a token: true if there is a newer one to try with. */
-    async renewAfter(session, rejectedToken) {
-      if (session.ended) return false;
-      if (session.accessToken !== rejectedToken) return true; // another request already did it
-      if (!session.letExpire && session.accessExpires > Date.now()) return false; // not rejected for its age
-      return renew(session);
-    },
+    renewAfter,
+    accepted,
 
-    /** Stops letting tokens expire if the component accepts them anyway. Otherwise a session could outlive Keycloak's. */
-    accepted(session, sentLeft) {
-      if (!session.letExpire || sentLeft > -UNCHECKED_AFTER_MS) return false;
-      session.letExpire = false;
-      return true;
-    },
+    accessToService,
 
+    /** What a session may do with every type of resource. */
     async accessOf(session) {
-      let sets;
-      try {
-        sets = await readSets(session.log);
-      } catch (error) {
-        console.error(`The permission sets could not be read from ${permissionsUrl}: ${error.message}`);
-        throw new AuthError(503, 'Permissions unavailable',
-          'The permissions of your role could not be read. The component must be installed with its access checks on.');
-      }
-      return accessOf(session.roles, sets, types, administratorRole);
+      return Object.assign({}, ...await Promise.all(Object.keys(accessSources).map((service) => accessToService(session, service))));
     },
   };
 }

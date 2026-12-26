@@ -38,11 +38,18 @@ console.log('authorization: mode is ' + mode);
 const HUB_PATH = /^\/hub(\/|$)/;
 const LISTENER_PATH = /^\/listener\//;
 
-/** Finds out who is calling and what they may do, or throws the error to answer with. */
-async function authorize(req) {
+/** Finds out who is calling and what their roles grant. */
+async function identify(req) {
   const caller = await validateToken(req.headers.authorization);
   req.caller = caller;
-  const grants = await grantsFor(caller.roles);
+  return { caller, grants: await grantsFor(caller.roles) };
+}
+
+const actionOf = method => method.toUpperCase() === 'GET' ? 'Read' : 'ReadWrite';
+
+/** Finds out who is calling and what they may do, or throws the error to answer with. */
+async function authorize(req) {
+  const { caller, grants } = await identify(req);
   const denied = new TError(TErrorEnum.ACCESS_DENIED, 'Your roles do not allow this operation');
 
   if (HUB_PATH.test(req.swagger.apiPath)) {
@@ -50,8 +57,7 @@ async function authorize(req) {
     return { caller, grants };
   }
   const resource = getResponseType(req);
-  const action = req.method === 'GET' ? 'Read' : 'ReadWrite';
-  const organizations = grants.organizations(resource, action);
+  const organizations = grants.organizations(resource, actionOf(req.method));
   if (!organizations) throw denied;
   return { caller, grants, organizations, limited: organizations !== ALL_ORGANIZATIONS };
 }
@@ -67,17 +73,44 @@ function middleware(req, res, next) {
     if (enforcing) req.access = access;
     next();
   }, error => {
-    if (!(error instanceof TError)) {
-      console.log('authorization: error=' + error);
-      error = new TError(TErrorEnum.INTERNAL_SERVER_ERROR, 'The request could not be authorized');
-    }
-    log(req, 'refused with ' + error.statusCode() + ' (' + error.message + ')');
-    if (!enforcing) return next();
-    if (error.statusCode() === 401) {
-      res.setHeader('WWW-Authenticate', 'Bearer' + (error.code === TErrorEnum.MISSING_CREDENTIALS ? '' : ' error="invalid_token"'));
-    }
-    sendError(res, error);
+    refuse(req, res, error, next);
   });
+}
+
+/** Answers with the error, or only logs it and goes on if access is not enforced. */
+function refuse(req, res, error, next) {
+  if (!(error instanceof TError)) {
+    console.log('authorization: error=' + error);
+    error = new TError(TErrorEnum.INTERNAL_SERVER_ERROR, 'The request could not be authorized');
+  }
+  log(req, 'refused with ' + error.statusCode() + ' (' + error.message + ')');
+  if (!enforcing) return next();
+  if (error.statusCode() === 401) {
+    res.setHeader('WWW-Authenticate', 'Bearer' + (error.code === TErrorEnum.MISSING_CREDENTIALS ? '' : ' error="invalid_token"'));
+  }
+  sendError(res, error);
+}
+
+/**
+ * Middleware for the entry point of the API. It sets req.offers, a function that says whether to
+ * show an operation to the caller: the ones on resources that their roles allow, and the hub if
+ * they can change anything. Without a token there are none, and an invalid token is refused.
+ */
+function entrypoint(req, res, next) {
+  if (!enforcing) return next();
+  if (!req.headers.authorization) {
+    req.offers = () => false;
+    return next();
+  }
+  identify(req).then(({ grants }) => {
+    log(req, 'allowed');
+    req.offers = (path, method) => {
+      if (LISTENER_PATH.test(path)) return false;
+      if (HUB_PATH.test(path)) return grants.canWrite();
+      return Boolean(grants.organizations(getResponseType({ swagger: { operationPath: ['paths', path] } }), actionOf(method)));
+    };
+    next();
+  }).catch(error => refuse(req, res, error, next));
 }
 
 // Never logs the token, or the query, which can hold data
@@ -162,4 +195,4 @@ async function recipients(db, clients, type, doc) {
   return result;
 }
 
-module.exports = { middleware, isLimited, visibleTo, limitCriteria, redact, checkStored, checkPayload, subscriberOf, recipients };
+module.exports = { middleware, entrypoint, isLimited, visibleTo, limitCriteria, redact, checkStored, checkPayload, subscriberOf, recipients };

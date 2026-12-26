@@ -165,6 +165,18 @@ async function check() {
   same('vodafone-viewer is not told about the related partner specification', await related('vodafone-viewer'), []);
   same('both-viewer sees the related partner specification', await related('both-viewer'), [`${data.namePrefix}Partner Specification`]);
 
+  console.log('Which operations the entry point shows each user');
+  for (const user of data.users) {
+    const entry = await call('GET', `${CATALOG_URL}/`, { token: tokens[user.username] });
+    const shown = entry.status === 200 ? CATALOG_TYPES.filter(type => entry.body._links[`list${type}`]) : entry.status;
+    // A user with no role gets a 401 everywhere. Otherwise a list is shown if it answers.
+    const listed = CATALOG_TYPES.filter(type => typeof user.sees[type] !== 'number');
+    same(`${user.username} is shown the lists it can read`, shown, user.roles.length > 0 ? listed : 401);
+  }
+  const offers = async name => Object.entries((await call('GET', `${CATALOG_URL}/`, { token: as(name) })).body._links).filter(([key]) => key !== 'self');
+  same('partner-viewer is shown only GET operations', (await offers('partner-viewer')).filter(([, link]) => link.method !== 'GET'), []);
+  same('partner-editor is shown changes', (await offers('partner-editor')).some(([key]) => key === 'createServiceCatalog'), true);
+
   console.log('What each user may change in the catalogs');
   const change = async (name, target, expected) => answers(`${name} changes ${target}`, expected, 'PATCH', item(target).url,
     { token: as(name), body: { description: item(target).description } });
@@ -211,9 +223,13 @@ async function check() {
   for (const user of data.users) {
     const name = user.username.slice(data.rolePrefix.length);
     const refused = user.roles.length > 0 ? 403 : 401;
-    const reads = ['roles-viewer', 'roles-editor', 'roles-admin'].includes(name) ? 200 : refused;
-    await answers(`${name} lists the roles`, reads, 'GET', SETS, { token: as(name) });
-    await answers(`${name} gets one role`, reads, 'GET', `${SETS}/${own.id}`, { token: as(name) });
+    const readsAll = ['roles-viewer', 'roles-editor', 'roles-admin'].includes(name);
+    const readable = sets.filter(set => readsAll || user.roles.includes(set.name));
+    const list = await answers(`${name} lists the roles`, refused === 401 ? 401 : 200, 'GET', SETS, { token: as(name) });
+    if (refused !== 401) {
+      same(`${name} is shown the right roles`, named(list || [], data.rolePrefix).map(set => set.name).sort(), readable.map(set => set.name).sort());
+    }
+    await answers(`${name} gets one role`, refused === 401 ? 401 : readable.includes(own) ? 200 : 404, 'GET', `${SETS}/${own.id}`, { token: as(name) });
     if (name === 'roles-admin') continue;
     await answers(`${name} widens a role`, refused, 'PATCH', `${SETS}/${own.id}`,
       { token: as(name), body: { '@type': own['@type'], permissionSpecification: wider } });

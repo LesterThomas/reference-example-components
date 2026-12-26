@@ -11,8 +11,9 @@ const {TError, TErrorEnum, sendError} = require('./errorUtils');
  * without refusing anything, or "enforce".
  *
  * Only the role in AUTHORIZATION_ADMIN_ROLE can change permission sets, because whoever can
- * change them can give any role any access. Other roles can read them with a permission that
- * has the function PermissionSpecificationSet and the action Read or ReadWrite.
+ * change them can give any role any access. Everyone can read the sets of their own roles, and
+ * a permission with the function PermissionSpecificationSet and the action Read or ReadWrite
+ * allows reading them all.
  */
 const RESOURCE = 'PermissionSpecificationSet';
 const MODES = ['off', 'log', 'enforce'];
@@ -65,7 +66,22 @@ function allowsReading(permission) {
   return (permission.specificationCharacteristic || []).length === 0;
 }
 
-async function authorize(req) {
+/** The path of the permission sets, or of one of them. */
+function isPermissionSets(path, basePath) {
+  const collection = basePath + '/permissionSpecificationSet';
+  return path === collection || path.startsWith(collection + '/');
+}
+
+/** Finds the sets of these roles. A set without an involvementRole is for the role with its name. */
+function setsOf(roles) {
+  return { $or: [
+    { involvementRole: { $in: roles } },
+    { involvementRole: { $in: [null, ''] }, name: { $in: roles } } // null also matches a set that has none
+  ] };
+}
+
+/** Throws if the request is not allowed. Sets req.ownSetsOnly if the caller may only read their own roles' sets. */
+async function authorize(req, basePath) {
   const caller = await validateToken(req.headers.authorization);
   req.caller = caller;
   if (adminRole && caller.roles.includes(adminRole)) return;
@@ -76,16 +92,19 @@ async function authorize(req) {
   let sets;
   try {
     const db = await mongoUtils.connect();
-    sets = await db.collection(RESOURCE).find({
-      $or: [{ involvementRole: { $in: caller.roles } }, { name: { $in: caller.roles } }]
-    }).toArray();
+    sets = await db.collection(RESOURCE).find(setsOf(caller.roles)).toArray();
   } catch (error) {
     console.error('authorization: could not read the permission sets: ' + error);
     throw new TError(TErrorEnum.SERVICE_UNAVAILABLE, 'The permissions of the role could not be read');
   }
-  const permitted = sets.filter(set => caller.roles.includes(set.involvementRole || set.name))
-    .some(set => (set.permissionSpecification || []).some(allowsReading));
-  if (!permitted) throw denied;
+  if (sets.some(set => (set.permissionSpecification || []).some(allowsReading))) return;
+  if (!isPermissionSets(pathOf(req), basePath)) throw denied;
+  req.ownSetsOnly = true;
+}
+
+/** Limits a database query to the sets that the caller may read. */
+function readable(req, criteria) {
+  return enforcing && req.ownSetsOnly ? { $and: [criteria, setsOf(req.caller.roles)] } : criteria;
 }
 
 /** Middleware for the public port. It must come before everything that reads or changes data. */
@@ -93,30 +112,57 @@ function middleware(basePath) {
   return (req, res, next) => {
     if (mode === 'off' || isOpen(req, basePath)) return next();
 
-    authorize(req).then(() => {
-      log(req, 'allowed');
+    authorize(req, basePath).then(() => {
+      log(req, req.ownSetsOnly ? 'allowed for the sets of the caller\'s own roles' : 'allowed');
       next();
     }, error => {
-      if (!(error instanceof TError)) {
-        console.error('authorization: error=' + error);
-        error = new TError(TErrorEnum.INTERNAL_SERVER_ERROR, 'The request could not be authorized');
-      }
-      log(req, 'refused with ' + error.status + ' (' + error.message + ')');
-      if (!enforcing) return next();
-      if (error.status === 401) {
-        res.setHeader('WWW-Authenticate', 'Bearer' + (req.headers.authorization ? ' error="invalid_token"' : ''));
-      }
-      sendError(res, error);
+      refuse(req, res, error, next);
     });
+  };
+}
+
+/** Answers with the error, or only logs it and goes on if access is not enforced. */
+function refuse(req, res, error, next) {
+  if (!(error instanceof TError)) {
+    console.error('authorization: error=' + error);
+    error = new TError(TErrorEnum.INTERNAL_SERVER_ERROR, 'The request could not be authorized');
+  }
+  log(req, 'refused with ' + error.status + ' (' + error.message + ')');
+  if (!enforcing) return next();
+  if (error.status === 401) {
+    res.setHeader('WWW-Authenticate', 'Bearer' + (req.headers.authorization ? ' error="invalid_token"' : ''));
+  }
+  sendError(res, error);
+}
+
+/**
+ * Middleware for the entry point of the API. It sets req.offers, a function that says whether to
+ * show an operation to the caller: everything to the administrator role, and reading to others,
+ * who can all read the sets of their own roles. Without a token there are none, and an invalid
+ * token is refused.
+ */
+function entrypoint(basePath) {
+  return (req, res, next) => {
+    if (!enforcing) return next();
+    if (!req.headers.authorization) {
+      req.offers = () => false;
+      return next();
+    }
+    validateToken(req.headers.authorization).then(caller => {
+      req.caller = caller;
+      log(req, 'allowed');
+      const administrator = Boolean(adminRole) && caller.roles.includes(adminRole);
+      req.offers = (path, method) => (administrator ? !path.startsWith('/listener/')
+        : method.toUpperCase() === 'GET' && isPermissionSets(basePath + path, basePath));
+      next();
+    }).catch(error => refuse(req, res, error, next));
   };
 }
 
 /** Middleware for the internal port, which can only read permission sets. */
 function internalOnly(basePath) {
-  const collection = basePath + '/permissionSpecificationSet';
   return (req, res, next) => {
-    const path = pathOf(req);
-    if (req.method === 'GET' && (path === collection || path.startsWith(collection + '/'))) return next();
+    if (req.method === 'GET' && isPermissionSets(pathOf(req), basePath)) return next();
     sendError(res, new TError(TErrorEnum.RESOURCE_NOT_FOUND, 'This port can only read permission sets'));
   };
 }
@@ -146,4 +192,4 @@ function eventContent(event) {
   return result;
 }
 
-module.exports = { middleware, internalOnly, eventContent };
+module.exports = { middleware, entrypoint, internalOnly, readable, eventContent };

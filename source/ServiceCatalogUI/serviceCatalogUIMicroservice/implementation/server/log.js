@@ -11,6 +11,19 @@ export function span(ms) {
   return parts.filter(([value]) => value).map(([value, unit]) => `${value} ${unit}`).join(' ');
 }
 
+/** Which token went with a call, and how long it had left. */
+export function sentWith(token, left) {
+  return `Sent with token ${token}, ${left > 0 ? `valid for another ${span(left)}` : `which expired ${span(-left)} ago`}.`;
+}
+
+/** The component's own explanation of an error, from the start of its answer. */
+export function reasonIn(text) {
+  try {
+    const { message, reason } = JSON.parse(text);
+    return String(message || reason || '').slice(0, 300);
+  } catch { return ''; }
+}
+
 export function createLog() {
   let entries = [];
   let lastId = 0;

@@ -2,7 +2,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createAuth } from './auth.js';
-import { RESOURCE_TYPES, createHandler } from './handler.js';
+import { RESOURCES, createHandler } from './handler.js';
 
 const release = process.env.CATALOG_RELEASE_NAME || 'r1';
 const component = process.env.CATALOG_COMPONENT_NAME || `${release}-servicecatalogmanagement`;
@@ -31,10 +31,8 @@ if (issuer) {
     publicUrl: process.env.PUBLIC_URL,
     prefix: basePath.replace(/^\/*|\/*$/g, '').replace(/^(?=.)/, '/'),
     componentClientId: process.env.CATALOG_CLIENT_ID || component,
-    administratorRole: process.env.ADMINISTRATOR_ROLE || 'permissionsAdministrator',
-    permissionsUrl: process.env.PERMISSIONS_INTERNAL_URL
-      || `http://${release}-permissionspecapi-internal:8081/${component}/rolesAndPermissionsManagement/v5/permissionSpecificationSet`,
-    types: RESOURCE_TYPES,
+    upstreams,
+    resources: RESOURCES,
   });
 }
 

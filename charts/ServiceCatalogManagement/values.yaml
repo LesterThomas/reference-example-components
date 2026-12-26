@@ -55,7 +55,7 @@ security:
     clientId: ""
     # The value that the "aud" claim must contain. Defaults to clientId.
     audience: ""
-    # The only role that may change the permission sets in the TMF672 API. It can always read them
+    # The only role that may change the permission sets in the TMF672 API. It can always read them all
     administratorRole: permissionsAdministrator
 
 mongodb:
@@ -63,8 +63,8 @@ mongodb:
   database: tmf
 
 svcatapi:
-  image: lesterthomas/servicecatalogapi:1.0.2
-  versionLabel: servicecatalogapi-1.0.2
+  image: lesterthomas/servicecatalogapi:1.0.3
+  versionLabel: servicecatalogapi-1.0.3
   otlp:
     console:
       enabled: false
@@ -105,8 +105,8 @@ partyrole:
   versionLabel: partyroleapi-1.0.1
 
 permissionspec:
-  image: lesterthomas/permissionspecapi:1.0.2
-  versionLabel: permissionspecapi-1.0.1
+  image: lesterthomas/permissionspecapi:1.0.3
+  versionLabel: permissionspecapi-1.0.3
   enabled: true
 
 canvasinfo:

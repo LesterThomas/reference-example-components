@@ -5,6 +5,7 @@ const uuid = require('uuid');
 
 const mongoUtils = require('../utils/mongoUtils');
 const swaggerUtils = require('../utils/swaggerUtils');
+const authorization = require('../utils/authorization');
 const notificationUtils = require('../utils/notificationUtils');
 
 const {TError, TErrorEnum, sendError} = require('../utils/errorUtils');
@@ -114,6 +115,7 @@ exports.listPermissionSpecificationSet = function(req, res, next, fields, offset
   console.log("Parameters - fields:", fields, "offset:", offset, "limit:", limit, "before:", before, "after:", after, "name:", name, "description:", description, "involvementRole:", involvementRole, "sort:", sort, "filter:", filter);
   
   const query = mongoUtils.getMongoQuery(req);
+  query.criteria = authorization.readable(req, query.criteria);
   
   const internalError = new TError(TErrorEnum.INTERNAL_SERVER_ERROR, "Internal database error");
   console.log("listPermissionSpecificationSet: MongoDB query=" + util.inspect(query, {depth: null}));
@@ -222,6 +224,7 @@ exports.patchPermissionSpecificationSet = function(req, res, next, body, fields,
 exports.retrievePermissionSpecificationSet = function(req, res, next, fields, id) {
   const query = mongoUtils.getMongoQuery(req);
   query.criteria.id = id;
+  query.criteria = authorization.readable(req, query.criteria);
 
   const internalError = new TError(TErrorEnum.INTERNAL_SERVER_ERROR, "Internal database error");
 

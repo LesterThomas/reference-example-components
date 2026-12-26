@@ -68,12 +68,6 @@ spec:
         - name: CATALOG_CLIENT_ID
           value: {{ . | quote }}
         {{- end }}
-        - name: ADMINISTRATOR_ROLE
-          value: {{ .Values.signIn.administratorRole | quote }}
-        {{- with .Values.catalog.urls.permissionsInternal }}
-        - name: PERMISSIONS_INTERNAL_URL
-          value: {{ . | quote }}
-        {{- end }}
         {{- end }}
         {{- with .Values.basePath }}
         - name: BASE_PATH
