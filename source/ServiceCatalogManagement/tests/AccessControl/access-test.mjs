@@ -319,7 +319,15 @@ async function cleanup() {
   sets.sort((a, b) => a.name.endsWith('catalog-admin') - b.name.endsWith('catalog-admin'));
   for (const { id } of sets) await must(204, 'DELETE', `${SETS}/${id}`, { token: administrator });
 
-  for (const { name } of data.permissionSets) await kc('DELETE', `/clients/${client.id}/roles/${name}`, undefined, [204, 404]);
+  // The Canvas deletes these roles too when it hears that the sets are gone. If both do it at the
+  // same moment, Keycloak answers 500, so look again until there are none left.
+  const roles = `/clients/${client.id}/roles`;
+  const remaining = async () => named(await kc('GET', roles), data.rolePrefix);
+  for (let attempt = 1; (await remaining()).length > 0; attempt++) {
+    if (attempt > 5) throw new Error('Keycloak did not delete the test roles. Run cleanup again.');
+    if (attempt > 1) await sleep(1000);
+    for (const { name } of await remaining()) await kc('DELETE', `${roles}/${name}`, undefined, [204, 404, 500]);
+  }
   for (const username of [...data.users.map(user => user.username), data.administrator]) {
     const [user] = await kc('GET', `/users?exact=true&username=${username}`);
     if (user) await kc('DELETE', `/users/${user.id}`);
