@@ -98,7 +98,7 @@ The interface is then at `http://localhost:8080`. While changing the pages, keep
 
 ## Building the Docker image
 
-The [Build Component Images](../../.github/workflows/build-images.yml) workflow builds `tmforumodacanvas/servicecatalogui` from `svcatui-dockerfile`. To publish a change, bump the image's `version` in [`dockerbuild-config.yaml`](../../dockerbuild-config.yaml) and in the chart's `values.yaml`. To build it locally, run this from the repository root:
+The [Build Component Images](../../.github/workflows/build-images.yml) workflow builds `lesterthomas/servicecatalogui` from `svcatui-dockerfile`. To publish a change, bump the image's `version` in [`dockerbuild-config.yaml`](../../dockerbuild-config.yaml) and in the chart's `values.yaml`. To build it locally, run this from the repository root:
 
 ```bash
 python scripts/images.py build servicecatalogui

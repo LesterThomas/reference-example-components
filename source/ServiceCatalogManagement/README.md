@@ -100,16 +100,17 @@ These files started as copies of the `templates/source/utils/` directory in the 
 
 ## Building Docker images
 
-The images are published to the `tmforumodacanvas` Docker Hub organization by the
+The images are published to Docker Hub, in the `tmforumodacanvas` organization or the personal
+`lesterthomas` account, by the
 [Build Component Images](../../.github/workflows/build-images.yml) workflow, which reads
 [`dockerbuild-config.yaml`](../../dockerbuild-config.yaml):
 
 | Image | Dockerfile |
 |-------|------------|
-| `tmforumodacanvas/servicecatalogapi:1.0.1` | `svcatapi-dockerfile` |
-| `tmforumodacanvas/servicequalityapi:1.0.1` | `svcqualapi-dockerfile` |
-| `tmforumodacanvas/processflowapi:1.0.1` | `procflowapi-dockerfile` |
-| `tmforumodacanvas/servicecatalogmetrics:1.0.1` | `openMetricsMicroservice-dockerfile` |
+| `lesterthomas/servicecatalogapi:1.0.1` | `svcatapi-dockerfile` |
+| `lesterthomas/servicequalityapi:1.0.1` | `svcqualapi-dockerfile` |
+| `lesterthomas/processflowapi:1.0.1` | `procflowapi-dockerfile` |
+| `lesterthomas/servicecatalogmetrics:1.0.1` | `openMetricsMicroservice-dockerfile` |
 | `tmforumodacanvas/servicecatalogmcp:1.0.1` | `svcatmcp-dockerfile` |
 | `tmforumodacanvas/servicecataloginitialization:1.0.0` | `svcatinit-dockerfile` |
 | `tmforumodacanvas/servicecatalogmanagement-roleinitialization:1.0.0` | `roleinit-dockerfile` |
