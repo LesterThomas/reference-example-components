@@ -36,6 +36,14 @@ To uninstall the chart:
 | TMFC008 Service Inventory | `serviceinventory` | [charts/ServiceInventory](charts/ServiceInventory/) | [source/ServiceInventory](source/ServiceInventory/) |
 | TMFC028 Party Management | `partymanagement` | [charts/PartyManagement](charts/PartyManagement/) | [source/PartyManagement](source/PartyManagement/) |
 
+## User interfaces
+
+These charts are ordinary Helm charts, not ODA Components. Each one is installed next to the component it works with.
+
+| User interface | Chart name | Chart | Source |
+|----------------|------------|-------|--------|
+| Service Catalog UI, for TMFC006 Service Catalog Management | `servicecatalogui` | [charts/ServiceCatalogUI](charts/ServiceCatalogUI/) | [source/ServiceCatalogUI](source/ServiceCatalogUI/) |
+
 
 ## Optional Features
 
