@@ -13,7 +13,7 @@ This is the Node.js reference implementation of the [TMFC006 Service Catalog Man
 | `serviceCatalogInitializationMicroservice/` | Registers the metrics microservice as a hub listener on first deploy |
 | `openMetricsMicroservice/` | Prometheus/OpenMetrics endpoint that counts business events |
 | `MCPServerMicroservice/` | Python/FastMCP server exposing the Service Catalog API as tools for AI agents |
-| `tests/` | API tests, run against a real MongoDB |
+| `tests/` | API and access tests, run against a real MongoDB |
 | `tests/VodafoneAndPartner/` | Postman collections that load and remove sample Vodafone and partner catalogs |
 | `svcatapi-dockerfile` | Dockerfile for the Service Catalog API microservice |
 | `svcqualapi-dockerfile` | Dockerfile for the Service Quality Management API microservice |
@@ -39,7 +39,7 @@ The microservices interact as follows:
 
 6. **roleInitializationMicroservice** runs once as a Kubernetes Job on startup. It POSTs an initial `canvasRole` to either the TMF672 PermissionSpecificationSet API or the TMF669 PartyRole API depending on the `USE_PERMISSION_SPEC` environment variable.
 
-7. **MCPServerMicroservice** (optional) is a Python/FastMCP server that wraps the TMF633 Service Catalog API. It exposes tools for AI agents to perform CRUD operations on Service Catalog resources. Each tool carries MCP annotations: the `*_get` tools are read-only, the `*_update` and `*_delete` tools are destructive, and the `*_create` tools are non-destructive writes. The `*_update` and `*_delete` descriptions tell the agent to ask the user which resource is meant when it is not clear. This needs `mcp` 1.8.0 or later and below 2.
+7. **MCPServerMicroservice** (optional) is a Python/FastMCP server that wraps the TMF633 Service Catalog API. It exposes tools for AI agents to perform CRUD operations on Service Catalog resources. Each tool carries MCP annotations: the `*_get` tools are read-only, the `*_update` and `*_delete` tools are destructive, and the `*_create` tools are non-destructive writes. The `*_update` and `*_delete` descriptions tell the agent to ask the user which resource is meant when it is not clear. This needs `mcp` 1.10.0 or later and below 2. The server passes the caller's `Authorization` header on to the API, so a tool call returns and changes only what the caller's own roles allow.
 
 8. **MongoDB** is a shared document store used by all API microservices.
 
@@ -78,7 +78,7 @@ The microservices interact as follows:
 
 ### Shared utilities (`utils/`)
 
-These files started as copies of the `templates/source/utils/` directory in the `create-oda-component` skill. `writeResource.js` was added in this component, and `mongoUtils.js`, `notificationUtils.js`, `swaggerUtils.js`, `listResource.js` and `operations.js` have fixes that the skill's copies do not have:
+These files started as copies of the `templates/source/utils/` directory in the `create-oda-component` skill. `writeResource.js` was added in this component, `authorization.js`, `accessToken.js`, `rolePermissions.js` and `organizationScope.js` too, and `mongoUtils.js`, `notificationUtils.js`, `swaggerUtils.js`, `listResource.js`, `retrieveResource.js`, `errorUtils.js` and `operations.js` have changes that the skill's copies do not have:
 
 | File | Purpose |
 |---|---|
@@ -88,6 +88,10 @@ These files started as copies of the `templates/source/utils/` directory in the 
 | `listResource.js` | Generic list (GET collection) with filtering and field selection |
 | `retrieveResource.js` | Generic retrieve (GET by id) |
 | `writeResource.js` | Generic create, patch and delete, which also publish the event |
+| `authorization.js` | Middleware and checks for role-based access, see below |
+| `accessToken.js` | Validates a Keycloak access token and reads its roles |
+| `rolePermissions.js` | Looks up what a role may do in the TMF672 permission sets |
+| `organizationScope.js` | Works out which organization each resource belongs to |
 | `operationsUtils.js` | `traverse`, `processCommonAttributes`, `addHref` |
 | `operations.js` | `processAssignmentRules` |
 | `ruleUtils.js` | `validateRequest` |
@@ -98,6 +102,34 @@ These files started as copies of the `templates/source/utils/` directory in the 
 | `downstreamAPI.js` | Helpers for calling dependent APIs |
 | `instrumentationUtil.js` | OpenTelemetry instrumentation setup |
 
+## Role-based access
+
+The Service Catalog API can check every request against the roles in the caller's token. The chart's `security.authorization.mode` sets `AUTHORIZATION_MODE`: `off` (the default), `log` or `enforce`. The [chart README](../../charts/ServiceCatalogManagement/README.md#role-based-access) says how to turn it on and what it does not cover yet.
+
+1. **Token.** The signature, issuer, expiry and audience are checked with the issuer's public keys. The roles are the ones under `resource_access.<client id>.roles`.
+2. **Permissions.** Each role is the `involvementRole` of a TMF672 `PermissionSpecificationSet`. `function` is a resource's class name and `action` is `Read` or `ReadWrite`. Permissions on catalogs, categories, candidates and specifications need a characteristic named `organizationId`, with the ids of the organizations the role covers or `*` for all. A permission with no limit, or with one the component does not know, grants nothing. Several roles are combined. Answers are kept for 10 seconds.
+3. **Organization.** A catalog belongs to the organization in its `relatedParty` that has the role `Owner` and the `@referredType` `Organization`. TMF633 v4 has no `relatedParty` on categories and candidates, so they belong to the organization of the catalog that contains them, and so do the specifications of those candidates. A specification can also name its own owner.
+
+```json
+"relatedParty": [{ "id": "example-partner", "name": "Example Partner Ltd", "role": "Owner", "@referredType": "Organization" }]
+```
+
+| Case | Response |
+|---|---|
+| No token, or one that is invalid, expired or for another audience | 401 |
+| No role that allows the operation | 403 |
+| A list | 200 with only the permitted resources, and `X-Total-Count` for those |
+| A resource of another organization | 404 |
+| A change to a resource that another organization's catalog also contains | 403 |
+| A reference to a resource the caller cannot see | 400 |
+| The keys or the permission sets cannot be read | 503 |
+
+- References to another organization's resources are left out of responses. A PATCH keeps the ones that the caller was not shown.
+- A resource created before it is linked to a catalog belongs to the organization of the role that created it. The database keeps this in `_organization`, which is never returned. A role for several organizations must say which one it means, through a parent category or `relatedParty`.
+- A resource that belongs to no organization, and anything from a downstream catalog, is only visible to roles for all organizations.
+- A hub listener receives only the events that the roles of whoever registered it may read. Listeners registered while access was not enforced receive nothing until they are registered again.
+- Import and export jobs belong to no organization. Permissions on them take no limit, and show every job.
+
 ## Building Docker images
 
 The images are published to Docker Hub, in the `tmforumodacanvas` organization or the personal
@@ -107,11 +139,11 @@ The images are published to Docker Hub, in the `tmforumodacanvas` organization o
 
 | Image | Dockerfile |
 |-------|------------|
-| `lesterthomas/servicecatalogapi:1.0.1` | `svcatapi-dockerfile` |
+| `lesterthomas/servicecatalogapi:1.0.2` | `svcatapi-dockerfile` |
 | `lesterthomas/servicequalityapi:1.0.1` | `svcqualapi-dockerfile` |
 | `lesterthomas/processflowapi:1.0.1` | `procflowapi-dockerfile` |
 | `lesterthomas/servicecatalogmetrics:1.0.1` | `openMetricsMicroservice-dockerfile` |
-| `tmforumodacanvas/servicecatalogmcp:1.0.1` | `svcatmcp-dockerfile` |
+| `lesterthomas/servicecatalogmcp:1.0.2` | `svcatmcp-dockerfile` |
 | `tmforumodacanvas/servicecataloginitialization:1.0.0` | `svcatinit-dockerfile` |
 | `tmforumodacanvas/servicecatalogmanagement-roleinitialization:1.0.0` | `roleinit-dockerfile` |
 

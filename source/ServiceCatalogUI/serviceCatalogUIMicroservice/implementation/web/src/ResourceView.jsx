@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { reload, remove, useDocument, useLists } from './api.js';
 import { findUses } from './graph.js';
-import { ALL_CATALOGS, CATALOG_LIMIT, characteristicValues } from './permissions.js';
+import { ALL_ORGANIZATIONS, ORGANIZATION_LIMIT, characteristicValues, ownersOf } from './permissions.js';
 import { RESOURCES, label, titleOf } from './resources.js';
 import { navigate, paths } from './router.js';
 import { Dialog, Empty, Heading, Loading, Problem, ResourceLink, formatDate, looksLikeDate } from './ui.jsx';
@@ -52,7 +52,7 @@ export default function ResourceView({ type, id, onDone }) {
           <div key={key} className={LAST.includes(key) ? 'minor' : undefined}>
             <dt>{label(key)}</dt>
             <dd>
-              {key === 'permissionSpecification' ? <Permissions list={item[key]} find={find} />
+              {key === 'permissionSpecification' ? <Permissions list={item[key]} owners={ownersOf(lists.serviceCatalog.data || [])} />
                 : <Value name={key} value={item[key]} find={find} />}
             </dd>
           </div>
@@ -70,7 +70,7 @@ export default function ResourceView({ type, id, onDone }) {
   );
 }
 
-function Permissions({ list = [], find }) {
+function Permissions({ list = [], owners }) {
   if (!list.length) return <span className="unset">Not set</span>;
   return (
     <table>
@@ -80,7 +80,7 @@ function Permissions({ list = [], find }) {
           <tr key={i}>
             <td>{permission.function || permission.name || permission.id}</td>
             <td>{permission.action}</td>
-            <td>{(permission.specificationCharacteristic || []).map((limit) => <Limit key={limit.name} limit={limit} find={find} />)}</td>
+            <td>{(permission.specificationCharacteristic || []).map((limit) => <Limit key={limit.name} limit={limit} owners={owners} />)}</td>
           </tr>
         ))}
       </tbody>
@@ -88,11 +88,11 @@ function Permissions({ list = [], find }) {
   );
 }
 
-function Limit({ limit, find }) {
+function Limit({ limit, owners }) {
   const values = characteristicValues(limit);
-  if (limit.name !== CATALOG_LIMIT) return <div>{label(limit.name)}: {values.map(String).join(', ')}</div>;
-  if (values.includes(ALL_CATALOGS)) return <div>All catalogs</div>;
-  return values.map((id) => <div key={id}>{find(id) ? <ResourceLink {...find(id)} /> : `Catalog ${id} (not found)`}</div>);
+  if (limit.name !== ORGANIZATION_LIMIT) return <div>{label(limit.name)}: {values.map(String).join(', ')}</div>;
+  if (values.includes(ALL_ORGANIZATIONS)) return <div>Catalogs of all organizations</div>;
+  return values.map((id) => <div key={id}>Catalogs of {owners.find((owner) => owner.id === id)?.name || `${id} (owns no catalog)`}</div>);
 }
 
 function Value({ name, value, find }) {

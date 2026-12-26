@@ -1,32 +1,32 @@
 import { describe as group, expect, test } from 'vitest';
-import { characteristicValues, setLevel, toForm, toPatch, toPayload, validateForm } from '../web/src/permissions.js';
+import { characteristicValues, ownersOf, setLevel, toForm, toPatch, toPayload, validateForm } from '../web/src/permissions.js';
 
-const filled = (catalogs = ['*']) => ({ ...setLevel(setLevel({ ...toForm(), name: 'viewer' }, 'ServiceCatalog', 'Read'), 'ImportJob', 'ReadWrite'), catalogs });
+const filled = (organizations = ['*']) => ({ ...setLevel(setLevel({ ...toForm(), name: 'viewer' }, 'ServiceCatalog', 'Read'), 'ImportJob', 'ReadWrite'), organizations });
 const limitsOf = (permission) => permission.specificationCharacteristic?.map((c) => [c.name, characteristicValues(c)]);
 
 group('toPayload', () => {
-  test('limits catalog content to the chosen catalogs, and nothing else', () => {
+  test('limits catalog content to the chosen organizations, and nothing else', () => {
     const { permissionSpecification: [catalog, job], ...set } = toPayload(filled(['c1', 'c2']));
     expect(set).toEqual({ '@type': 'PermissionSpecificationSet', '@baseType': 'PermissionSpecificationSet', name: 'viewer', involvementRole: 'viewer' });
     expect(catalog).toMatchObject({ name: 'viewer:ServiceCatalog:Read', function: 'ServiceCatalog', action: 'Read' });
-    expect(limitsOf(catalog)).toEqual([['catalogId', ['c1', 'c2']]]);
+    expect(limitsOf(catalog)).toEqual([['organizationId', ['c1', 'c2']]]);
     expect(limitsOf(job)).toBeUndefined();
   });
   test('writes the characteristic in the form the TMF672 service accepts', () => {
     expect(toPayload(filled()).permissionSpecification[0].specificationCharacteristic).toEqual([{
-      '@type': 'CharacteristicSpecification', name: 'catalogId', valueType: 'string',
+      '@type': 'CharacteristicSpecification', name: 'organizationId', valueType: 'string',
       characteristicValueSpecification: [{ '@type': 'StringCharacteristicValueSpecification', valueType: 'string', value: '*' }],
     }]);
   });
 });
 
 group('validateForm', () => {
-  test('needs a deliberate choice of catalogs', () => {
-    expect(validateForm(filled(null))).toHaveProperty('catalogs');
-    expect(validateForm(filled([]))).toHaveProperty('catalogs');
+  test('needs a deliberate choice of organizations', () => {
+    expect(validateForm(filled(null))).toHaveProperty('organizations');
+    expect(validateForm(filled([]))).toHaveProperty('organizations');
     expect(validateForm(filled())).toEqual({});
   });
-  test('does not ask for catalogs when only jobs are granted', () => {
+  test('does not ask for organizations when only jobs are granted', () => {
     expect(validateForm(setLevel({ ...toForm(), name: 'a' }, 'ImportJob', 'Read'))).toEqual({});
   });
   test('needs a name and a permission', () => {
@@ -60,8 +60,17 @@ group('editing a stored set', () => {
     expect(toForm(set).others).toEqual(others);
     expect(toPatch(toForm(set), set)).toEqual({ '@type': 'PermissionSpecificationSet' });
   });
-  test('does not turn a missing limit into all catalogs', () => {
+  test('does not turn a missing limit into all organizations', () => {
     const { specificationCharacteristic, ...unlimited } = stored.permissionSpecification[0];
-    expect(validateForm(toForm({ ...stored, permissionSpecification: [unlimited] }))).toHaveProperty('catalogs');
+    expect(validateForm(toForm({ ...stored, permissionSpecification: [unlimited] }))).toHaveProperty('organizations');
   });
+});
+
+test('ownersOf lists each owning organization once, and no other related party', () => {
+  const party = (id, role, type = 'Organization') => ({ id, name: id.toUpperCase(), role, '@referredType': type });
+  expect(ownersOf([
+    { name: 'One', relatedParty: [party('b', 'Owner'), party('s', 'Supplier'), party('p', 'Owner', 'Individual')] },
+    { name: 'Two', relatedParty: [party('b', 'owner'), party('a', 'Owner')] },
+    { name: 'Three' },
+  ])).toEqual([{ id: 'a', name: 'A', catalogs: ['Two'] }, { id: 'b', name: 'B', catalogs: ['One', 'Two'] }]);
 });

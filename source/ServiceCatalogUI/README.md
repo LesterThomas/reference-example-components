@@ -36,7 +36,7 @@ The access table writes one permission for each resource the role may use:
 
 - `function` is the resource's class name, such as `ServiceCatalog`.
 - `action` is `Read` or `ReadWrite`.
-- Permissions on catalogs, categories, candidates and specifications also carry a characteristic named `catalogId`. Its values are the ids of the catalogs the role covers, or `*` for all of them.
+- Permissions on catalogs, categories, candidates and specifications also carry a characteristic named `organizationId`. Its values are the ids of the organizations whose catalogs the role covers, or `*` for all of them. The form lists the organizations that own a catalog, which are the ones a catalog names in `relatedParty` with the role `Owner` and the `@referredType` `Organization`.
 
 ```json
 {
@@ -50,21 +50,21 @@ The access table writes one permission for each resource the role may use:
     "action": "Read",
     "specificationCharacteristic": [{
       "@type": "CharacteristicSpecification",
-      "name": "catalogId",
+      "name": "organizationId",
       "valueType": "string",
       "characteristicValueSpecification": [
-        { "@type": "StringCharacteristicValueSpecification", "valueType": "string", "value": "<catalog id>" }
+        { "@type": "StringCharacteristicValueSpecification", "valueType": "string", "value": "example-partner" }
       ]
     }]
   }]
 }
 ```
 
-The component does not enforce these permissions yet. The `catalogId` convention is a proposal and may change.
+The component enforces these permissions when its chart is installed with `security.authorization.mode=enforce`. Its [README](../ServiceCatalogManagement/README.md#role-based-access) describes the rules. Sets saved by version 1.0.0 of the interface carry `catalogId` instead, which grants nothing, so create them again.
 
 ## Known limits
 
-- **There is no sign-in.** Anyone who can open the interface can change the catalog and its roles. The server passes on an `Authorization` header if it receives one, so an authenticating proxy can be placed in front of it.
+- **There is no sign-in.** Anyone who can open the interface can change the catalog and its roles. The server passes on an `Authorization` header if it receives one, so an authenticating proxy can be placed in front of it. When the component enforces access, the interface only works behind such a proxy.
 - **Service Catalog Management chart 1.0.4 cannot update or delete TMF633 or TMF657 resources.** Its services fail on those requests. The interface reports the failure and nothing is saved.
 - **`permissionspecapi` 1.0.0 cannot change the permissions inside a stored set.** It refuses them with a 400 response. The set's name, role and description can be changed, and the interface offers to save the form as a new set.
 - The access pages need the component's TMF672 API (`permissionspec.enabled=true`, the default).

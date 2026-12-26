@@ -51,6 +51,8 @@ The links run downwards only. A candidate has no `category` and a sub-category h
 
 Speeds, sizes and other service details are in `description`, because `servicecatalogapi:1.0.0` does not accept the TMF633 `specCharacteristic` field on `ServiceSpecification`.
 
+The owner is what [role-based access](../../README.md#role-based-access) uses. A role limited to the organization `example-partner` sees the partner catalog and everything in it, and nothing of Vodafone's.
+
 ## Running with Newman
 
 ```bash
@@ -74,3 +76,7 @@ The cleanup needs DELETE, which returns 500 in `servicecatalogapi:1.0.0`. PATCH 
 Loading twice creates a second copy, because the component assigns the ids. Run the cleanup first.
 
 In Postman, import the collection, set its `baseUrl` variable and run every request in order with the Collection Runner.
+
+### When access is enforced
+
+Both collections need the token of a role with `ReadWrite` on the four resources for all organizations (`*`). Set it as a Bearer token on the collection in Postman before you run it.

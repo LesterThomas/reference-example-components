@@ -214,7 +214,7 @@ images:
   # ServiceCatalogManagement
   - name: servicecatalogapi
     organization: lesterthomas
-    version: 1.0.1
+    version: 1.0.2
     context: source/ServiceCatalogManagement
     dockerfile: svcatapi-dockerfile
     paths:
@@ -249,7 +249,8 @@ images:
       - source/ServiceCatalogManagement/openMetricsMicroservice
     republishedFrom: lesterthomas/servicecatalogmetrics:0.1
   - name: servicecatalogmcp
-    version: 1.0.1
+    organization: lesterthomas
+    version: 1.0.2
     context: source/ServiceCatalogManagement
     dockerfile: svcatmcp-dockerfile
     paths:
@@ -276,7 +277,7 @@ images:
   # ServiceCatalogUI
   - name: servicecatalogui
     organization: lesterthomas
-    version: 1.0.0
+    version: 1.0.1
     context: source/ServiceCatalogUI
     dockerfile: svcatui-dockerfile
     paths:

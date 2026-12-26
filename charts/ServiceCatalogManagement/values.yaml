@@ -41,14 +41,28 @@ component:
 
 security:
   canvasSystemRole: canvasRole
+  # Role-based access to the Service Catalog API and its MCP server. See the README.
+  authorization:
+    # "off", "log" (record what enforcing would do, and refuse nothing) or "enforce"
+    mode: "off"
+    # The "iss" claim of the tokens, for example https://keycloak.example.com/realms/odari.
+    # Separate several values with commas.
+    issuer: ""
+    # Where the API can read the issuer's public keys, for example
+    # http://<keycloak service>:<port>/realms/odari/protocol/openid-connect/certs
+    jwksUrl: ""
+    # The Keycloak client whose roles apply. Defaults to <release name>-<component name>.
+    clientId: ""
+    # The value that the "aud" claim must contain. Defaults to clientId.
+    audience: ""
 
 mongodb:
   port: 27017
   database: tmf
 
 svcatapi:
-  image: lesterthomas/servicecatalogapi:1.0.1
-  versionLabel: servicecatalogapi-1.0.1
+  image: lesterthomas/servicecatalogapi:1.0.2
+  versionLabel: servicecatalogapi-1.0.2
   otlp:
     console:
       enabled: false
@@ -81,8 +95,8 @@ metrics:
   image: lesterthomas/servicecatalogmetrics:1.0.1
 
 mcp:
-  image: tmforumodacanvas/servicecatalogmcp:1.0.1
-  versionLabel: servicecatalogmcp-1.0.1
+  image: lesterthomas/servicecatalogmcp:1.0.2
+  versionLabel: servicecatalogmcp-1.0.2
 
 partyrole:
   image: tmforumodacanvas/partyroleapi:1.0.0
