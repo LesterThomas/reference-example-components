@@ -15,6 +15,9 @@
 # "republishedFrom" records the personal-account image that each 1.0.0 image was
 # copied from (issue #84). "scripts/images.py republish" copies those images, and
 # builds and pushes the images that have no "republishedFrom" from source.
+#
+# "organization" is the Docker Hub organization or account to push to. An image
+# can set its own "organization" to go somewhere else.
 
 organization: tmforumodacanvas
 platforms: linux/amd64,linux/arm64
@@ -210,6 +213,7 @@ images:
 
   # ServiceCatalogManagement
   - name: servicecatalogapi
+    organization: lesterthomas
     version: 1.0.1
     context: source/ServiceCatalogManagement
     dockerfile: svcatapi-dockerfile
@@ -218,6 +222,7 @@ images:
       - source/ServiceCatalogManagement/serviceCatalogMicroservice
     republishedFrom: lesterthomas/servicecatalogapi:0.2
   - name: servicequalityapi
+    organization: lesterthomas
     version: 1.0.1
     context: source/ServiceCatalogManagement
     dockerfile: svcqualapi-dockerfile
@@ -226,6 +231,7 @@ images:
       - source/ServiceCatalogManagement/serviceQualityManagementMicroservice
     republishedFrom: lesterthomas/servicequalityapi:0.2
   - name: processflowapi
+    organization: lesterthomas
     version: 1.0.1
     context: source/ServiceCatalogManagement
     dockerfile: procflowapi-dockerfile
@@ -234,6 +240,7 @@ images:
       - source/ServiceCatalogManagement/processFlowMicroservice
     republishedFrom: lesterthomas/processflowapi:0.2
   - name: servicecatalogmetrics
+    organization: lesterthomas
     version: 1.0.1
     context: source/ServiceCatalogManagement
     dockerfile: openMetricsMicroservice-dockerfile
@@ -268,6 +275,7 @@ images:
 
   # ServiceCatalogUI
   - name: servicecatalogui
+    organization: lesterthomas
     version: 1.0.0
     context: source/ServiceCatalogUI
     dockerfile: svcatui-dockerfile

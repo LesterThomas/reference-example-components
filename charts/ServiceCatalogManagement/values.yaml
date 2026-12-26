@@ -47,7 +47,7 @@ mongodb:
   database: tmf
 
 svcatapi:
-  image: tmforumodacanvas/servicecatalogapi:1.0.1
+  image: lesterthomas/servicecatalogapi:1.0.1
   versionLabel: servicecatalogapi-1.0.1
   otlp:
     console:
@@ -57,7 +57,7 @@ svcatapi:
       url: http://observability-opentelemetry-collector.monitoring.svc.cluster.local:4318/v1/traces
 
 svcqualapi:
-  image: tmforumodacanvas/servicequalityapi:1.0.1
+  image: lesterthomas/servicequalityapi:1.0.1
   versionLabel: servicequalityapi-1.0.1
   otlp:
     console:
@@ -68,7 +68,7 @@ svcqualapi:
 
 processflow:
   enabled: false
-  image: tmforumodacanvas/processflowapi:1.0.1
+  image: lesterthomas/processflowapi:1.0.1
   versionLabel: processflowapi-1.0.1
   otlp:
     console:
@@ -78,7 +78,7 @@ processflow:
       url: http://observability-opentelemetry-collector.monitoring.svc.cluster.local:4318/v1/traces
 
 metrics:
-  image: tmforumodacanvas/servicecatalogmetrics:1.0.1
+  image: lesterthomas/servicecatalogmetrics:1.0.1
 
 mcp:
   image: tmforumodacanvas/servicecatalogmcp:1.0.1

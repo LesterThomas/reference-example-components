@@ -43,8 +43,13 @@ def load_config(text=None):
     return config
 
 
+def image_repository(config, image):
+    """The Docker Hub repository. An image can override the default organization."""
+    return f"{image.get('organization', config['organization'])}/{image['name']}"
+
+
 def image_ref(config, image):
-    return f"{config['organization']}/{image['name']}:{image['version']}"
+    return f"{image_repository(config, image)}:{image['version']}"
 
 
 def build_entry(config, image, check_tag):
@@ -52,7 +57,7 @@ def build_entry(config, image, check_tag):
     return {
         "name": image["name"],
         "version": str(image["version"]),
-        "image": f"{config['organization']}/{image['name']}",
+        "image": image_repository(config, image),
         "context": image["context"],
         "file": f"{image['context']}/{image['dockerfile']}",
         "platforms": image.get("platforms", config["platforms"]),
