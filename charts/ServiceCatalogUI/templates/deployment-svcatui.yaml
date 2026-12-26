@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-svcatui
+  labels:
+    app: {{ .Release.Name }}-svcatui
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      impl: {{ .Release.Name }}-svcatui
+  template:
+    metadata:
+      labels:
+        app: {{ .Release.Name }}-svcatui
+        impl: {{ .Release.Name }}-svcatui
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: svcatui
+        image: {{ .Values.image }}
+        env:
+        - name: CATALOG_RELEASE_NAME
+          value: {{ .Values.catalog.releaseName | quote }}
+        {{- with .Values.catalog.componentName }}
+        - name: CATALOG_COMPONENT_NAME
+          value: {{ . | quote }}
+        {{- end }}
+        {{- with .Values.catalog.urls.serviceCatalog }}
+        - name: SERVICE_CATALOG_URL
+          value: {{ . | quote }}
+        {{- end }}
+        {{- with .Values.catalog.urls.serviceQuality }}
+        - name: SERVICE_QUALITY_URL
+          value: {{ . | quote }}
+        {{- end }}
+        {{- with .Values.catalog.urls.permissions }}
+        - name: PERMISSIONS_URL
+          value: {{ . | quote }}
+        {{- end }}
+        {{- with .Values.basePath }}
+        - name: BASE_PATH
+          value: {{ . | quote }}
+        {{- end }}
+        ports:
+        - name: http
+          containerPort: 8080
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          periodSeconds: 30
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+        resources: {{- toYaml .Values.resources | nindent 10 }}

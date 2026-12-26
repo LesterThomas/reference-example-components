@@ -1,0 +1,32 @@
+# Default values for servicecatalogui.
+
+image: tmforumodacanvas/servicecatalogui:1.0.0
+
+# The Service Catalog Management component that the interface works with.
+catalog:
+  # Helm release name of the component.
+  releaseName: r1
+  # Name of the component. Defaults to <releaseName>-servicecatalogmanagement.
+  componentName: ""
+  # Base URLs of the component's APIs. Set these when the interface runs in another
+  # namespace or cluster. By default they are built from the names above.
+  urls:
+    serviceCatalog: ""
+    serviceQuality: ""
+    permissions: ""
+
+# Path the interface is served under, for example /service-catalog-ui, for use behind a
+# gateway that does not rewrite paths. By default it is served from the root.
+basePath: ""
+
+service:
+  # The interface has no sign-in, so it is only reachable inside the cluster by default.
+  type: ClusterIP
+  port: 8080
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 64Mi
+  limits:
+    memory: 128Mi

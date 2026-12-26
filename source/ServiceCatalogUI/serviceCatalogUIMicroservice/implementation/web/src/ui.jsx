@@ -1,0 +1,61 @@
+import { useEffect, useRef } from 'react';
+import { RESOURCES, titleOf } from './resources.js';
+import { paths } from './router.js';
+
+export function Problem({ error, title, onRetry, children }) {
+  const box = useRef(null);
+  useEffect(() => { box.current?.scrollIntoView({ block: 'nearest' }); }, [error]);
+  return (
+    <div className="problem" role="alert" ref={box}>
+      <strong>{title}</strong>
+      {children || <><p>{error.message}</p>{error.advice && <p>{error.advice}</p>}</>}
+      {onRetry && <button type="button" onClick={onRetry}>Try again</button>}
+    </div>
+  );
+}
+
+export function Empty({ title, children }) {
+  return <div className="empty"><h1 tabIndex={-1}>{title}</h1>{children}</div>;
+}
+
+export function Loading() {
+  return <p className="loading" role="status">Loading…</p>;
+}
+
+export function Dialog({ title, onClose, children }) {
+  const ref = useRef(null);
+  useEffect(() => { ref.current.showModal(); }, []);
+  return (
+    <dialog ref={ref} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }}>
+      <h2>{title}</h2>
+      {children}
+    </dialog>
+  );
+}
+
+export function ResourceLink({ type, item }) {
+  return (
+    <a className="reslink" href={paths.item(type, item.id)}>
+      <i className="port" data-type={type} aria-hidden="true" />{titleOf(type, item)}
+    </a>
+  );
+}
+
+export function Heading({ type, title, children }) {
+  return (
+    <header className="heading">
+      <div>
+        <h1 tabIndex={-1}>{title}</h1>
+        <p><i className="port" data-type={type} aria-hidden="true" />{RESOURCES[type].many}</p>
+      </div>
+      <div className="actions">{children}</div>
+    </header>
+  );
+}
+
+const DATE = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+export function formatDate(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? String(value) : DATE.format(date);
+}
+export const looksLikeDate = (value) => typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(value);

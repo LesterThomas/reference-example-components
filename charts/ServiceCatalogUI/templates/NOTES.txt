@@ -1,0 +1,7 @@
+The Service Catalog UI works with the component {{ .Values.catalog.componentName | default (printf "%s-servicecatalogmanagement" .Values.catalog.releaseName) }}.
+
+To open it:
+
+  kubectl port-forward -n {{ .Release.Namespace }} svc/{{ .Release.Name }}-svcatui 8080:{{ .Values.service.port }}
+
+Then browse to http://localhost:8080{{ with .Values.basePath }}/{{ trimAll "/" . }}/{{ end }}
