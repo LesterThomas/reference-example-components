@@ -1,0 +1,2860 @@
+{
+  "info": {
+    "name": "ServiceCatalog - Token Tests",
+    "description": "Gets tokens from Keycloak and checks how the Service Catalog (TMF633) and permission (TMF672) APIs process them. Needs the Vodafone and partner sample data and accounts, and the environment in this folder with the four passwords filled in. Run it in order.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "catalogUrl",
+      "value": "{{gatewayUrl}}/{{componentName}}/tmf-api/serviceCatalogManagement/v4",
+      "type": "string"
+    },
+    {
+      "key": "permissionsUrl",
+      "value": "{{gatewayUrl}}/{{componentName}}/rolesAndPermissionsManagement/v5",
+      "type": "string"
+    },
+    {
+      "key": "administratorToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "vodafoneToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "partnerToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "keycloakToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "otherAudienceToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "expiringToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "idToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "alteredToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "unsignedToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "vodafoneCatalogId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "partnerCatalogId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "testCatalogId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "testSetId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Prepare Keycloak",
+      "description": "Adds two public clients that let Postman get a token with a user name and password. The client of the user interface does not allow that. Running it again changes nothing. The cleanup collection removes the clients.",
+      "item": [
+        {
+          "name": "Token for the Keycloak administrator",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('keycloakAdminPassword')) throw new Error('Select the environment and fill in keycloakAdminPassword first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Keycloak gives a token', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('keycloakToken', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{keycloakUrl}}/realms/master/protocol/openid-connect/token",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "realms",
+                "master",
+                "protocol",
+                "openid-connect",
+                "token"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "From Keycloak's own realm, master, which the component does not trust.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "admin-cli",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "{{keycloakAdmin}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{keycloakAdminPassword}}",
+                  "type": "text"
+                },
+                {
+                  "key": "scope",
+                  "value": "openid",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Add a client for Postman",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('The client exists now', () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{keycloakUrl}}/admin/realms/{{realm}}/clients",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "admin",
+                "realms",
+                "{{realm}}",
+                "clients"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{keycloakToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clientId\": \"{{clientId}}\",\n  \"name\": \"Service Catalog Postman tests\",\n  \"publicClient\": true,\n  \"directAccessGrantsEnabled\": true,\n  \"standardFlowEnabled\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Add a client whose tokens expire after 10 seconds",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('The client exists now', () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{keycloakUrl}}/admin/realms/{{realm}}/clients",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "admin",
+                "realms",
+                "{{realm}}",
+                "clients"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{keycloakToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clientId\": \"{{clientId}}-expiry\",\n  \"name\": \"Service Catalog Postman tests, short tokens\",\n  \"publicClient\": true,\n  \"directAccessGrantsEnabled\": true,\n  \"standardFlowEnabled\": false,\n  \"attributes\": {\n    \"access.token.lifespan\": \"10\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Get tokens",
+      "description": "Signs in to Keycloak as each account and saves the tokens for the other folders. The claims of each token are in the Postman console. Send these again when the tokens have expired, which by default is after five minutes.",
+      "item": [
+        {
+          "name": "Token for catalog-administrator",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('administratorPassword')) throw new Error('Select the environment and fill in administratorPassword first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Keycloak gives a token', () => pm.response.to.have.status(200));",
+                  "const token = pm.response.json().access_token;",
+                  "pm.collectionVariables.set('administratorToken', token);",
+                  "",
+                  "const buffer = require('buffer');",
+                  "const claims = JSON.parse(buffer.Buffer.from(token.split('.')[1], 'base64').toString());",
+                  "console.log('catalog-administrator', claims);",
+                  "",
+                  "const component = pm.environment.get('componentName');",
+                  "pm.test('The issuer is the address that the component trusts', () =>",
+                  "    pm.expect(claims.iss).to.equal(pm.variables.replaceIn('{{keycloakUrl}}/realms/{{realm}}')));",
+                  "pm.test('The token is meant for the component', () => pm.expect([].concat(claims.aud)).to.include(component));",
+                  "pm.test('The token has the role catalog-administrator and permissionsAdministrator', () =>",
+                  "    pm.expect(claims.resource_access[component].roles).to.include.members(['catalog-administrator', 'permissionsAdministrator']));",
+                  "",
+                  "pm.collectionVariables.set('idToken', pm.response.json().id_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{keycloakUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "realms",
+                "{{realm}}",
+                "protocol",
+                "openid-connect",
+                "token"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{clientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "catalog-administrator",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{administratorPassword}}",
+                  "type": "text"
+                },
+                {
+                  "key": "scope",
+                  "value": "openid",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Token for vodafone-user",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('vodafonePassword')) throw new Error('Select the environment and fill in vodafonePassword first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Keycloak gives a token', () => pm.response.to.have.status(200));",
+                  "const token = pm.response.json().access_token;",
+                  "pm.collectionVariables.set('vodafoneToken', token);",
+                  "",
+                  "const buffer = require('buffer');",
+                  "const claims = JSON.parse(buffer.Buffer.from(token.split('.')[1], 'base64').toString());",
+                  "console.log('vodafone-user', claims);",
+                  "",
+                  "const component = pm.environment.get('componentName');",
+                  "pm.test('The issuer is the address that the component trusts', () =>",
+                  "    pm.expect(claims.iss).to.equal(pm.variables.replaceIn('{{keycloakUrl}}/realms/{{realm}}')));",
+                  "pm.test('The token is meant for the component', () => pm.expect([].concat(claims.aud)).to.include(component));",
+                  "pm.test('The token has the role vodafone-viewer', () =>",
+                  "    pm.expect(claims.resource_access[component].roles).to.include.members(['vodafone-viewer']));",
+                  "",
+                  "const encode = value => buffer.Buffer.from(JSON.stringify(value)).toString('base64').replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');",
+                  "const [header, , signature] = token.split('.');",
+                  "claims.resource_access[component].roles = ['catalog-administrator', 'permissionsAdministrator'];",
+                  "// The original signature no longer matches these claims",
+                  "pm.collectionVariables.set('alteredToken', [header, encode(claims), signature].join('.'));",
+                  "// \"none\" says that the token needs no signature",
+                  "pm.collectionVariables.set('unsignedToken', [encode({ alg: 'none', typ: 'JWT' }), encode(claims), ''].join('.'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{keycloakUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "realms",
+                "{{realm}}",
+                "protocol",
+                "openid-connect",
+                "token"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Also makes two forged tokens from this one, which claim the administrator's roles.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{clientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "vodafone-user",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{vodafonePassword}}",
+                  "type": "text"
+                },
+                {
+                  "key": "scope",
+                  "value": "openid",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Token for partner-user",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('partnerPassword')) throw new Error('Select the environment and fill in partnerPassword first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Keycloak gives a token', () => pm.response.to.have.status(200));",
+                  "const token = pm.response.json().access_token;",
+                  "pm.collectionVariables.set('partnerToken', token);",
+                  "",
+                  "const buffer = require('buffer');",
+                  "const claims = JSON.parse(buffer.Buffer.from(token.split('.')[1], 'base64').toString());",
+                  "console.log('partner-user', claims);",
+                  "",
+                  "const component = pm.environment.get('componentName');",
+                  "pm.test('The issuer is the address that the component trusts', () =>",
+                  "    pm.expect(claims.iss).to.equal(pm.variables.replaceIn('{{keycloakUrl}}/realms/{{realm}}')));",
+                  "pm.test('The token is meant for the component', () => pm.expect([].concat(claims.aud)).to.include(component));",
+                  "pm.test('The token has the role partner-viewer', () =>",
+                  "    pm.expect(claims.resource_access[component].roles).to.include.members(['partner-viewer']));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{keycloakUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "realms",
+                "{{realm}}",
+                "protocol",
+                "openid-connect",
+                "token"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{clientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "partner-user",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{partnerPassword}}",
+                  "type": "text"
+                },
+                {
+                  "key": "scope",
+                  "value": "openid",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Token without the component as audience",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('administratorPassword')) throw new Error('Select the environment and fill in administratorPassword first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Keycloak gives a token', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('otherAudienceToken', pm.response.json().access_token);",
+                  "const buffer = require('buffer');",
+                  "const claims = JSON.parse(buffer.Buffer.from(pm.response.json().access_token.split('.')[1], 'base64').toString());",
+                  "pm.test('The token is not meant for the component', () => pm.expect([].concat(claims.aud)).to.not.include(pm.environment.get('componentName')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{keycloakUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "realms",
+                "{{realm}}",
+                "protocol",
+                "openid-connect",
+                "token"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Uses Keycloak's built-in client admin-cli, which leaves the component's roles and audience out of its tokens.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "admin-cli",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "catalog-administrator",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{administratorPassword}}",
+                  "type": "text"
+                },
+                {
+                  "key": "scope",
+                  "value": "openid",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Tokens that must be refused",
+      "description": "Both APIs must answer 401 to each of these.",
+      "item": [
+        {
+          "name": "Catalog API without a token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Asks for a Bearer token', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.equal('Bearer'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{catalogUrl}}/serviceCatalog",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                "serviceCatalog"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Catalog API with altered roles",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Says that the token is not valid', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.equal('Bearer error=\"invalid_token\"'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{catalogUrl}}/serviceCatalog",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                "serviceCatalog"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{alteredToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "vodafone-user's token, changed to claim the administrator's roles. The signature no longer matches."
+          }
+        },
+        {
+          "name": "Catalog API with an unsigned token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Says that the token is not valid', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.equal('Bearer error=\"invalid_token\"'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{catalogUrl}}/serviceCatalog",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                "serviceCatalog"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{unsignedToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "A token that says it needs no signature (\"alg\": \"none\")."
+          }
+        },
+        {
+          "name": "Catalog API with a token for another audience",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Says that the token is not valid', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.equal('Bearer error=\"invalid_token\"'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{catalogUrl}}/serviceCatalog",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                "serviceCatalog"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{otherAudienceToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "A valid token of the administrator, but not one that is meant for the component."
+          }
+        },
+        {
+          "name": "Catalog API with a token from another realm",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Says that the token is not valid', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.equal('Bearer error=\"invalid_token\"'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{catalogUrl}}/serviceCatalog",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                "serviceCatalog"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{keycloakToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Keycloak's own administrator, from the realm master. Another issuer, and other keys."
+          }
+        },
+        {
+          "name": "Catalog API with an ID token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Says that the token is not valid', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.equal('Bearer error=\"invalid_token\"'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{catalogUrl}}/serviceCatalog",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                "serviceCatalog"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{idToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Signed by Keycloak for the administrator, but meant for the client that signed in and not for calling APIs."
+          }
+        },
+        {
+          "name": "Permission API without a token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Asks for a Bearer token', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.equal('Bearer'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{permissionsUrl}}/permissionSpecificationSet",
+              "host": [
+                "{{permissionsUrl}}"
+              ],
+              "path": [
+                "permissionSpecificationSet"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Permission API with altered roles",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Says that the token is not valid', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.equal('Bearer error=\"invalid_token\"'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{permissionsUrl}}/permissionSpecificationSet",
+              "host": [
+                "{{permissionsUrl}}"
+              ],
+              "path": [
+                "permissionSpecificationSet"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{alteredToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "vodafone-user's token, changed to claim the administrator's roles. The signature no longer matches."
+          }
+        },
+        {
+          "name": "Permission API with an unsigned token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Says that the token is not valid', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.equal('Bearer error=\"invalid_token\"'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{permissionsUrl}}/permissionSpecificationSet",
+              "host": [
+                "{{permissionsUrl}}"
+              ],
+              "path": [
+                "permissionSpecificationSet"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{unsignedToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "A token that says it needs no signature (\"alg\": \"none\")."
+          }
+        },
+        {
+          "name": "Permission API with a token for another audience",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Says that the token is not valid', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.equal('Bearer error=\"invalid_token\"'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{permissionsUrl}}/permissionSpecificationSet",
+              "host": [
+                "{{permissionsUrl}}"
+              ],
+              "path": [
+                "permissionSpecificationSet"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{otherAudienceToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "A valid token of the administrator, but not one that is meant for the component."
+          }
+        },
+        {
+          "name": "Permission API with a token from another realm",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Says that the token is not valid', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.equal('Bearer error=\"invalid_token\"'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{permissionsUrl}}/permissionSpecificationSet",
+              "host": [
+                "{{permissionsUrl}}"
+              ],
+              "path": [
+                "permissionSpecificationSet"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{keycloakToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Keycloak's own administrator, from the realm master. Another issuer, and other keys."
+          }
+        },
+        {
+          "name": "Permission API with an ID token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Says that the token is not valid', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.equal('Bearer error=\"invalid_token\"'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{permissionsUrl}}/permissionSpecificationSet",
+              "host": [
+                "{{permissionsUrl}}"
+              ],
+              "path": [
+                "permissionSpecificationSet"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{idToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Signed by Keycloak for the administrator, but meant for the client that signed in and not for calling APIs."
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. A token that expires",
+      "description": "Uses a token before and after it expires. The component allows clocks to differ by 5 seconds, so the wait is longer than the 10 seconds that the token lasts.",
+      "item": [
+        {
+          "name": "Token that lasts 10 seconds",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('administratorPassword')) throw new Error('Select the environment and fill in administratorPassword first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Keycloak gives a token', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('expiringToken', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{keycloakUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "realms",
+                "{{realm}}",
+                "protocol",
+                "openid-connect",
+                "token"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{clientId}}-expiry",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "catalog-administrator",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{administratorPassword}}",
+                  "type": "text"
+                },
+                {
+                  "key": "scope",
+                  "value": "openid",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Catalog API before it expires",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{catalogUrl}}/serviceCatalog",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                "serviceCatalog"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{expiringToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Permission API before it expires",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{permissionsUrl}}/permissionSpecificationSet",
+              "host": [
+                "{{permissionsUrl}}"
+              ],
+              "path": [
+                "permissionSpecificationSet"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{expiringToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Catalog API after it expired",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(() => {}, 20000); // the request waits for this"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Says that the token is not valid', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.equal('Bearer error=\"invalid_token\"'));",
+                  "pm.test('Says that the token has expired', () => pm.expect(pm.response.text()).to.include('expired'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{catalogUrl}}/serviceCatalog",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                "serviceCatalog"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{expiringToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Permission API after it expired",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Says that the token is not valid', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.equal('Bearer error=\"invalid_token\"'));",
+                  "pm.test('Says that the token has expired', () => pm.expect(pm.response.text()).to.include('expired'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{permissionsUrl}}/permissionSpecificationSet",
+              "host": [
+                "{{permissionsUrl}}"
+              ],
+              "path": [
+                "permissionSpecificationSet"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{expiringToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Catalog API as administrator",
+      "description": "Sees both organizations. Also makes a catalog owned by Vodafone, for the changes that the next folders try.",
+      "item": [
+        {
+          "name": "List catalogs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "const names = pm.response.json().map(item => item.name);",
+                  "pm.test('Contains Vodafone Service Catalog', () => pm.expect(names).to.include('Vodafone Service Catalog'));",
+                  "pm.test('Contains Partner Service Catalog', () => pm.expect(names).to.include('Partner Service Catalog'));",
+                  "pm.collectionVariables.set('vodafoneCatalogId', (pm.response.json().find(item => item.name === 'Vodafone Service Catalog') || {}).id);",
+                  "pm.collectionVariables.set('partnerCatalogId', (pm.response.json().find(item => item.name === 'Partner Service Catalog') || {}).id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{catalogUrl}}/serviceCatalog",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                "serviceCatalog"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{administratorToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List specifications",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "const names = pm.response.json().map(item => item.name);",
+                  "pm.test('Contains Vodafone Mobile Voice Specification', () => pm.expect(names).to.include('Vodafone Mobile Voice Specification'));",
+                  "pm.test('Contains Partner Cloud Backup Specification', () => pm.expect(names).to.include('Partner Cloud Backup Specification'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{catalogUrl}}/serviceSpecification",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                "serviceSpecification"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{administratorToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create a test catalog for Vodafone",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('testCatalogId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{catalogUrl}}/serviceCatalog",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                "serviceCatalog"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{administratorToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Token Test Catalog\",\n  \"description\": \"Made and deleted by the token tests\",\n  \"relatedParty\": [\n    {\n      \"id\": \"vodafone\",\n      \"name\": \"Vodafone\",\n      \"role\": \"Owner\",\n      \"@referredType\": \"Organization\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Catalog API as vodafone-user",
+      "description": "Sees only what belongs to Vodafone, and changes nothing.",
+      "item": [
+        {
+          "name": "List catalogs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "const names = pm.response.json().map(item => item.name);",
+                  "pm.test('Contains Vodafone Service Catalog', () => pm.expect(names).to.include('Vodafone Service Catalog'));",
+                  "pm.test('Contains nothing of Partner', () => pm.expect(names.filter(name => name.startsWith('Partner'))).to.be.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{catalogUrl}}/serviceCatalog",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                "serviceCatalog"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vodafoneToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List categories",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "const names = pm.response.json().map(item => item.name);",
+                  "pm.test('Contains Vodafone Mobile Services', () => pm.expect(names).to.include('Vodafone Mobile Services'));",
+                  "pm.test('Contains nothing of Partner', () => pm.expect(names.filter(name => name.startsWith('Partner'))).to.be.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{catalogUrl}}/serviceCategory",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                "serviceCategory"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vodafoneToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List candidates",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "const names = pm.response.json().map(item => item.name);",
+                  "pm.test('Contains Vodafone Mobile Voice', () => pm.expect(names).to.include('Vodafone Mobile Voice'));",
+                  "pm.test('Contains nothing of Partner', () => pm.expect(names.filter(name => name.startsWith('Partner'))).to.be.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{catalogUrl}}/serviceCandidate",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                "serviceCandidate"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vodafoneToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List specifications",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "const names = pm.response.json().map(item => item.name);",
+                  "pm.test('Contains Vodafone Mobile Voice Specification', () => pm.expect(names).to.include('Vodafone Mobile Voice Specification'));",
+                  "pm.test('Contains nothing of Partner', () => pm.expect(names.filter(name => name.startsWith('Partner'))).to.be.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{catalogUrl}}/serviceSpecification",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                "serviceSpecification"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vodafoneToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get the Vodafone catalog",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{catalogUrl}}/serviceCatalog/{{vodafoneCatalogId}}",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                "serviceCatalog",
+                "{{vodafoneCatalogId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vodafoneToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get the Partner catalog",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 404, as if it does not exist', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{catalogUrl}}/serviceCatalog/{{partnerCatalogId}}",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                "serviceCatalog",
+                "{{partnerCatalogId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vodafoneToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get the test catalog",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{catalogUrl}}/serviceCatalog/{{testCatalogId}}",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                "serviceCatalog",
+                "{{testCatalogId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vodafoneToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create a catalog",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{catalogUrl}}/serviceCatalog",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                "serviceCatalog"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vodafoneToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Token Test Refused\",\n  \"description\": \"Must not be created\",\n  \"relatedParty\": [\n    {\n      \"id\": \"vodafone\",\n      \"name\": \"Vodafone\",\n      \"role\": \"Owner\",\n      \"@referredType\": \"Organization\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Change the test catalog",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{catalogUrl}}/serviceCatalog/{{testCatalogId}}",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                "serviceCatalog",
+                "{{testCatalogId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vodafoneToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Changed by vodafone-user\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete the test catalog",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{catalogUrl}}/serviceCatalog/{{testCatalogId}}",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                "serviceCatalog",
+                "{{testCatalogId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vodafoneToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Catalog API as partner-user",
+      "description": "Sees only what belongs to Partner, and changes nothing.",
+      "item": [
+        {
+          "name": "List catalogs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "const names = pm.response.json().map(item => item.name);",
+                  "pm.test('Contains Partner Service Catalog', () => pm.expect(names).to.include('Partner Service Catalog'));",
+                  "pm.test('Contains nothing of Vodafone', () => pm.expect(names.filter(name => name.startsWith('Vodafone'))).to.be.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{catalogUrl}}/serviceCatalog",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                "serviceCatalog"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{partnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List categories",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "const names = pm.response.json().map(item => item.name);",
+                  "pm.test('Contains Partner Security Services', () => pm.expect(names).to.include('Partner Security Services'));",
+                  "pm.test('Contains nothing of Vodafone', () => pm.expect(names.filter(name => name.startsWith('Vodafone'))).to.be.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{catalogUrl}}/serviceCategory",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                "serviceCategory"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{partnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List candidates",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "const names = pm.response.json().map(item => item.name);",
+                  "pm.test('Contains Partner Cloud Backup', () => pm.expect(names).to.include('Partner Cloud Backup'));",
+                  "pm.test('Contains nothing of Vodafone', () => pm.expect(names.filter(name => name.startsWith('Vodafone'))).to.be.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{catalogUrl}}/serviceCandidate",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                "serviceCandidate"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{partnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List specifications",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "const names = pm.response.json().map(item => item.name);",
+                  "pm.test('Contains Partner Cloud Backup Specification', () => pm.expect(names).to.include('Partner Cloud Backup Specification'));",
+                  "pm.test('Contains nothing of Vodafone', () => pm.expect(names.filter(name => name.startsWith('Vodafone'))).to.be.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{catalogUrl}}/serviceSpecification",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                "serviceSpecification"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{partnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get the Partner catalog",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{catalogUrl}}/serviceCatalog/{{partnerCatalogId}}",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                "serviceCatalog",
+                "{{partnerCatalogId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{partnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get the Vodafone catalog",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 404, as if it does not exist', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{catalogUrl}}/serviceCatalog/{{vodafoneCatalogId}}",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                "serviceCatalog",
+                "{{vodafoneCatalogId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{partnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get the test catalog",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 404, as if it does not exist', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{catalogUrl}}/serviceCatalog/{{testCatalogId}}",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                "serviceCatalog",
+                "{{testCatalogId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{partnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete the test catalog",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{catalogUrl}}/serviceCatalog/{{testCatalogId}}",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                "serviceCatalog",
+                "{{testCatalogId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{partnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Catalog changes as administrator",
+      "description": "The same changes, now allowed. This also removes the test catalog.",
+      "item": [
+        {
+          "name": "Change the test catalog",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has the new description', () => pm.expect(pm.response.json().description).to.equal('Changed by the administrator'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{catalogUrl}}/serviceCatalog/{{testCatalogId}}",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                "serviceCatalog",
+                "{{testCatalogId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{administratorToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Changed by the administrator\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete the test catalog",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Deleted', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{catalogUrl}}/serviceCatalog/{{testCatalogId}}",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                "serviceCatalog",
+                "{{testCatalogId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{administratorToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get the deleted catalog",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{catalogUrl}}/serviceCatalog/{{testCatalogId}}",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                "serviceCatalog",
+                "{{testCatalogId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{administratorToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. Permission API",
+      "description": "Only the administrator can read and change permission sets. The test set gets no users.",
+      "item": [
+        {
+          "name": "List as vodafone-user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{permissionsUrl}}/permissionSpecificationSet",
+              "host": [
+                "{{permissionsUrl}}"
+              ],
+              "path": [
+                "permissionSpecificationSet"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vodafoneToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List as partner-user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{permissionsUrl}}/permissionSpecificationSet",
+              "host": [
+                "{{permissionsUrl}}"
+              ],
+              "path": [
+                "permissionSpecificationSet"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{partnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create as vodafone-user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{permissionsUrl}}/permissionSpecificationSet",
+              "host": [
+                "{{permissionsUrl}}"
+              ],
+              "path": [
+                "permissionSpecificationSet"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vodafoneToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"@type\": \"PermissionSpecificationSet\",\n  \"name\": \"postman-token-test\",\n  \"involvementRole\": \"postman-token-test\",\n  \"description\": \"Made and deleted by the token tests\",\n  \"permissionSpecification\": [\n    {\n      \"@type\": \"PermissionSpecification\",\n      \"name\": \"postman-token-test:ServiceCatalog:Read\",\n      \"function\": \"ServiceCatalog\",\n      \"action\": \"Read\",\n      \"specificationCharacteristic\": [\n        {\n          \"@type\": \"CharacteristicSpecification\",\n          \"name\": \"organizationId\",\n          \"valueType\": \"string\",\n          \"characteristicValueSpecification\": [\n            {\n              \"@type\": \"StringCharacteristicValueSpecification\",\n              \"valueType\": \"string\",\n              \"value\": \"vodafone\"\n            }\n          ]\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "List as administrator",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "const names = pm.response.json().map(item => item.name);",
+                  "pm.test('Contains catalog-administrator', () => pm.expect(names).to.include('catalog-administrator'));",
+                  "pm.test('Contains vodafone-viewer', () => pm.expect(names).to.include('vodafone-viewer'));",
+                  "pm.test('Contains partner-viewer', () => pm.expect(names).to.include('partner-viewer'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{permissionsUrl}}/permissionSpecificationSet",
+              "host": [
+                "{{permissionsUrl}}"
+              ],
+              "path": [
+                "permissionSpecificationSet"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{administratorToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create as administrator",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('testSetId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{permissionsUrl}}/permissionSpecificationSet",
+              "host": [
+                "{{permissionsUrl}}"
+              ],
+              "path": [
+                "permissionSpecificationSet"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{administratorToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"@type\": \"PermissionSpecificationSet\",\n  \"name\": \"postman-token-test\",\n  \"involvementRole\": \"postman-token-test\",\n  \"description\": \"Made and deleted by the token tests\",\n  \"permissionSpecification\": [\n    {\n      \"@type\": \"PermissionSpecification\",\n      \"name\": \"postman-token-test:ServiceCatalog:Read\",\n      \"function\": \"ServiceCatalog\",\n      \"action\": \"Read\",\n      \"specificationCharacteristic\": [\n        {\n          \"@type\": \"CharacteristicSpecification\",\n          \"name\": \"organizationId\",\n          \"valueType\": \"string\",\n          \"characteristicValueSpecification\": [\n            {\n              \"@type\": \"StringCharacteristicValueSpecification\",\n              \"valueType\": \"string\",\n              \"value\": \"vodafone\"\n            }\n          ]\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Get as vodafone-user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{permissionsUrl}}/permissionSpecificationSet/{{testSetId}}",
+              "host": [
+                "{{permissionsUrl}}"
+              ],
+              "path": [
+                "permissionSpecificationSet",
+                "{{testSetId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vodafoneToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Change as vodafone-user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{permissionsUrl}}/permissionSpecificationSet/{{testSetId}}",
+              "host": [
+                "{{permissionsUrl}}"
+              ],
+              "path": [
+                "permissionSpecificationSet",
+                "{{testSetId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vodafoneToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"@type\": \"PermissionSpecificationSet\",\n  \"description\": \"Changed by vodafone-user\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete as partner-user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{permissionsUrl}}/permissionSpecificationSet/{{testSetId}}",
+              "host": [
+                "{{permissionsUrl}}"
+              ],
+              "path": [
+                "permissionSpecificationSet",
+                "{{testSetId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{partnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Change as administrator",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{permissionsUrl}}/permissionSpecificationSet/{{testSetId}}",
+              "host": [
+                "{{permissionsUrl}}"
+              ],
+              "path": [
+                "permissionSpecificationSet",
+                "{{testSetId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{administratorToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"@type\": \"PermissionSpecificationSet\",\n  \"description\": \"Changed by the administrator\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Get as administrator",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has the new description', () => pm.expect(pm.response.json().description).to.equal('Changed by the administrator'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{permissionsUrl}}/permissionSpecificationSet/{{testSetId}}",
+              "host": [
+                "{{permissionsUrl}}"
+              ],
+              "path": [
+                "permissionSpecificationSet",
+                "{{testSetId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{administratorToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete as administrator",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Deleted', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{permissionsUrl}}/permissionSpecificationSet/{{testSetId}}",
+              "host": [
+                "{{permissionsUrl}}"
+              ],
+              "path": [
+                "permissionSpecificationSet",
+                "{{testSetId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{administratorToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get the deleted set",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{permissionsUrl}}/permissionSpecificationSet/{{testSetId}}",
+              "host": [
+                "{{permissionsUrl}}"
+              ],
+              "path": [
+                "permissionSpecificationSet",
+                "{{testSetId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{administratorToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -15,6 +15,7 @@ This is the Node.js reference implementation of the [TMFC006 Service Catalog Man
 | `MCPServerMicroservice/` | Python/FastMCP server exposing the Service Catalog API as tools for AI agents |
 | `tests/` | API and access tests, run against a real MongoDB |
 | `tests/VodafoneAndPartner/` | Postman collections that load and remove sample Vodafone and partner catalogs |
+| `tests/TokenTests/` | Postman collections that get tokens and check how the catalog and permission APIs process them |
 | `svcatapi-dockerfile` | Dockerfile for the Service Catalog API microservice |
 | `svcqualapi-dockerfile` | Dockerfile for the Service Quality Management API microservice |
 | `procflowapi-dockerfile` | Dockerfile for the Process Flow Management API microservice |

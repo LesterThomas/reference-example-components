@@ -1,0 +1,278 @@
+{
+  "info": {
+    "name": "ServiceCatalog - Token Tests Cleanup",
+    "description": "Removes the Keycloak clients that the token tests add. The tests remove everything else themselves. Run it in order.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "keycloakToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "postmanClient",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "expiryClient",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Token for the Keycloak administrator",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.environment.get('keycloakAdminPassword')) throw new Error('Select the environment and fill in keycloakAdminPassword first');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Keycloak gives a token', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('keycloakToken', pm.response.json().access_token);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{keycloakUrl}}/realms/master/protocol/openid-connect/token",
+          "host": [
+            "{{keycloakUrl}}"
+          ],
+          "path": [
+            "realms",
+            "master",
+            "protocol",
+            "openid-connect",
+            "token"
+          ]
+        },
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "grant_type",
+              "value": "password",
+              "type": "text"
+            },
+            {
+              "key": "client_id",
+              "value": "admin-cli",
+              "type": "text"
+            },
+            {
+              "key": "username",
+              "value": "{{keycloakAdmin}}",
+              "type": "text"
+            },
+            {
+              "key": "password",
+              "value": "{{keycloakAdminPassword}}",
+              "type": "text"
+            },
+            {
+              "key": "scope",
+              "value": "openid",
+              "type": "text"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Find the client for Postman",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+              "const [client] = pm.response.json();",
+              "pm.collectionVariables.set('postmanClient', client ? client.id : 'none');"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{keycloakUrl}}/admin/realms/{{realm}}/clients?clientId={{clientId}}",
+          "host": [
+            "{{keycloakUrl}}"
+          ],
+          "path": [
+            "admin",
+            "realms",
+            "{{realm}}",
+            "clients"
+          ],
+          "query": [
+            {
+              "key": "clientId",
+              "value": "{{clientId}}"
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{keycloakToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Remove the client for Postman",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('The client is gone', () => pm.expect(pm.response.code).to.be.oneOf([204, 404]));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{keycloakUrl}}/admin/realms/{{realm}}/clients/{{postmanClient}}",
+          "host": [
+            "{{keycloakUrl}}"
+          ],
+          "path": [
+            "admin",
+            "realms",
+            "{{realm}}",
+            "clients",
+            "{{postmanClient}}"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{keycloakToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Find the client with short tokens",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+              "const [client] = pm.response.json();",
+              "pm.collectionVariables.set('expiryClient', client ? client.id : 'none');"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{keycloakUrl}}/admin/realms/{{realm}}/clients?clientId={{clientId}}-expiry",
+          "host": [
+            "{{keycloakUrl}}"
+          ],
+          "path": [
+            "admin",
+            "realms",
+            "{{realm}}",
+            "clients"
+          ],
+          "query": [
+            {
+              "key": "clientId",
+              "value": "{{clientId}}-expiry"
+            }
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{keycloakToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Remove the client with short tokens",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('The client is gone', () => pm.expect(pm.response.code).to.be.oneOf([204, 404]));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{keycloakUrl}}/admin/realms/{{realm}}/clients/{{expiryClient}}",
+          "host": [
+            "{{keycloakUrl}}"
+          ],
+          "path": [
+            "admin",
+            "realms",
+            "{{realm}}",
+            "clients",
+            "{{expiryClient}}"
+          ]
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{keycloakToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
