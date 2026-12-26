@@ -9,6 +9,11 @@
       "key": "baseUrl",
       "value": "https://localhost/r1-servicecatalogmanagement/tmf-api/serviceCatalogManagement/v4",
       "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string"
     }
   ],
   "item": [
@@ -1825,6 +1830,18 @@
           ]
         }
       ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "var token = pm.variables.get('accessToken');",
+          "if (token) { pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + token }); }"
+        ]
+      }
     }
   ]
 }

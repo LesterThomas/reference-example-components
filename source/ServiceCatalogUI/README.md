@@ -66,7 +66,7 @@ The component enforces these permissions when its chart is installed with `secur
 
 - **There is no sign-in.** Anyone who can open the interface can change the catalog and its roles. The server passes on an `Authorization` header if it receives one, so an authenticating proxy can be placed in front of it. When the component enforces access, the interface only works behind such a proxy.
 - **Service Catalog Management chart 1.0.4 cannot update or delete TMF633 or TMF657 resources.** Its services fail on those requests. The interface reports the failure and nothing is saved.
-- **`permissionspecapi` 1.0.0 cannot change the permissions inside a stored set.** It refuses them with a 400 response. The set's name, role and description can be changed, and the interface offers to save the form as a new set.
+- **`permissionspecapi` 1.0.0 cannot change the permissions inside a stored set.** Version 1.0.1, which the Service Catalog chart uses from 1.0.9, can. The older one refuses them with a 400 response. The set's name, role and description can be changed, and the interface offers to save the form as a new set.
 - The access pages need the component's TMF672 API (`permissionspec.enabled=true`, the default).
 - Lists are loaded in full, which suits a reference catalog rather than a very large one.
 

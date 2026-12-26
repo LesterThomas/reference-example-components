@@ -19,6 +19,26 @@ Checks security.authorization, and gives the mode: off, log or enforce.
 {{- end -}}
 
 {{/*
+The environment variables that tell an API how to check tokens. Empty when the mode is off.
+*/}}
+{{- define "servicecatalogmanagement.authorizationEnv" -}}
+{{- $mode := include "servicecatalogmanagement.authorizationMode" . -}}
+{{- if ne $mode "off" -}}
+{{- $component := printf "%s-%s" .Release.Name .Values.component.name -}}
+- name: AUTHORIZATION_MODE
+  value: {{ $mode | quote }}
+- name: AUTHORIZATION_ISSUER
+  value: {{ .Values.security.authorization.issuer | quote }}
+- name: AUTHORIZATION_JWKS_URL
+  value: {{ .Values.security.authorization.jwksUrl | quote }}
+- name: AUTHORIZATION_CLIENT_ID
+  value: {{ .Values.security.authorization.clientId | default $component | quote }}
+- name: AUTHORIZATION_AUDIENCE
+  value: {{ .Values.security.authorization.audience | default .Values.security.authorization.clientId | default $component | quote }}
+{{- end -}}
+{{- end -}}
+
+{{/*
 NodePorts let callers go around the gateway, and reach MongoDB directly, so they are closed when access is enforced.
 */}}
 {{- define "servicecatalogmanagement.serviceType" -}}

@@ -25,9 +25,9 @@ exports.createPermissionSpecificationSet = function(req, res, next, body, fields
       const resourcePath = `/permissionSpecificationSet/${payload.id}`;
       payload.href = swaggerUtils.buildComponentAwareURL(req, resourcePath);
       
-      // Add @baseType if not present
+      // Add @baseType if not present. The Canvas ignores events about sets with another value.
       if (!payload['@baseType']) {
-        payload['@baseType'] = 'permissionSpecificationSet';
+        payload['@baseType'] = 'PermissionSpecificationSet';
       }
       
       mongoUtils.connect().then(db => {
@@ -135,7 +135,7 @@ exports.listPermissionSpecificationSet = function(req, res, next, fields, offset
             }
             // Add @baseType if not present
             if (!item['@baseType']) {
-              item['@baseType'] = 'permissionSpecificationSet';
+              item['@baseType'] = 'PermissionSpecificationSet';
             }
           });
         }
@@ -183,7 +183,7 @@ exports.patchPermissionSpecificationSet = function(req, res, next, body, fields,
                     }
                     // Add @baseType if not present
                     if (doc && !doc['@baseType']) {
-                      doc['@baseType'] = 'permissionSpecificationSet';
+                      doc['@baseType'] = 'PermissionSpecificationSet';
                     }
                     console.log(`[SERVICE] Successfully updated PermissionSpecificationSet with ID: ${doc.id}`);
                     console.log(`[SERVICE] Triggering notification for PATCH operation`);
@@ -237,7 +237,7 @@ exports.retrievePermissionSpecificationSet = function(req, res, next, fields, id
           }
           // Add @baseType if not present
           if (!doc['@baseType']) {
-            doc['@baseType'] = 'permissionSpecificationSet';
+            doc['@baseType'] = 'PermissionSpecificationSet';
           }
           mongoUtils.sendDoc(res, 200, doc);
         } else {

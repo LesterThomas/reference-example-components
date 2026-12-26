@@ -43,20 +43,11 @@ spec:
         - name: CANVAS_INFO_BASEPATH
           value: "{{.Values.canvasinfo.basepath}}"
         {{- $mode := include "servicecatalogmanagement.authorizationMode" . }}
-        - name: AUTHORIZATION_MODE
-          value: "{{ $mode }}"
         {{- if ne $mode "off" }}
         {{- $component := printf "%s-%s" .Release.Name .Values.component.name }}
-        - name: AUTHORIZATION_ISSUER
-          value: {{ .Values.security.authorization.issuer | quote }}
-        - name: AUTHORIZATION_JWKS_URL
-          value: {{ .Values.security.authorization.jwksUrl | quote }}
-        - name: AUTHORIZATION_CLIENT_ID
-          value: {{ .Values.security.authorization.clientId | default $component | quote }}
-        - name: AUTHORIZATION_AUDIENCE
-          value: {{ .Values.security.authorization.audience | default .Values.security.authorization.clientId | default $component | quote }}
+        {{- include "servicecatalogmanagement.authorizationEnv" . | nindent 8 }}
         - name: AUTHORIZATION_PERMISSIONS_URL
-          value: http://{{.Release.Name}}-permissionspecapi:8080/{{ $component }}/rolesAndPermissionsManagement/v5/permissionSpecificationSet
+          value: http://{{.Release.Name}}-permissionspecapi-internal:8081/{{ $component }}/rolesAndPermissionsManagement/v5/permissionSpecificationSet
         - name: INTERNAL_LISTENER_URL
           value: http://{{ $component }}-sm:4000/listener
         {{- end }}

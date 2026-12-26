@@ -107,7 +107,7 @@ These files started as copies of the `templates/source/utils/` directory in the 
 The Service Catalog API can check every request against the roles in the caller's token. The chart's `security.authorization.mode` sets `AUTHORIZATION_MODE`: `off` (the default), `log` or `enforce`. The [chart README](../../charts/ServiceCatalogManagement/README.md#role-based-access) says how to turn it on and what it does not cover yet.
 
 1. **Token.** The signature, issuer, expiry and audience are checked with the issuer's public keys. The roles are the ones under `resource_access.<client id>.roles`.
-2. **Permissions.** Each role is the `involvementRole` of a TMF672 `PermissionSpecificationSet`. `function` is a resource's class name and `action` is `Read` or `ReadWrite`. Permissions on catalogs, categories, candidates and specifications need a characteristic named `organizationId`, with the ids of the organizations the role covers or `*` for all. A permission with no limit, or with one the component does not know, grants nothing. Several roles are combined. Answers are kept for 10 seconds.
+2. **Permissions.** Each role is the `involvementRole` of a TMF672 `PermissionSpecificationSet`. The Canvas creates the Keycloak role from the set's `name`, so keep the two the same. `function` is a resource's class name and `action` is `Read` or `ReadWrite`. Permissions on catalogs, categories, candidates and specifications need a characteristic named `organizationId`, with the ids of the organizations the role covers or `*` for all. A permission with no limit, or with one the component does not know, grants nothing. Several roles are combined. Answers are kept for 10 seconds.
 3. **Organization.** A catalog belongs to the organization in its `relatedParty` that has the role `Owner` and the `@referredType` `Organization`. TMF633 v4 has no `relatedParty` on categories and candidates, so they belong to the organization of the catalog that contains them, and so do the specifications of those candidates. A specification can also name its own owner.
 
 ```json
@@ -128,7 +128,22 @@ The Service Catalog API can check every request against the roles in the caller'
 - A resource created before it is linked to a catalog belongs to the organization of the role that created it. The database keeps this in `_organization`, which is never returned. A role for several organizations must say which one it means, through a parent category or `relatedParty`.
 - A resource that belongs to no organization, and anything from a downstream catalog, is only visible to roles for all organizations.
 - A hub listener receives only the events that the roles of whoever registered it may read. Listeners registered while access was not enforced receive nothing until they are registered again.
+- The TMF672 API that holds the permission sets checks the same tokens. Its rules are below.
 - Import and export jobs belong to no organization. Permissions on them take no limit, and show every job.
+
+### Who may read and change the permission sets
+
+The TMF672 API (`permissionspecapi`, whose source is in [`ProductCatalog`](../ProductCatalog/permissionSpecificationSetMicroservice/implementation/)) has the same three modes.
+
+- Reading needs a permission with the `function` `PermissionSpecificationSet` and the action `Read`, and changing needs `ReadWrite`. These permissions take no limit: one that has a limit grants nothing.
+- The role in the chart's `security.authorization.administratorRole` can always read and change them, so that somebody can create the first one. With `enforce`, the Component declares this role and the Canvas role as static roles, because the job that creates the Canvas role has no token.
+- Anyone who can change permission sets can give any role any access.
+- Registering a listener needs no token, because the Canvas registers one without it. Listeners are told the id, name and role of the set that changed, and not its permissions.
+- The Service Catalog API reads the permission sets on a second port, 8081, which needs no token and can only read. It has its own Service, and the gateway has no route to it.
+
+Other components use the same image. Without `AUTHORIZATION_MODE` it needs no token, as before.
+
+The [access control test data](tests/AccessControl/) has users and catalogs for each of these cases, and a check that signs in as each user.
 
 ## Building Docker images
 

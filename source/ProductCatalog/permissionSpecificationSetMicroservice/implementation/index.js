@@ -8,6 +8,7 @@ var jsyaml = require('js-yaml');
 
 var oas3Tools = require('oas3-tools');
 const entrypointUtils = require('./utils/entrypoint');
+const authorization = require('./utils/authorization');
 const express = require('express');
 var serverPort = process.env.PORT || 8080;
 
@@ -47,6 +48,9 @@ const app = express();
 const basePath = `/${oasSpec.servers[0].variables.apiRoot.default}`;
 console.log('Adding entrypoint at:', basePath);
 
+// Everything after this needs a token when access is enforced, except the paths that authorization.js leaves open
+app.use(authorization.middleware(basePath));
+
 // Create routes for entrypoint
 app.get(basePath, entrypointUtils.entrypoint);
 app.get(basePath + '/', entrypointUtils.entrypoint);
@@ -63,3 +67,13 @@ http.createServer(app).listen(serverPort, function () {
     console.log('Swagger-ui is available on http://localhost:%d/docs', serverPort);
 });
 
+// A second port for the component's own services, which have no token. It only reads permission
+// sets, and must not be exposed through the gateway.
+if (process.env.INTERNAL_PORT) {
+    const internalApp = express();
+    internalApp.use(authorization.internalOnly(basePath));
+    internalApp.use('/', oasApp);
+    http.createServer(internalApp).listen(process.env.INTERNAL_PORT, function () {
+        console.log('Internal read-only server is listening on port %s', process.env.INTERNAL_PORT);
+    });
+}
