@@ -85,8 +85,8 @@ mcp:
   versionLabel: servicecatalogmcp-1.0.1
 
 partyrole:
-  image: tmforumodacanvas/partyroleapi:1.0.0
-  versionLabel: partyroleapi-1.0.0
+  image: tmforumodacanvas/partyroleapi:1.0.1
+  versionLabel: partyroleapi-1.0.1
 
 permissionspec:
   image: tmforumodacanvas/permissionspecapi:1.0.0
