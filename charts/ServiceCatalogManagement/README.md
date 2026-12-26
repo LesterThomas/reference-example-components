@@ -92,7 +92,7 @@ The implementation consists of 7 microservices:
 * **permissionSpecificationSetMicroservice** / **partyRoleMicroservice** — role management microservice (TMF672 or TMF669, conditional on `permissionspec.enabled`).
 * **roleInitializationMicroservice** — bootstraps the initial `canvasRole` PermissionSpecificationSet/PartyRole. Deployed as a Kubernetes Job that runs once on initialisation.
 * **openMetricsMicroservice** — implements the open metrics API, counts business events published by the Service Catalog API.
-* **serviceCatalogInitializationMicroservice** — registers the metrics microservice as a listener on the Service Catalog hub. Deployed as a Kubernetes Job that runs once on initialisation.
+* **serviceCatalogInitializationMicroservice** — registers the metrics microservice as a listener on the Service Catalog hub. Deployed as a Kubernetes Job that runs on every install and upgrade.
 * **MCPServerMicroservice** — MCP server providing AI agent access to the TMF633 Service Catalog API tools (conditional on `component.MCPServer.enabled`).
 * **MongoDB** — shared document store for all microservices.
 

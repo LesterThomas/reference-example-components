@@ -113,4 +113,4 @@ canvasinfo:
 roleinitialization:
   image: tmforumodacanvas/servicecatalogmanagement-roleinitialization:1.0.0
 initialization:
-  image: tmforumodacanvas/servicecataloginitialization:1.0.0
+  image: lesterthomas/servicecataloginitialization:1.0.1
