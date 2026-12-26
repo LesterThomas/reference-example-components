@@ -36,18 +36,24 @@ export function accessOf(roles, sets, types, administratorRole) {
   return access;
 }
 
-/** Reads the permission sets from the component's internal port, which needs no token. */
+/** Reads the permission sets from the component's internal port, which needs no token. A read is shared for 10 seconds, and logged for whoever caused it. */
 export function createSetReader(url) {
   let loading = null;
   let expires = 0;
-  return () => {
+  return (log) => {
     if (!loading || Date.now() > expires) {
       expires = Date.now() + CACHE_MS;
+      const started = Date.now();
+      const call = { to: 'component', method: 'GET', path: new URL(url).pathname, started };
+      let status;
       const current = fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) }).then(async (response) => {
+        ({ status } = response);
         const sets = response.ok && await response.json();
         if (!Array.isArray(sets)) throw new Error(`status ${response.status}`);
+        log?.add({ ...call, status, text: 'The interface read the permission sets, to work out what your role allows. This internal port needs no token.' });
         return sets;
       });
+      current.catch(() => log?.add({ ...call, status, result: 'No answer', rejected: true, text: 'The interface could not read the permission sets.' }));
       // A failed read is not kept.
       current.catch(() => { if (loading === current) loading = null; });
       loading = current;

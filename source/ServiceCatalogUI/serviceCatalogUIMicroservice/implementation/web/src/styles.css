@@ -173,6 +173,39 @@ dialog ul { list-style: disc; padding-left: 1.25rem; }
 .cables .lit { stroke-width: 4; opacity: 1; }
 .cables .dim { opacity: .08; }
 
+/* API log, docked below the page */
+.with-log { --log: clamp(14rem, 40vh, 28rem); padding-bottom: var(--log); }
+.with-log .sticky { bottom: var(--log); }
+.with-log .notice { bottom: calc(var(--log) + 1.5rem); }
+.with-log .welcome { min-height: calc(100vh - var(--log)); }
+.with-log .shell { min-height: calc(100vh - var(--log)); }
+.log { position: fixed; inset: auto 0 0; z-index: 1; display: flex; flex-direction: column; height: var(--log); border-top: 2px solid var(--ink); background: var(--surface); font-size: .875rem; }
+.log header { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .875rem; padding: .5rem 1rem; background: var(--panel); }
+.log h2 { font-size: 1rem; font-weight: 600; }
+.log button { padding: .25rem .625rem; }
+.log .filters { display: flex; margin-right: auto; }
+.log .filters button { border-radius: 0; margin-left: -1px; }
+.log .filters button:first-child { border-radius: 4px 0 0 4px; }
+.log .filters button:last-child { border-radius: 0 4px 4px 0; }
+.log .filters button[aria-pressed='true'] { background: var(--ink); color: #fff; }
+.log .filters span { font-weight: 400; font-variant-numeric: tabular-nums; }
+.log label { display: flex; align-items: center; gap: .375rem; }
+.log input { width: 1.125rem; height: 1.125rem; accent-color: var(--action); }
+.token { font-variant-numeric: tabular-nums; }
+.token[data-expired] { color: var(--danger); font-weight: 600; }
+.log .error { padding: .25rem 1rem; }
+.log-rows { flex: 1; min-height: 0; overflow: auto; }
+.log-rows > p { padding: 1rem; }
+.log-rows th, .log-rows td { padding: .375rem 1rem; }
+.log-rows thead th { position: sticky; top: 0; border: 0; background: var(--surface); box-shadow: inset 0 -2px var(--ink); }
+.log-rows td:not(:last-child) { white-space: nowrap; min-width: 0; }
+.log-rows td:last-child { min-width: 20rem; }
+.log-rows tr[data-rejected] { background: #fbeceb; }
+.log-rows tr[data-rejected] td:nth-child(4) strong { color: var(--danger); }
+.to { display: inline-block; padding: .0625rem .5rem; border-radius: 3px; background: #d8e6f5; color: #0b3f78; }
+.to[data-to='keycloak'] { background: #e7defa; color: #4b2391; }
+.ms { color: var(--soft-ink); font-variant-numeric: tabular-nums; }
+
 @media (max-width: 60rem) {
   .shell { grid-template-columns: minmax(0, 1fr); }
   .side { padding: 1rem; }

@@ -1,0 +1,38 @@
+// The calls that this server made to Keycloak and the component for one person, shown in the
+// interface's log panel. Tokens, codes, passwords and request bodies are never recorded.
+const MAX_ENTRIES = 300;
+
+/** A length of time in words, such as "4 min 12 s". */
+export function span(ms) {
+  const seconds = Math.max(0, Math.round(ms / 1000));
+  if (seconds < 60) return `${seconds} s`;
+  const minutes = Math.floor(seconds / 60);
+  const parts = minutes < 60 ? [[minutes, 'min'], [seconds % 60, 's']] : [[Math.floor(minutes / 60), 'h'], [minutes % 60, 'min']];
+  return parts.filter(([value]) => value).map(([value, unit]) => `${value} ${unit}`).join(' ');
+}
+
+export function createLog() {
+  let entries = [];
+  let lastId = 0;
+  return {
+    /** How many access tokens the person has had, which gives each one a number to show. */
+    tokens: 0,
+
+    /**
+     * @param {object} entry
+     * @param {'keycloak'|'component'} entry.to
+     * @param {number} [entry.status] - the HTTP status
+     * @param {string} [entry.result] - shown instead, when there is no status
+     * @param {number} [entry.started] - when the call was made, if it is over now
+     * @param {boolean} [entry.rejected]
+     * @param {string} entry.text - what happened, in words
+     */
+    add({ started, ...entry }) {
+      const now = Date.now();
+      lastId += 1;
+      entries.push({ id: lastId, time: started ?? now, ...(started && { ms: now - started }), ...entry });
+      if (entries.length > MAX_ENTRIES) entries = entries.slice(-MAX_ENTRIES);
+    },
+    after: (id) => entries.filter((entry) => entry.id > id),
+  };
+}

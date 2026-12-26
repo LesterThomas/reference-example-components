@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { load, signOut, useAccess, useConfig } from './api.js';
 import CatalogMap from './CatalogMap.jsx';
+import LogPanel, { useLogOpen } from './LogPanel.jsx';
 import PermissionEditor from './PermissionEditor.jsx';
 import ResourceEditor from './ResourceEditor.jsx';
 import ResourceList from './ResourceList.jsx';
@@ -12,7 +13,19 @@ import { Dialog, Empty, Loading, Problem } from './ui.jsx';
 /** Nothing else is shown until it is known who is using the interface. */
 export default function App() {
   const { data, error } = useConfig();
-  if (data && (data.user || !data.signIn)) return <Shell config={data} />;
+  const [logOpen, setLogOpen] = useLogOpen();
+  // The log belongs to a signed-in person. It stays open when their session ends, to show why.
+  const log = data?.signIn && logOpen && <LogPanel onClose={() => setLogOpen(false)} />;
+  return (
+    <div className={log ? 'with-log' : undefined}>
+      {data && (data.user || !data.signIn)
+        ? <Shell config={data} logOpen={logOpen} onLog={setLogOpen} /> : <Welcome data={data} error={error} />}
+      {log}
+    </div>
+  );
+}
+
+function Welcome({ data, error }) {
   return (
     <main className="welcome">
       <h1>Service catalog</h1>
@@ -35,7 +48,7 @@ function SignIn({ url }) {
   );
 }
 
-function Shell({ config }) {
+function Shell({ config, logOpen, onLog }) {
   const { canRead } = useAccess();
   const [signOutFailure, setSignOutFailure] = useState(null);
   const { route, blocked, stay, leave } = useRoute();
@@ -84,6 +97,7 @@ function Shell({ config }) {
         {config.user && (
           <div className="account">
             <span>Signed in as <strong>{config.user.name}</strong></span>
+            <button type="button" onClick={() => onLog(!logOpen)}>{logOpen ? 'Hide API log' : 'Show API log'}</button>
             <button type="button" onClick={() => signOut().catch(setSignOutFailure)}>Sign out</button>
             {signOutFailure && <p className="error" role="alert">You are still signed in. {signOutFailure.message}</p>}
           </div>

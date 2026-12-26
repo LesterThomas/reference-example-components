@@ -1,0 +1,21 @@
+import { expect, test } from 'vitest';
+import { createLog, span } from '../server/log.js';
+import { filterLog, mergeLog } from '../web/src/log.js';
+
+test.each([[0, '0 s'], [-5, '0 s'], [59400, '59 s'], [60000, '1 min'], [252000, '4 min 12 s'], [3600000, '1 h'], [9000000, '2 h 30 min']])('%i ms is %s', (ms, text) => {
+  expect(span(ms)).toBe(text);
+});
+
+test('the log keeps the newest calls', () => {
+  const log = createLog();
+  for (let i = 0; i < 350; i += 1) log.add({ to: 'component', text: 'x' });
+  expect(log.after(0)).toHaveLength(300);
+  expect(log.after(349).map(({ id }) => id)).toEqual([350]);
+});
+
+test('merges overlapping reads, and filters', () => {
+  const [a, b, c] = [{ id: 1, to: 'keycloak' }, { id: 2, to: 'component', rejected: true }, { id: 3, to: 'component' }];
+  const merged = mergeLog([a, b], [b, c]);
+  expect(merged).toEqual([a, b, c]);
+  expect(['all', 'keycloak', 'component', 'rejected'].map((filter) => filterLog(merged, filter).length)).toEqual([3, 1, 2, 1]);
+});
