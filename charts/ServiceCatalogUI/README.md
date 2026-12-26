@@ -19,7 +19,7 @@ This has no sign-in, so anyone who can reach the interface can change the catalo
 
 ## Sign-in
 
-People can sign in with Keycloak and see only what their role allows. This needs the component to check access too, with [`security.authorization.mode=enforce`](../ServiceCatalogManagement/README.md#role-based-access). In Keycloak it needs a client for the interface, with the redirect address `<publicUrl><basePath>/auth/callback` and the post logout redirect address `<publicUrl><basePath>/`. The [sample accounts script](../../source/ServiceCatalogManagement/tests/VodafoneAndPartner/README.md#accounts-for-the-user-interface) creates that client and three users.
+People can sign in with Keycloak and see only what their role allows. This needs the component to check access too, with [`security.authorization.mode=enforce`](../ServiceCatalogManagement/README.md#role-based-access). In Keycloak it needs a client for the interface, with the redirect address `<publicUrl><basePath>/auth/callback` and the post logout redirect address `<publicUrl><basePath>/`. The [sample accounts script](../../source/ServiceCatalogManagement/tests/VodafoneAndPartner/README.md#accounts-for-the-user-interface) creates that client and some users.
 
 On an ODA Canvas on `localhost`:
 

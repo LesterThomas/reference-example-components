@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Sets up accounts for the Service Catalog UI that match this folder's sample data. See README.md.
 import crypto from 'node:crypto';
-import { existsSync, writeFileSync } from 'node:fs';
+import { appendFileSync } from 'node:fs';
 import { administer, clientRole, must, only } from '../keycloak.mjs';
 
 const ADMINISTRATOR = 'catalog-administrator';
@@ -44,6 +44,10 @@ const accounts = [
     set: permissionSet(ADMINISTRATOR, 'Reads and changes the catalogs of every organization', 'ReadWrite', '*', [...CATALOG_CONTENT, ...OTHER_RESOURCES])
   },
   {
+    username: 'vodafone-administrator', firstName: 'Vodafone', lastName: 'Administrator', roles: ['vodafone-administrator'],
+    set: permissionSet('vodafone-administrator', 'Reads and changes the catalogs of Vodafone', 'ReadWrite', 'vodafone', CATALOG_CONTENT)
+  },
+  {
     username: 'vodafone-user', firstName: 'Vodafone', lastName: 'User', roles: ['vodafone-viewer'],
     set: permissionSet('vodafone-viewer', 'Reads the catalogs of Vodafone', 'Read', 'vodafone', CATALOG_CONTENT)
   },
@@ -72,7 +76,6 @@ async function asAdministrator(kc, component, action) {
 }
 
 async function setUp() {
-  if (existsSync(PASSWORD_FILE)) throw new Error(`${PASSWORD_FILE} already exists. Move it, so that its passwords are not lost.`);
   const kc = await administer({
     url: KEYCLOAK_URL, realm: REALM, username: setting('KEYCLOAK_ADMIN', 'admin'), password: setting('KEYCLOAK_ADMIN_PASSWORD')
   });
@@ -109,15 +112,14 @@ async function setUp() {
         username, firstName, lastName, email: `${username}@example.com`, emailVerified: true, enabled: true,
         credentials: [{ type: 'password', value: password, temporary: false }]
       });
-      writeFileSync(PASSWORD_FILE, `${username}  ${password}\n`, { flag: 'a', mode: 0o600 });
-      console.log(`Created the user ${username}`);
+      appendFileSync(PASSWORD_FILE, `${username}  ${password}\n`, { mode: 0o600 });
+      console.log(`Created the user ${username}. Its password is in ${PASSWORD_FILE}`);
     }
     const user = await only(kc, find, `user ${username}`);
     const mappings = [];
     for (const role of roles) mappings.push(await clientRole(kc, component, role));
     await kc('POST', `/users/${user.id}/role-mappings/clients/${component.id}`, mappings);
   }
-  if (existsSync(PASSWORD_FILE)) console.log(`The passwords are in ${PASSWORD_FILE}`);
 }
 
 await setUp().catch(error => {

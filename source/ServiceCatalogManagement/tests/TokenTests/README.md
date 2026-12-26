@@ -11,7 +11,7 @@ Postman collections that get tokens from Keycloak and check how a running compon
 ## Before you start
 
 - The component is installed with `security.authorization.mode=enforce`.
-- The [Vodafone and partner sample data](../VodafoneAndPartner/README.md) is loaded, and its `accounts.mjs` has created the three accounts. It wrote their passwords to the file in `PASSWORD_FILE`.
+- The [Vodafone and partner sample data](../VodafoneAndPartner/README.md) is loaded, and its `accounts.mjs` has created its accounts. It wrote their passwords to the file in `PASSWORD_FILE`.
 
 ## Running in Postman
 
