@@ -1,14 +1,17 @@
 import { useEffect, useRef } from 'react';
+import { useConfig } from './api.js';
 import { RESOURCES, titleOf } from './resources.js';
 import { paths } from './router.js';
 
 export function Problem({ error, title, onRetry, children }) {
   const box = useRef(null);
+  const signIn = useConfig().data?.signIn;
   useEffect(() => { box.current?.scrollIntoView({ block: 'nearest' }); }, [error]);
   return (
     <div className="problem" role="alert" ref={box}>
       <strong>{title}</strong>
       {children || <><p>{error.message}</p>{error.advice && <p>{error.advice}</p>}</>}
+      {error?.status === 401 && signIn && <p><a href={signIn} target="_blank" rel="noreferrer">Sign in again in a new tab</a></p>}
       {onRetry && <button type="button" onClick={onRetry}>Try again</button>}
     </div>
   );

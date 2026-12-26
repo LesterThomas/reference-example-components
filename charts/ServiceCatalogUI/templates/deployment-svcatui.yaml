@@ -14,6 +14,9 @@ spec:
       labels:
         app: {{ .Release.Name }}-svcatui
         impl: {{ .Release.Name }}-svcatui
+      {{- with .Values.podAnnotations }}
+      annotations: {{- toYaml . | nindent 8 }}
+      {{- end }}
     spec:
       automountServiceAccountToken: false
       securityContext:
@@ -42,6 +45,35 @@ spec:
         {{- with .Values.catalog.urls.permissions }}
         - name: PERMISSIONS_URL
           value: {{ . | quote }}
+        {{- end }}
+        {{- if .Values.signIn.issuer }}
+        - name: OIDC_ISSUER
+          value: {{ .Values.signIn.issuer | quote }}
+        {{- with .Values.signIn.internalUrl }}
+        - name: OIDC_INTERNAL_URL
+          value: {{ . | quote }}
+        {{- end }}
+        - name: OIDC_CLIENT_ID
+          value: {{ .Values.signIn.clientId | quote }}
+        {{- with .Values.signIn.clientSecretName }}
+        - name: OIDC_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: {{ . }}
+              key: client-secret
+        {{- end }}
+        - name: PUBLIC_URL
+          value: {{ required "signIn.publicUrl is required" .Values.signIn.publicUrl | quote }}
+        {{- with .Values.signIn.componentClientId }}
+        - name: CATALOG_CLIENT_ID
+          value: {{ . | quote }}
+        {{- end }}
+        - name: ADMINISTRATOR_ROLE
+          value: {{ .Values.signIn.administratorRole | quote }}
+        {{- with .Values.catalog.urls.permissionsInternal }}
+        - name: PERMISSIONS_INTERNAL_URL
+          value: {{ . | quote }}
+        {{- end }}
         {{- end }}
         {{- with .Values.basePath }}
         - name: BASE_PATH

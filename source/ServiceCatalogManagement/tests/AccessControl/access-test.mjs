@@ -2,6 +2,7 @@
 // Loads, checks and removes the access test data. See README.md.
 import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
+import { administer, call, clientRole, must, only } from '../keycloak.mjs';
 
 const data = JSON.parse(readFileSync(new URL('access-test-data.json', import.meta.url), 'utf8'));
 const CATALOG_TYPES = ['ServiceCatalog', 'ServiceCategory', 'ServiceCandidate', 'ServiceSpecification'];
@@ -35,58 +36,15 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const collection = type => `${CATALOG_URL}/${type[0].toLowerCase()}${type.slice(1)}`;
 const SETS = `${ROLES_URL}/permissionSpecificationSet`;
 
-async function call(method, url, { token, body, form } = {}) {
-  const headers = {};
-  if (token) headers.Authorization = `Bearer ${token}`;
-  if (body) headers['Content-Type'] = 'application/json';
-  const response = await fetch(url, { method, headers, body: form ? new URLSearchParams(form) : body && JSON.stringify(body) });
-  const text = await response.text();
-  let json;
-  try { json = JSON.parse(text); } catch { /* some answers have no JSON */ }
-  return { status: response.status, headers: response.headers, body: json, text };
-}
-
-async function must(statuses, method, url, options) {
-  const result = await call(method, url, options);
-  if (![].concat(statuses).includes(result.status)) {
-    throw new Error(`${method} ${url} answered ${result.status}: ${result.text.slice(0, 300)}`);
-  }
-  return result.body;
-}
-
 // --- Keycloak -----------------------------------------------------------------------------
 
-async function keycloak() {
-  const login = () => must(200, 'POST', `${KEYCLOAK_URL}/realms/master/protocol/openid-connect/token`, { form: {
-    grant_type: 'password', client_id: 'admin-cli',
-    username: setting('KEYCLOAK_ADMIN', 'admin'), password: setting('KEYCLOAK_ADMIN_PASSWORD')
-  } });
-  let token = (await login()).access_token; // lives for a minute, so it is renewed after a 401
-  return async (method, path, body, statuses = [200, 201, 204]) => {
-    const url = `${KEYCLOAK_URL}/admin/realms/${REALM}${path}`;
-    if ((await call('GET', `${KEYCLOAK_URL}/admin/realms/${REALM}`, { token })).status === 401) token = (await login()).access_token;
-    return must(statuses, method, url, { token, body });
-  };
-}
+const keycloak = () => administer({ url: KEYCLOAK_URL, realm: REALM, username: setting('KEYCLOAK_ADMIN', 'admin'), password: setting('KEYCLOAK_ADMIN_PASSWORD') });
 
 async function signIn(username, field = 'access_token') {
   const answer = await must(200, 'POST', `${KEYCLOAK_URL}/realms/${REALM}/protocol/openid-connect/token`, { form: {
     grant_type: 'password', client_id: data.client, username, password: PASSWORD, scope: 'openid'
   } });
   return answer[field];
-}
-
-const only = async (kc, path, what) => {
-  const [found] = await kc('GET', path);
-  if (!found) throw new Error(`Keycloak has no ${what} in the realm ${REALM}`);
-  return found;
-};
-
-// The Canvas creates the roles when it hears about a permission set. This creates any that are missing.
-async function clientRole(kc, client, name) {
-  const url = `/clients/${client.id}/roles`;
-  await kc('POST', url, { name }, [201, 409]);
-  return kc('GET', `${url}/${encodeURIComponent(name)}`);
 }
 
 async function addUser(kc, client, username, roles) {
@@ -96,7 +54,7 @@ async function addUser(kc, client, username, roles) {
   const user = await only(kc, `/users?exact=true&username=${username}`, `user ${username}`);
   await kc('PUT', `/users/${user.id}/reset-password`, { type: 'password', value: PASSWORD, temporary: false });
   const mappings = [];
-  for (const role of roles) mappings.push(await clientRole(kc, client, role));
+  for (const role of roles) mappings.push(await clientRole(kc, client, role === '$administratorRole' ? ADMINISTRATOR_ROLE : role));
   if (mappings.length > 0) await kc('POST', `/users/${user.id}/role-mappings/clients/${client.id}`, mappings);
 }
 
@@ -110,7 +68,7 @@ async function load() {
   await kc('POST', '/clients', {
     clientId: data.client, name: 'Access test sign-in', publicClient: true, directAccessGrantsEnabled: true, standardFlowEnabled: false
   }, [201, 409]);
-  await addUser(kc, client, data.administrator, [ADMINISTRATOR_ROLE]);
+  await addUser(kc, client, data.administrator, ['$administratorRole']);
 
   const administrator = await signIn(data.administrator);
   if (named(await must(200, 'GET', SETS, { token: administrator }), data.rolePrefix).length > 0) {
@@ -253,7 +211,7 @@ async function check() {
   for (const user of data.users) {
     const name = user.username.slice(data.rolePrefix.length);
     const refused = user.roles.length > 0 ? 403 : 401;
-    const reads = ['roles-viewer', 'roles-admin'].includes(name) ? 200 : refused;
+    const reads = ['roles-viewer', 'roles-editor', 'roles-admin'].includes(name) ? 200 : refused;
     await answers(`${name} lists the roles`, reads, 'GET', SETS, { token: as(name) });
     await answers(`${name} gets one role`, reads, 'GET', `${SETS}/${own.id}`, { token: as(name) });
     if (name === 'roles-admin') continue;
@@ -301,7 +259,7 @@ async function cleanup() {
   if (!signInClient) return console.log('There is no test data to remove');
 
   // The administrator may have been removed by an earlier cleanup that stopped half way
-  await addUser(kc, client, data.administrator, [ADMINISTRATOR_ROLE]);
+  await addUser(kc, client, data.administrator, ['$administratorRole']);
   const administrator = await signIn(data.administrator);
   const sets = named(await must(200, 'GET', SETS, { token: administrator }), data.rolePrefix);
 
@@ -328,7 +286,7 @@ async function cleanup() {
     if (attempt > 1) await sleep(1000);
     for (const { name } of await remaining()) await kc('DELETE', `${roles}/${name}`, undefined, [204, 404, 500]);
   }
-  for (const username of [...data.users.map(user => user.username), data.administrator]) {
+  for (const { username } of data.users) {
     const [user] = await kc('GET', `/users?exact=true&username=${username}`);
     if (user) await kc('DELETE', `/users/${user.id}`);
   }

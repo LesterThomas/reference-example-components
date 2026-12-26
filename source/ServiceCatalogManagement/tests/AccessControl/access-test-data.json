@@ -2,7 +2,7 @@
   "namePrefix": "Access Test ",
   "rolePrefix": "access-test-",
   "client": "access-test-app",
-  "administrator": "access-test-first-administrator",
+  "administrator": "access-test-roles-admin",
   "permissionSets": [
     {
       "@type": "PermissionSpecificationSet",
@@ -520,13 +520,13 @@
     },
     {
       "@type": "PermissionSpecificationSet",
-      "name": "access-test-roles-admin",
-      "involvementRole": "access-test-roles-admin",
-      "description": "Reads and changes the permission sets",
+      "name": "access-test-roles-editor",
+      "involvementRole": "access-test-roles-editor",
+      "description": "Has ReadWrite on the permission sets, which only allows reading them",
       "permissionSpecification": [
         {
           "@type": "PermissionSpecification",
-          "name": "access-test-roles-admin:PermissionSpecificationSet",
+          "name": "access-test-roles-editor:PermissionSpecificationSet",
           "function": "PermissionSpecificationSet",
           "action": "ReadWrite"
         }
@@ -781,11 +781,24 @@
       }
     },
     {
+      "username": "access-test-roles-editor",
+      "roles": [
+        "access-test-roles-editor"
+      ],
+      "description": "Reads the roles. Only the administrator role can change them",
+      "sees": {
+        "ServiceCatalog": 403,
+        "ServiceCategory": 403,
+        "ServiceCandidate": 403,
+        "ServiceSpecification": 403
+      }
+    },
+    {
       "username": "access-test-roles-admin",
       "roles": [
-        "access-test-roles-admin"
+        "$administratorRole"
       ],
-      "description": "Changes the roles, not the catalogs",
+      "description": "Has the administrator role, so it changes the roles, and sees no catalog",
       "sees": {
         "ServiceCatalog": 403,
         "ServiceCategory": 403,

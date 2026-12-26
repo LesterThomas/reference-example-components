@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useDocument } from './api.js';
+import { load, signOut, useAccess, useConfig } from './api.js';
 import CatalogMap from './CatalogMap.jsx';
 import PermissionEditor from './PermissionEditor.jsx';
 import ResourceEditor from './ResourceEditor.jsx';
@@ -7,12 +7,39 @@ import ResourceList from './ResourceList.jsx';
 import ResourceView from './ResourceView.jsx';
 import { NAVIGATION, RESOURCES } from './resources.js';
 import { paths, useRoute } from './router.js';
-import { Dialog, Empty } from './ui.jsx';
+import { Dialog, Empty, Loading, Problem } from './ui.jsx';
 
+/** Nothing else is shown until it is known who is using the interface. */
 export default function App() {
+  const { data, error } = useConfig();
+  if (data && (data.user || !data.signIn)) return <Shell config={data} />;
+  return (
+    <main className="welcome">
+      <h1>Service catalog</h1>
+      {data && <SignIn url={data.signIn} />}
+      {!data && error && <Problem title="The interface could not start" error={error} onRetry={() => load('config.json')} />}
+      {!data && !error && <Loading />}
+    </main>
+  );
+}
+
+function SignIn({ url }) {
+  const failed = new URLSearchParams(window.location.search).get('signin') === 'failed';
+  const page = window.location.hash;
+  return (
+    <>
+      {failed && <div className="problem" role="alert"><strong>You were not signed in</strong><p>Try again. If it keeps failing, the interface’s log says why.</p></div>}
+      <p>Sign in to see the catalogs that your role covers.</p>
+      <a className="button primary" href={page ? `${url}?return=${encodeURIComponent(page)}` : url}>Sign in</a>
+    </>
+  );
+}
+
+function Shell({ config }) {
+  const { canRead } = useAccess();
+  const [signOutFailure, setSignOutFailure] = useState(null);
   const { route, blocked, stay, leave } = useRoute();
   const [notice, setNotice] = useState(null);
-  const config = useDocument('config.json');
   const main = useRef(null);
   const place = `${route.type}/${route.page}/${route.id}`;
 
@@ -37,10 +64,10 @@ export default function App() {
       <nav className="side" aria-label="Resources">
         <div className="brand">
           <strong>Service catalog</strong>
-          {config.data && <span title="The component this interface works with">{config.data.component}</span>}
+          <span title="The component this interface works with">{config.component}</span>
         </div>
         <a className="nav-map" href={paths.map} aria-current={route.page === 'map' ? 'page' : undefined}>Catalog map</a>
-        {NAVIGATION.map((group) => (
+        {NAVIGATION.map(({ title, types }) => ({ title, types: types.filter(canRead) })).filter((group) => group.types.length).map((group) => (
           <section key={group.title}>
             <h2>{group.title}</h2>
             <ul>
@@ -54,6 +81,13 @@ export default function App() {
             </ul>
           </section>
         ))}
+        {config.user && (
+          <div className="account">
+            <span>Signed in as <strong>{config.user.name}</strong></span>
+            <button type="button" onClick={() => signOut().catch(setSignOutFailure)}>Sign out</button>
+            {signOutFailure && <p className="error" role="alert">You are still signed in. {signOutFailure.message}</p>}
+          </div>
+        )}
       </nav>
       <main id="main" ref={main} tabIndex={-1} key={place}>
         <Page route={route} onDone={setNotice} />
@@ -74,9 +108,13 @@ export default function App() {
 
 function Page({ route, onDone }) {
   const { type, page, id } = route;
+  const { canRead, canWrite } = useAccess();
   if (page === 'map') return <CatalogMap />;
   if (!Object.hasOwn(RESOURCES, type)) {
     return <Empty title="Page not found"><p>Choose a resource from the menu.</p></Empty>;
+  }
+  if (!canRead(type) || (['new', 'edit'].includes(page) && !canWrite(type))) {
+    return <Empty title="Your role does not include this page"><p>Ask whoever manages the component’s roles if you need it.</p></Empty>;
   }
   if (page === 'list') return <ResourceList type={type} />;
   if (page === 'item') return <ResourceView type={type} id={id} onDone={onDone} />;

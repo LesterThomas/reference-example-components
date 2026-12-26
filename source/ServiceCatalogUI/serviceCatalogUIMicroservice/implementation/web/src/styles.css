@@ -54,6 +54,9 @@ h1:focus-visible, main:focus-visible { outline: none; }
 .brand { padding: 0 .5rem 1.25rem; }
 .brand strong { display: block; font-size: 1.25rem; font-weight: 700; font-stretch: 110%; line-height: 1.2; }
 .brand span { font-size: .875rem; color: var(--soft-ink); overflow-wrap: anywhere; }
+.account { display: grid; justify-items: start; gap: .5rem; margin: 1.5rem .5rem 0; padding-top: 1rem; border-top: 1px solid var(--line); font-size: .875rem; overflow-wrap: anywhere; }
+.welcome { display: grid; align-content: center; justify-items: start; gap: 1.25rem; min-height: 100vh; max-width: 32rem; margin: auto; }
+.welcome h1 { font-size: 1.875rem; font-weight: 700; font-stretch: 110%; line-height: 1.2; }
 main { padding: 2rem clamp(1rem, 3vw, 3rem) 4rem; min-width: 0; }
 .skip { position: absolute; left: -99rem; }
 .skip:focus { left: 1rem; top: 1rem; z-index: 3; padding: .5rem 1rem; background: var(--surface); }

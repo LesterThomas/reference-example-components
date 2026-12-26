@@ -10,9 +10,9 @@ const {TError, TErrorEnum, sendError} = require('./errorUtils');
  * AUTHORIZATION_MODE is "off" (the default), "log", which records what enforcing would do
  * without refusing anything, or "enforce".
  *
- * Reading permission sets needs a permission with the function PermissionSpecificationSet and
- * the action Read, and changing them needs ReadWrite. The role in AUTHORIZATION_ADMIN_ROLE
- * always has ReadWrite, so that somebody can create the first permission set.
+ * Only the role in AUTHORIZATION_ADMIN_ROLE can change permission sets, because whoever can
+ * change them can give any role any access. Other roles can read them with a permission that
+ * has the function PermissionSpecificationSet and the action Read or ReadWrite.
  */
 const RESOURCE = 'PermissionSpecificationSet';
 const MODES = ['off', 'log', 'enforce'];
@@ -56,11 +56,11 @@ function isOpen(req, basePath) {
   return req.method === 'POST' && (path === basePath + '/hub' || path.startsWith(basePath + '/listener/'));
 }
 
-/** Whether a stored permission allows the action on permission sets. */
-function allows(permission, write) {
+/** Whether a stored permission allows reading the permission sets. */
+function allowsReading(permission) {
   if (permission.function !== RESOURCE) return false;
   const action = String(permission.action || '').toLowerCase();
-  if (action !== 'readwrite' && (write || action !== 'read')) return false;
+  if (!['read', 'readwrite'].includes(action)) return false;
   // Permission sets cannot be limited, so a permission with a limit must not be read as one without
   return (permission.specificationCharacteristic || []).length === 0;
 }
@@ -69,6 +69,9 @@ async function authorize(req) {
   const caller = await validateToken(req.headers.authorization);
   req.caller = caller;
   if (adminRole && caller.roles.includes(adminRole)) return;
+
+  const denied = new TError(TErrorEnum.ACCESS_DENIED, 'Your roles do not allow this operation');
+  if (req.method !== 'GET' && req.method !== 'HEAD') throw denied;
 
   let sets;
   try {
@@ -80,10 +83,9 @@ async function authorize(req) {
     console.error('authorization: could not read the permission sets: ' + error);
     throw new TError(TErrorEnum.SERVICE_UNAVAILABLE, 'The permissions of the role could not be read');
   }
-  const write = req.method !== 'GET' && req.method !== 'HEAD';
   const permitted = sets.filter(set => caller.roles.includes(set.involvementRole || set.name))
-    .some(set => (set.permissionSpecification || []).some(permission => allows(permission, write)));
-  if (!permitted) throw new TError(TErrorEnum.ACCESS_DENIED, 'Your roles do not allow this operation');
+    .some(set => (set.permissionSpecification || []).some(allowsReading));
+  if (!permitted) throw denied;
 }
 
 /** Middleware for the public port. It must come before everything that reads or changes data. */

@@ -154,7 +154,7 @@ test('the API description needs no token', async () => {
   }
 });
 
-test('Read allows reading, ReadWrite allows changing, and nothing else allows either', async () => {
+test('Read and ReadWrite allow reading, and only the administrator role allows changing', async () => {
   await create('reader', permission('PermissionSpecificationSet', 'Read'));
   await create('writer', permission('PermissionSpecificationSet', 'readwrite'));
   await create('catalogs', permission('ServiceCatalog', 'ReadWrite', limit('*')));
@@ -163,10 +163,11 @@ test('Read allows reading, ReadWrite allows changing, and nothing else allows ei
   const target = await create('target', permission('ServiceCatalog', 'Read', limit('a')));
   const patch = { '@type': 'PermissionSpecificationSet', description: 'changed' };
 
-  for (const [roles, read, write] of [[['reader'], 200, 403], [['writer'], 200, 200], [[ADMIN], 200, 200], [['catalogs'], 403, 403],
+  for (const [roles, read, write] of [[['reader'], 200, 403], [['writer'], 200, 403], [[ADMIN], 200, 200], [['catalogs'], 403, 403],
     [['limited'], 403, 403], [['any'], 403, 403], [['unknown'], 403, 403], [[], 403, 403], [['catalogs', 'reader'], 200, 403]]) {
     assert.equal((await call('GET', enforced.url + SETS, { roles })).status, read, roles + ' reads');
     assert.equal((await call('PATCH', enforced.url + SETS + '/' + target.id, { roles, body: patch })).status, write, roles + ' changes');
+    assert.equal((await call('POST', enforced.url + SETS, { roles, body: set('made by ' + roles) })).status, write === 200 ? 201 : 403, roles + ' creates');
   }
 });
 

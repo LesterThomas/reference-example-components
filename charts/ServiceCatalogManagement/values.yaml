@@ -55,8 +55,7 @@ security:
     clientId: ""
     # The value that the "aud" claim must contain. Defaults to clientId.
     audience: ""
-    # The role that may always read and change the permission sets in the TMF672 API, so that
-    # somebody can create the first one
+    # The only role that may change the permission sets in the TMF672 API. It can always read them
     administratorRole: permissionsAdministrator
 
 mongodb:
@@ -106,7 +105,7 @@ partyrole:
   versionLabel: partyroleapi-1.0.1
 
 permissionspec:
-  image: lesterthomas/permissionspecapi:1.0.1
+  image: lesterthomas/permissionspecapi:1.0.2
   versionLabel: permissionspecapi-1.0.1
   enabled: true
 
