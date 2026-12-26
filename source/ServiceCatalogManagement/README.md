@@ -14,6 +14,7 @@ This is the Node.js reference implementation of the [TMFC006 Service Catalog Man
 | `openMetricsMicroservice/` | Prometheus/OpenMetrics endpoint that counts business events |
 | `MCPServerMicroservice/` | Python/FastMCP server exposing the Service Catalog API as tools for AI agents |
 | `tests/` | API tests, run against a real MongoDB |
+| `tests/VodafoneAndPartner/` | Postman collections that load and remove sample Vodafone and partner catalogs |
 | `svcatapi-dockerfile` | Dockerfile for the Service Catalog API microservice |
 | `svcqualapi-dockerfile` | Dockerfile for the Service Quality Management API microservice |
 | `procflowapi-dockerfile` | Dockerfile for the Process Flow Management API microservice |

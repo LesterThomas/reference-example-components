@@ -1,0 +1,1830 @@
+{
+  "info": {
+    "name": "ServiceCatalog - Vodafone and Partner Test Data",
+    "description": "Creates a Vodafone service catalog and a partner service catalog in a Service Catalog Management v4 (TMF633) instance. Run the requests in order: ids are passed between them in collection variables.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://localhost/r1-servicecatalogmanagement/tmf-api/serviceCatalogManagement/v4",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Vodafone Service Catalog",
+      "item": [
+        {
+          "name": "1. Specifications",
+          "item": [
+            {
+              "name": "Create specification Vodafone Mobile Voice Specification",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create specification Vodafone Mobile Voice Specification', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('specVodafoneMobileVoice', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Vodafone Mobile Voice Specification\",\n  \"description\": \"National voice calls over 4G (VoLTE) and Wi-Fi calling\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceSpecification",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceSpecification"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create specification Vodafone 5G Mobile Data Specification",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create specification Vodafone 5G Mobile Data Specification', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('specVodafone5GMobileData', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Vodafone 5G Mobile Data Specification\",\n  \"description\": \"5G mobile data with 4G fallback, up to 1 Gbps downlink\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceSpecification",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceSpecification"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create specification Vodafone SMS Messaging Specification",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create specification Vodafone SMS Messaging Specification', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('specVodafoneSMSMessaging', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Vodafone SMS Messaging Specification\",\n  \"description\": \"Person-to-person SMS, national and international\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceSpecification",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceSpecification"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create specification Vodafone eSIM Activation Specification",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create specification Vodafone eSIM Activation Specification', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('specVodafoneeSIMActivation', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Vodafone eSIM Activation Specification\",\n  \"description\": \"Remote download and activation of an eSIM profile\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceSpecification",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceSpecification"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create specification Vodafone 3G Mobile Data Specification",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create specification Vodafone 3G Mobile Data Specification', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('specVodafone3GMobileData', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Vodafone 3G Mobile Data Specification\",\n  \"description\": \"Legacy 3G mobile data, replaced by 5G Mobile Data\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Retired\",\n  \"isBundle\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceSpecification",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceSpecification"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create specification Vodafone IoT SIM Connectivity Specification",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create specification Vodafone IoT SIM Connectivity Specification', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('specVodafoneIoTSIMConnectivity', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Vodafone IoT SIM Connectivity Specification\",\n  \"description\": \"NB-IoT and LTE-M connectivity for low-power devices\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceSpecification",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceSpecification"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create specification Vodafone Fibre 100 Access Specification",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create specification Vodafone Fibre 100 Access Specification', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('specVodafoneFibre100Access', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Vodafone Fibre 100 Access Specification\",\n  \"description\": \"Fibre broadband access, 100 Mbps downlink and 20 Mbps uplink\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceSpecification",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceSpecification"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create specification Vodafone Fibre 900 Access Specification",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create specification Vodafone Fibre 900 Access Specification', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('specVodafoneFibre900Access', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Vodafone Fibre 900 Access Specification\",\n  \"description\": \"Fibre broadband access, 900 Mbps downlink and 100 Mbps uplink\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceSpecification",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceSpecification"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create specification Vodafone Managed Home Wi-Fi Specification",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create specification Vodafone Managed Home Wi-Fi Specification', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('specVodafoneManagedHomeWiFi', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Vodafone Managed Home Wi-Fi Specification\",\n  \"description\": \"Vodafone-managed router with remote diagnostics\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceSpecification",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceSpecification"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create specification Vodafone Home and Mobile Bundle Specification",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create specification Vodafone Home and Mobile Bundle Specification', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('specVodafoneHomeandMobileBundle', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Vodafone Home and Mobile Bundle Specification\",\n  \"description\": \"Fibre 100 Access, Managed Home Wi-Fi and 5G Mobile Data as one service\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceSpecification",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceSpecification"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Candidates",
+          "item": [
+            {
+              "name": "Create candidate Vodafone Mobile Voice",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create candidate Vodafone Mobile Voice', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('candVodafoneMobileVoice', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Vodafone Mobile Voice\",\n  \"description\": \"National voice calls over 4G (VoLTE) and Wi-Fi calling\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specVodafoneMobileVoice}}\",\n    \"name\": \"Vodafone Mobile Voice Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceCandidate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceCandidate"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create candidate Vodafone 5G Mobile Data",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create candidate Vodafone 5G Mobile Data', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('candVodafone5GMobileData', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Vodafone 5G Mobile Data\",\n  \"description\": \"5G mobile data with 4G fallback, up to 1 Gbps downlink\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specVodafone5GMobileData}}\",\n    \"name\": \"Vodafone 5G Mobile Data Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceCandidate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceCandidate"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create candidate Vodafone SMS Messaging",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create candidate Vodafone SMS Messaging', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('candVodafoneSMSMessaging', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Vodafone SMS Messaging\",\n  \"description\": \"Person-to-person SMS, national and international\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specVodafoneSMSMessaging}}\",\n    \"name\": \"Vodafone SMS Messaging Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceCandidate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceCandidate"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create candidate Vodafone eSIM Activation",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create candidate Vodafone eSIM Activation', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('candVodafoneeSIMActivation', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Vodafone eSIM Activation\",\n  \"description\": \"Remote download and activation of an eSIM profile\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specVodafoneeSIMActivation}}\",\n    \"name\": \"Vodafone eSIM Activation Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceCandidate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceCandidate"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create candidate Vodafone 3G Mobile Data",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create candidate Vodafone 3G Mobile Data', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('candVodafone3GMobileData', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Vodafone 3G Mobile Data\",\n  \"description\": \"Legacy 3G mobile data, replaced by 5G Mobile Data\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Retired\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specVodafone3GMobileData}}\",\n    \"name\": \"Vodafone 3G Mobile Data Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceCandidate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceCandidate"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create candidate Vodafone IoT SIM Connectivity",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create candidate Vodafone IoT SIM Connectivity', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('candVodafoneIoTSIMConnectivity', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Vodafone IoT SIM Connectivity\",\n  \"description\": \"NB-IoT and LTE-M connectivity for low-power devices\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specVodafoneIoTSIMConnectivity}}\",\n    \"name\": \"Vodafone IoT SIM Connectivity Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceCandidate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceCandidate"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create candidate Vodafone Fibre 100 Access",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create candidate Vodafone Fibre 100 Access', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('candVodafoneFibre100Access', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Vodafone Fibre 100 Access\",\n  \"description\": \"Fibre broadband access, 100 Mbps downlink and 20 Mbps uplink\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specVodafoneFibre100Access}}\",\n    \"name\": \"Vodafone Fibre 100 Access Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceCandidate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceCandidate"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create candidate Vodafone Fibre 900 Access",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create candidate Vodafone Fibre 900 Access', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('candVodafoneFibre900Access', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Vodafone Fibre 900 Access\",\n  \"description\": \"Fibre broadband access, 900 Mbps downlink and 100 Mbps uplink\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specVodafoneFibre900Access}}\",\n    \"name\": \"Vodafone Fibre 900 Access Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceCandidate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceCandidate"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create candidate Vodafone Managed Home Wi-Fi",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create candidate Vodafone Managed Home Wi-Fi', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('candVodafoneManagedHomeWiFi', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Vodafone Managed Home Wi-Fi\",\n  \"description\": \"Vodafone-managed router with remote diagnostics\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specVodafoneManagedHomeWiFi}}\",\n    \"name\": \"Vodafone Managed Home Wi-Fi Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceCandidate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceCandidate"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create candidate Vodafone Home and Mobile Bundle",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create candidate Vodafone Home and Mobile Bundle', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('candVodafoneHomeandMobileBundle', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Vodafone Home and Mobile Bundle\",\n  \"description\": \"Fibre 100 Access, Managed Home Wi-Fi and 5G Mobile Data as one service\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specVodafoneHomeandMobileBundle}}\",\n    \"name\": \"Vodafone Home and Mobile Bundle Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceCandidate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceCandidate"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Categories",
+          "item": [
+            {
+              "name": "Create category Vodafone IoT Services",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create category Vodafone IoT Services', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('catVodafoneIoTServices', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Vodafone IoT Services\",\n  \"description\": \"Connectivity for connected devices, a sub-category of Mobile Services\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isRoot\": false,\n  \"serviceCandidate\": [\n    {\n      \"id\": \"{{candVodafoneIoTSIMConnectivity}}\",\n      \"name\": \"Vodafone IoT SIM Connectivity\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceCategory",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceCategory"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create category Vodafone Mobile Services",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create category Vodafone Mobile Services', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('catVodafoneMobileServices', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Vodafone Mobile Services\",\n  \"description\": \"Voice, data and messaging on the Vodafone mobile network\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isRoot\": true,\n  \"serviceCandidate\": [\n    {\n      \"id\": \"{{candVodafoneMobileVoice}}\",\n      \"name\": \"Vodafone Mobile Voice\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    },\n    {\n      \"id\": \"{{candVodafone5GMobileData}}\",\n      \"name\": \"Vodafone 5G Mobile Data\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    },\n    {\n      \"id\": \"{{candVodafoneSMSMessaging}}\",\n      \"name\": \"Vodafone SMS Messaging\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    },\n    {\n      \"id\": \"{{candVodafoneeSIMActivation}}\",\n      \"name\": \"Vodafone eSIM Activation\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    },\n    {\n      \"id\": \"{{candVodafone3GMobileData}}\",\n      \"name\": \"Vodafone 3G Mobile Data\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    }\n  ],\n  \"category\": [\n    {\n      \"id\": \"{{catVodafoneIoTServices}}\",\n      \"name\": \"Vodafone IoT Services\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCategory\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceCategory",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceCategory"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create category Vodafone Broadband Services",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create category Vodafone Broadband Services', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('catVodafoneBroadbandServices', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Vodafone Broadband Services\",\n  \"description\": \"Fixed access and in-home services\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isRoot\": true,\n  \"serviceCandidate\": [\n    {\n      \"id\": \"{{candVodafoneFibre100Access}}\",\n      \"name\": \"Vodafone Fibre 100 Access\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    },\n    {\n      \"id\": \"{{candVodafoneFibre900Access}}\",\n      \"name\": \"Vodafone Fibre 900 Access\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    },\n    {\n      \"id\": \"{{candVodafoneManagedHomeWiFi}}\",\n      \"name\": \"Vodafone Managed Home Wi-Fi\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    },\n    {\n      \"id\": \"{{candVodafoneHomeandMobileBundle}}\",\n      \"name\": \"Vodafone Home and Mobile Bundle\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceCategory",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceCategory"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Catalog",
+          "item": [
+            {
+              "name": "Create Vodafone Service Catalog",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create Vodafone Service Catalog', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('catalogVodafone', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Vodafone Service Catalog\",\n  \"description\": \"Services that Vodafone runs on its own mobile, fixed and IoT networks\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"relatedParty\": [\n    {\n      \"id\": \"vodafone\",\n      \"name\": \"Vodafone\",\n      \"role\": \"Owner\",\n      \"@referredType\": \"Organization\"\n    }\n  ],\n  \"category\": [\n    {\n      \"id\": \"{{catVodafoneMobileServices}}\",\n      \"name\": \"Vodafone Mobile Services\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCategory\"\n    },\n    {\n      \"id\": \"{{catVodafoneIoTServices}}\",\n      \"name\": \"Vodafone IoT Services\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCategory\"\n    },\n    {\n      \"id\": \"{{catVodafoneBroadbandServices}}\",\n      \"name\": \"Vodafone Broadband Services\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCategory\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceCatalog",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceCatalog"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Partner Service Catalog",
+      "item": [
+        {
+          "name": "1. Specifications",
+          "item": [
+            {
+              "name": "Create specification Partner Endpoint Protection Specification",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create specification Partner Endpoint Protection Specification', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('specPartnerEndpointProtection', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Partner Endpoint Protection Specification\",\n  \"description\": \"Anti-malware and web filtering for up to 5 devices\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceSpecification",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceSpecification"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create specification Partner Cloud Backup Specification",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create specification Partner Cloud Backup Specification', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('specPartnerCloudBackup', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Partner Cloud Backup Specification\",\n  \"description\": \"Encrypted cloud backup, 200 GB per customer\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceSpecification",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceSpecification"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create specification Partner Identity Monitoring Specification",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create specification Partner Identity Monitoring Specification', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('specPartnerIdentityMonitoring', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Partner Identity Monitoring Specification\",\n  \"description\": \"Alerts when customer credentials appear in a data breach\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"In test\",\n  \"isBundle\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceSpecification",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceSpecification"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create specification Partner Video Streaming Specification",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create specification Partner Video Streaming Specification', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('specPartnerVideoStreaming', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Partner Video Streaming Specification\",\n  \"description\": \"HD and 4K video streaming on up to 3 screens\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceSpecification",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceSpecification"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create specification Partner Music Streaming Specification",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create specification Partner Music Streaming Specification', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('specPartnerMusicStreaming', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Partner Music Streaming Specification\",\n  \"description\": \"Ad-free music streaming with offline playback\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceSpecification",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceSpecification"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create specification Partner Entertainment Bundle Specification",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create specification Partner Entertainment Bundle Specification', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('specPartnerEntertainmentBundle', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Partner Entertainment Bundle Specification\",\n  \"description\": \"Video Streaming and Music Streaming as one service\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceSpecification",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceSpecification"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create specification Partner Screen Repair Specification",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create specification Partner Screen Repair Specification', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('specPartnerScreenRepair', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Partner Screen Repair Specification\",\n  \"description\": \"Next-day handset screen repair at the customer address\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceSpecification",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceSpecification"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Candidates",
+          "item": [
+            {
+              "name": "Create candidate Partner Endpoint Protection",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create candidate Partner Endpoint Protection', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('candPartnerEndpointProtection', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Partner Endpoint Protection\",\n  \"description\": \"Anti-malware and web filtering for up to 5 devices\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specPartnerEndpointProtection}}\",\n    \"name\": \"Partner Endpoint Protection Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceCandidate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceCandidate"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create candidate Partner Cloud Backup",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create candidate Partner Cloud Backup', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('candPartnerCloudBackup', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Partner Cloud Backup\",\n  \"description\": \"Encrypted cloud backup, 200 GB per customer\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specPartnerCloudBackup}}\",\n    \"name\": \"Partner Cloud Backup Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceCandidate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceCandidate"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create candidate Partner Identity Monitoring",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create candidate Partner Identity Monitoring', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('candPartnerIdentityMonitoring', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Partner Identity Monitoring\",\n  \"description\": \"Alerts when customer credentials appear in a data breach\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"In test\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specPartnerIdentityMonitoring}}\",\n    \"name\": \"Partner Identity Monitoring Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceCandidate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceCandidate"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create candidate Partner Video Streaming",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create candidate Partner Video Streaming', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('candPartnerVideoStreaming', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Partner Video Streaming\",\n  \"description\": \"HD and 4K video streaming on up to 3 screens\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specPartnerVideoStreaming}}\",\n    \"name\": \"Partner Video Streaming Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceCandidate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceCandidate"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create candidate Partner Music Streaming",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create candidate Partner Music Streaming', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('candPartnerMusicStreaming', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Partner Music Streaming\",\n  \"description\": \"Ad-free music streaming with offline playback\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specPartnerMusicStreaming}}\",\n    \"name\": \"Partner Music Streaming Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceCandidate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceCandidate"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create candidate Partner Entertainment Bundle",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create candidate Partner Entertainment Bundle', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('candPartnerEntertainmentBundle', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Partner Entertainment Bundle\",\n  \"description\": \"Video Streaming and Music Streaming as one service\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specPartnerEntertainmentBundle}}\",\n    \"name\": \"Partner Entertainment Bundle Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceCandidate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceCandidate"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create candidate Partner Screen Repair",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create candidate Partner Screen Repair', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('candPartnerScreenRepair', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Partner Screen Repair\",\n  \"description\": \"Next-day handset screen repair at the customer address\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specPartnerScreenRepair}}\",\n    \"name\": \"Partner Screen Repair Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceCandidate",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceCandidate"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Categories",
+          "item": [
+            {
+              "name": "Create category Partner Security Services",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create category Partner Security Services', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('catPartnerSecurityServices', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Partner Security Services\",\n  \"description\": \"Protection for customer devices and data\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isRoot\": true,\n  \"serviceCandidate\": [\n    {\n      \"id\": \"{{candPartnerEndpointProtection}}\",\n      \"name\": \"Partner Endpoint Protection\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    },\n    {\n      \"id\": \"{{candPartnerCloudBackup}}\",\n      \"name\": \"Partner Cloud Backup\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    },\n    {\n      \"id\": \"{{candPartnerIdentityMonitoring}}\",\n      \"name\": \"Partner Identity Monitoring\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceCategory",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceCategory"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create category Partner Entertainment Services",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create category Partner Entertainment Services', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('catPartnerEntertainmentServices', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Partner Entertainment Services\",\n  \"description\": \"Streaming content delivered over any broadband or mobile connection\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isRoot\": true,\n  \"serviceCandidate\": [\n    {\n      \"id\": \"{{candPartnerVideoStreaming}}\",\n      \"name\": \"Partner Video Streaming\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    },\n    {\n      \"id\": \"{{candPartnerMusicStreaming}}\",\n      \"name\": \"Partner Music Streaming\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    },\n    {\n      \"id\": \"{{candPartnerEntertainmentBundle}}\",\n      \"name\": \"Partner Entertainment Bundle\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceCategory",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceCategory"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create category Partner Device Care Services",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create category Partner Device Care Services', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('catPartnerDeviceCareServices', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Partner Device Care Services\",\n  \"description\": \"Support for customer handsets\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isRoot\": true,\n  \"serviceCandidate\": [\n    {\n      \"id\": \"{{candPartnerScreenRepair}}\",\n      \"name\": \"Partner Screen Repair\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceCategory",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceCategory"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Catalog",
+          "item": [
+            {
+              "name": "Create Partner Service Catalog",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create Partner Service Catalog', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('catalogPartner', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Partner Service Catalog\",\n  \"description\": \"Services that a third-party partner runs, for Vodafone to sell alongside its own\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"relatedParty\": [\n    {\n      \"id\": \"example-partner\",\n      \"name\": \"Example Partner Ltd\",\n      \"role\": \"Owner\",\n      \"@referredType\": \"Organization\"\n    }\n  ],\n  \"category\": [\n    {\n      \"id\": \"{{catPartnerSecurityServices}}\",\n      \"name\": \"Partner Security Services\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCategory\"\n    },\n    {\n      \"id\": \"{{catPartnerEntertainmentServices}}\",\n      \"name\": \"Partner Entertainment Services\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCategory\"\n    },\n    {\n      \"id\": \"{{catPartnerDeviceCareServices}}\",\n      \"name\": \"Partner Device Care Services\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCategory\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceCatalog",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceCatalog"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
