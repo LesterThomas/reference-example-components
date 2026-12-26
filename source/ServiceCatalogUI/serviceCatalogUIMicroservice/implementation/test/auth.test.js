@@ -56,7 +56,16 @@ beforeAll(async () => {
       return res.end(JSON.stringify(SETS));
     }
     if (req.url.startsWith('/catalog')) {
-      state.calls.push({ method: req.method, authorization: req.headers.authorization });
+      const token = req.headers.authorization;
+      state.calls.push({ method: req.method, authorization: token, ...(body && { body }) });
+      if (state.rejects?.(token)) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        return res.end('{"code":"42","message":"The access token has expired"}');
+      }
+      if (state.forbids) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        return res.end('{"code":"41","message":"Your role does not cover this catalog"}');
+      }
       return res.end('[]');
     }
     const form = Object.fromEntries(new URLSearchParams(body));
@@ -172,4 +181,107 @@ test('sign-out ends the session here and gives the address that ends it in Keycl
   const { url } = await (await get('/auth/logout', session, { method: 'POST' })).json();
   expect(url).toMatch(/^http:\/\/keycloak\.test\/realms\/r\/protocol\/openid-connect\/logout\?.*post_logout_redirect_uri=https%3A%2F%2Fui\.test%2Fui%2F/);
   expect((await get('/api/catalog/serviceCatalog', session)).status).toBe(401);
+});
+
+// --- The log ---------------------------------------------------------------------------------
+
+const readLog = async (session, after = 0) => (await get(`/auth/log?after=${after}`, session)).json();
+const setLetExpire = (session, value) => get(`/auth/log?letExpire=${value}`, session, { method: 'POST' });
+const isToken = (number) => (authorization) => JSON.parse(Buffer.from(authorization.split('.')[1], 'base64url')).n === number;
+const brief = ({ entries }) => entries.map(({ to, status, result, rejected }) => [to, status ?? result, ...(rejected ? ['rejected'] : [])]);
+
+test('logs sign-in and calls, without any secret', async () => {
+  const { session } = await signIn();
+  await get('/api/catalog/serviceCatalog', session);
+  const log = await readLog(session);
+  expect(brief(log)).toEqual([['keycloak', 'Redirect'], ['keycloak', 200], ['component', 200], ['component', 200]]);
+  expect(log.entries[1].text).toMatch(/exchanged the sign-in code for a token. Token 1 is valid for (5 min|4 min 59 s|4 min 60 s)/);
+  expect(log.entries[3]).toMatchObject({ method: 'GET', path: '/catalog/serviceCatalog', text: expect.stringMatching(/^Sent with token 1, valid/) });
+  expect(log.token.number).toBe(1);
+  expect(JSON.stringify(log)).not.toMatch(/x\.ey|"refresh"|code_verifier|code=/);
+  expect((await readLog(session, log.entries.at(-1).id)).entries).toEqual([]);
+});
+
+test('a log is only shown to the session it belongs to, and reading it renews nothing', async () => {
+  state.expiresIn = 10;
+  const { session } = await signIn();
+  expect(await readLog()).toEqual({ entries: [] });
+  expect(await readLog('svcatui_session=other')).toEqual({ entries: [] });
+  await readLog(session);
+  expect(state.tokenRequests).toHaveLength(1);
+});
+
+test('can let the component reject an expired token, and then renews it once and repeats the calls', async () => {
+  state.expiresIn = 0;
+  state.roles = ['editor'];
+  const { session } = await signIn();
+  expect((await (await setLetExpire(session, true)).json()).letExpire).toBe(true);
+  state.expiresIn = 300;
+  state.rejects = isToken(1);
+  const body = '{"name":"A"}';
+  const responses = await Promise.all([
+    get('/api/catalog/serviceCatalog', session),
+    get('/api/catalog/serviceCatalog', session, { method: 'POST', body, headers: { 'Content-Type': 'application/json' } }),
+  ]);
+  expect(responses.map(({ status }) => status)).toEqual([200, 200]);
+  expect(state.tokenRequests).toHaveLength(2);
+  expect(state.calls.filter((call) => call.body === body)).toHaveLength(2);
+
+  const calls = (await readLog(session)).entries.slice(3);
+  const at = (text) => calls.findIndex((entry) => entry.text.includes(text));
+  expect(at('rejected the call: The access token has expired. Sent with token 1, which expired')).toBe(0);
+  expect(at('replace token 1, which expired')).toBeGreaterThan(0);
+  expect(at('Sent with token 2')).toBeGreaterThan(at('replace token 1'));
+});
+
+test('goes back to early renewal when the component accepts an expired token', async () => {
+  state.expiresIn = -20;
+  const { session } = await signIn();
+  await setLetExpire(session, true);
+  await get('/api/catalog/serviceCatalog', session);
+  const log = await readLog(session);
+  expect(log.letExpire).toBe(false);
+  expect(log.entries.at(-1).text).toContain('not checking tokens');
+});
+
+test('never sends an expired token to the service level API, which would not notice', async () => {
+  state.roles = ['levels'];
+  SETS.push({ name: 'levels', permissionSpecification: [permission('ServiceLevelObjective', 'Read')] });
+  state.expiresIn = 0;
+  const { session } = await signIn();
+  await setLetExpire(session, true);
+  expect((await get('/api/quality/serviceLevelObjective', session)).status).toBe(200);
+  SETS.pop();
+  expect(state.tokenRequests.at(-1).grant_type).toBe('refresh_token');
+});
+
+test('logs calls that the component or the interface refuses', async () => {
+  state.forbids = true;
+  const { session } = await signIn();
+  expect((await get('/api/catalog/serviceCatalog', session)).status).toBe(403);
+  await get('/api/catalog/serviceCatalog/1', session, { method: 'DELETE' });
+  const [component, own] = (await readLog(session)).entries.slice(-2);
+  expect(component).toMatchObject({ status: 403, rejected: true, text: expect.stringContaining('rejected the call: Your role does not cover this catalog.') });
+  expect(own).toMatchObject({ result: 'Not sent', rejected: true });
+});
+
+test('keeps the log of an ended session, for the same person only', async () => {
+  state.expiresIn = 10;
+  const { session } = await signIn();
+  state.refuse = true;
+  expect((await get('/api/catalog/serviceCatalog', session)).status).toBe(401);
+  const log = await readLog(session);
+  expect(log.token).toBeUndefined();
+  expect(log.entries.at(-1)).toMatchObject({ status: 400, rejected: true, text: expect.stringContaining('refused to replace token 1') });
+
+  state.refuse = false;
+  const again = async (sub, cookies) => {
+    state.claims = { sub };
+    const { query, cookie } = await start();
+    const response = await get(`/auth/callback?code=c&state=${query.get('state')}`, `${cookie}; ${cookies}`);
+    return cookieOf(response, 'svcatui_session').split(';')[0];
+  };
+  const same = await again(undefined, session);
+  expect((await readLog(same)).entries.length).toBe(log.entries.length + 2);
+  expect((await readLog(await again('someone-else', same))).entries).toHaveLength(2);
 });

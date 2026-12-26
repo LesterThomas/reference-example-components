@@ -1,6 +1,6 @@
 # Default values for servicecatalogui.
 
-image: lesterthomas/servicecatalogui:1.1.0
+image: lesterthomas/servicecatalogui:1.2.0
 
 # The Service Catalog Management component that the interface works with.
 catalog:

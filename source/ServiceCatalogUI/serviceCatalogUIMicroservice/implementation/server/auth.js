@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import http from 'node:http';
 import https from 'node:https';
 import { accessOf, createSetReader } from './access.js';
+import { createLog, span } from './log.js';
 
 // Sign-in with Keycloak: OpenID Connect authorization code flow with PKCE. The tokens stay in
 // this server's memory. The browser only holds a cookie with a random session id.
@@ -11,6 +12,10 @@ const LOGIN_MS = 10 * 60 * 1000;
 const MAX_LOGINS = 1000;
 const REFRESH_BEFORE_MS = 30 * 1000;
 const TIMEOUT_MS = 10000;
+// How long the log of a session that ended stays readable, so that the panel can show why.
+const ENDED_MS = 10 * 60 * 1000;
+// The component accepts a token for 5 seconds after it expires. Longer than this means that it does not check.
+const UNCHECKED_AFTER_MS = 10 * 1000;
 
 const random = () => crypto.randomBytes(32).toString('base64url');
 const sha256 = (value) => crypto.createHash('sha256').update(value).digest('base64url');
@@ -54,6 +59,19 @@ export function createAuth({
   const readSets = createSetReader(permissionsUrl);
   const logins = new Map();
   const sessions = new Map();
+  const loginPath = new URL(`${realm}/protocol/openid-connect/auth`).pathname;
+  const tokenUrl = new URL(`${backChannel}/protocol/openid-connect/token`);
+
+  /** The session of a request, if it has not ended. */
+  function current(req) {
+    const session = sessions.get(cookiesOf(req)[SESSION_COOKIE]);
+    return session && !session.ended ? session : null;
+  }
+
+  /** Forgets the tokens and keeps the log for a while. */
+  function end(session) {
+    Object.assign(session, { ended: true, accessToken: null, refreshToken: null, idToken: null, roles: [], expires: Date.now() + ENDED_MS });
+  }
 
   const cookie = (name, value, maxAge) => `${name}=${value}; Path=${prefix}/; HttpOnly; SameSite=Lax${secure}${maxAge === undefined ? '' : `; Max-Age=${maxAge}`}`;
 
@@ -65,9 +83,8 @@ export function createAuth({
   /** Calls Keycloak's token endpoint. The Host header makes Keycloak issue tokens for the public address. */
   function tokenRequest(fields) {
     const body = new URLSearchParams({ client_id: clientId, ...(clientSecret && { client_secret: clientSecret }), ...fields }).toString();
-    const url = new URL(`${backChannel}/protocol/openid-connect/token`);
     return new Promise((resolve, reject) => {
-      const req = (url.protocol === 'https:' ? https : http).request(url, {
+      const req = (tokenUrl.protocol === 'https:' ? https : http).request(tokenUrl, {
         method: 'POST', agent: false,
         headers: { Host: new URL(realm).host, 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(body) },
       }, (res) => {
@@ -79,7 +96,9 @@ export function createAuth({
           let answer;
           try { answer = JSON.parse(text); } catch { answer = {}; }
           if (res.statusCode === 200 && answer.access_token) return resolve(answer);
-          return reject(Object.assign(new Error(`${res.statusCode} ${answer.error || ''} ${answer.error_description || ''}`), { refused: [400, 401].includes(res.statusCode) }));
+          return reject(Object.assign(new Error(`${res.statusCode} ${answer.error || ''} ${answer.error_description || ''}`), {
+            refused: [400, 401].includes(res.statusCode), status: res.statusCode, reason: answer.error_description || answer.error,
+          }));
         });
       });
       req.setTimeout(TIMEOUT_MS, () => req.destroy(new Error('timeout')));
@@ -90,6 +109,8 @@ export function createAuth({
 
   function keepTokens(session, answer) {
     const now = Date.now();
+    session.log.tokens += 1;
+    session.token = session.log.tokens;
     session.accessToken = answer.access_token;
     session.refreshToken = answer.refresh_token;
     session.idToken = answer.id_token || session.idToken;
@@ -99,12 +120,14 @@ export function createAuth({
     session.roles = Array.isArray(roles) ? roles : [];
   }
 
+  const lifetimes = (session) => `Token ${session.token} is valid for ${span(session.accessExpires - Date.now())}, and the refresh token for ${span(session.expires - Date.now())}.`;
+
   function login(req, res, query) {
     const now = Date.now();
     for (const [key, pending] of logins) if (pending.expires < now || logins.size >= MAX_LOGINS) logins.delete(key);
     const [key, state, nonce, verifier] = [random(), random(), random(), random()];
     const page = query.get('return') || '';
-    logins.set(key, { state, nonce, verifier, page: page.startsWith('#/') ? page : '', expires: now + LOGIN_MS });
+    logins.set(key, { state, nonce, verifier, page: page.startsWith('#/') ? page : '', started: now, expires: now + LOGIN_MS });
     redirect(res, `${realm}/protocol/openid-connect/auth?${new URLSearchParams({
       response_type: 'code', scope: 'openid', client_id: clientId, redirect_uri: redirectUri, state, nonce,
       code_challenge: sha256(verifier), code_challenge_method: 'S256',
@@ -119,6 +142,7 @@ export function createAuth({
       if (!pending || pending.expires < Date.now()) throw new Error('no sign-in was started in this browser, or it took too long');
       if (query.get('state') !== pending.state) throw new Error('the state does not match');
       if (!query.get('code')) throw new Error(`Keycloak answered ${query.get('error')}`);
+      const started = Date.now();
       const answer = await tokenRequest({
         grant_type: 'authorization_code', code: query.get('code'), redirect_uri: redirectUri, code_verifier: pending.verifier,
       });
@@ -128,11 +152,23 @@ export function createAuth({
       if (id.iss !== realm) throw new Error(`the token was issued by ${id.iss} and not ${realm}`);
       if (![].concat(id.aud).includes(clientId) || id.nonce !== pending.nonce) throw new Error('the token is for another sign-in');
 
-      const session = { name: id.name || id.preferred_username || id.sub };
-      keepTokens(session, answer);
+      const oldId = cookiesOf(req)[SESSION_COOKIE];
+      const old = sessions.get(oldId);
+      sessions.delete(oldId);
       const now = Date.now();
-      for (const [old, { expires }] of sessions) if (expires < now) sessions.delete(old);
-      sessions.delete(cookiesOf(req)[SESSION_COOKIE]);
+      for (const [key, { expires }] of sessions) if (expires < now) sessions.delete(key);
+      const session = { name: id.name || id.preferred_username || id.sub, subject: id.sub, log: createLog() };
+      // The same person signing in again keeps their log. Anyone else starts with an empty one.
+      if (old && old.subject === session.subject) Object.assign(session, { log: old.log, letExpire: old.letExpire });
+      session.log.add({
+        to: 'keycloak', method: 'GET', path: loginPath, result: 'Redirect', time: pending.started,
+        text: 'The browser was sent to Keycloak to sign in.',
+      });
+      keepTokens(session, answer);
+      session.log.add({
+        to: 'keycloak', method: 'POST', path: tokenUrl.pathname, status: 200, started,
+        text: `The interface exchanged the sign-in code for a token. ${lifetimes(session)}`,
+      });
       const sessionId = random();
       sessions.set(sessionId, session);
       redirect(res, `${home}/${pending.page}`, [cookie(SESSION_COOKIE, sessionId), cookie(LOGIN_COOKIE, '', 0)]);
@@ -144,7 +180,7 @@ export function createAuth({
 
   function logout(req, res) {
     const key = cookiesOf(req)[SESSION_COOKIE];
-    const session = sessions.get(key);
+    const session = current(req);
     sessions.delete(key);
     const url = session ? `${realm}/protocol/openid-connect/logout?${new URLSearchParams({
       client_id: clientId, id_token_hint: session.idToken, post_logout_redirect_uri: `${home}/`,
@@ -153,16 +189,46 @@ export function createAuth({
     res.end(JSON.stringify({ url }));
   }
 
-  async function refresh(key, session) {
+  async function refresh(session) {
+    const started = Date.now();
+    const left = session.accessExpires - started;
+    const call = { to: 'keycloak', method: 'POST', path: tokenUrl.pathname, started };
+    const old = `token ${session.token}, which ${left > 0 ? `had ${span(left)} left` : `expired ${span(-left)} ago`}`;
     try {
-      keepTokens(session, await tokenRequest({ grant_type: 'refresh_token', refresh_token: session.refreshToken }));
+      const answer = await tokenRequest({ grant_type: 'refresh_token', refresh_token: session.refreshToken });
+      if (session.ended) return;
+      keepTokens(session, answer);
+      session.log.add({ ...call, status: 200, text: `The interface used its refresh token to replace ${old}. ${lifetimes(session)}` });
     } catch (error) {
       if (!error.refused) {
         console.error(`Keycloak could not be reached: ${error.message}`);
+        session.log.add({ ...call, status: error.status, result: 'No answer', rejected: true, text: `Keycloak did not replace ${old}. ${error.status ? 'It could not handle the request.' : 'It could not be reached.'}` });
         throw new AuthError(502, 'Sign-in service unreachable', 'The sign-in service could not be reached.');
       }
-      sessions.delete(key); // signed out in Keycloak, or idle for too long
+      session.log.add({ ...call, status: error.status, rejected: true, text: `Keycloak refused to replace ${old}: ${error.reason || 'no reason given'}. The session has ended.` });
+      end(session); // signed out in Keycloak, or idle for too long
     }
+  }
+
+  /** Gets a new token once, however many requests are waiting for it. */
+  async function renew(session) {
+    session.refreshing ??= refresh(session).finally(() => { session.refreshing = null; });
+    await session.refreshing;
+    return !session.ended;
+  }
+
+  /** What the log panel shows. It must not renew the token, or watching would keep a session alive. */
+  function sendLog(req, res, query) {
+    const session = sessions.get(cookiesOf(req)[SESSION_COOKIE]);
+    const live = session && !session.ended;
+    if (live && req.method === 'POST') session.letExpire = query.get('letExpire') === 'true';
+    const body = session ? {
+      entries: session.log.after(Number(query.get('after')) || 0),
+      letExpire: Boolean(session.letExpire),
+      ...(live && { token: { number: session.token, left: session.accessExpires - Date.now() } }),
+    } : { entries: [] };
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(body));
   }
 
   return {
@@ -173,26 +239,41 @@ export function createAuth({
       if (pathname === '/auth/login' && req.method === 'GET') login(req, res, query);
       else if (pathname === '/auth/callback' && req.method === 'GET') await callback(req, res, query);
       else if (pathname === '/auth/logout' && req.method === 'POST') logout(req, res);
+      else if (pathname === '/auth/log' && ['GET', 'POST'].includes(req.method)) sendLog(req, res, query);
       else return false;
       return true;
     },
 
-    /** The session of a request with a token that is still valid, or null. */
-    async session(req) {
-      const key = cookiesOf(req)[SESSION_COOKIE];
-      const session = sessions.get(key);
+    /**
+     * The session of a request, or null. Its token is renewed when it is about to expire, unless the
+     * person chose to let tokens expire and the caller can do with one that the component may reject.
+     */
+    async session(req, { mayBeExpired = false } = {}) {
+      const session = current(req);
       if (!session) return null;
-      if (session.accessExpires - Date.now() < REFRESH_BEFORE_MS) {
-        session.refreshing ??= refresh(key, session).finally(() => { session.refreshing = null; });
-        await session.refreshing;
-      }
-      return sessions.get(key) || null;
+      if (session.accessExpires - Date.now() >= REFRESH_BEFORE_MS || (mayBeExpired && session.letExpire)) return session;
+      return await renew(session) ? session : null;
+    },
+
+    /** After the component rejected a token: true if there is a newer one to try with. */
+    async renewAfter(session, rejectedToken) {
+      if (session.ended) return false;
+      if (session.accessToken !== rejectedToken) return true; // another request already did it
+      if (!session.letExpire && session.accessExpires > Date.now()) return false; // not rejected for its age
+      return renew(session);
+    },
+
+    /** Stops letting tokens expire if the component accepts them anyway. Otherwise a session could outlive Keycloak's. */
+    accepted(session, sentLeft) {
+      if (!session.letExpire || sentLeft > -UNCHECKED_AFTER_MS) return false;
+      session.letExpire = false;
+      return true;
     },
 
     async accessOf(session) {
       let sets;
       try {
-        sets = await readSets();
+        sets = await readSets(session.log);
       } catch (error) {
         console.error(`The permission sets could not be read from ${permissionsUrl}: ${error.message}`);
         throw new AuthError(503, 'Permissions unavailable',

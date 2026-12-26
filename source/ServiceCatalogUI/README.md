@@ -24,7 +24,7 @@ Event subscriptions (`/hub`) and the optional TMF701 Process Flow API are not in
 |---|---|
 | `server/` | A Node.js server with no npm dependencies. It serves the pages and forwards `/api/catalog`, `/api/quality` and `/api/permissions` to the component, so the browser needs no CORS configuration. Only the resources in the table above are forwarded. |
 | `web/` | The React pages, built with Vite. |
-| `test/` | Unit tests for the forms, permission sets, catalog map, server and sign-in. |
+| `test/` | Unit tests for the forms, permission sets, catalog map, server, sign-in and API log. |
 
 **Forms follow the API.** The forms for TMF633 and TMF657 resources are generated in the browser from the `api-docs` that the running component publishes, using the `<Resource>_Create` and `<Resource>_Update` definitions. A field added to the component's `swagger.yaml` appears without a change here. `web/src/resources.js` holds the labels and list columns.
 
@@ -41,6 +41,27 @@ Sign-in is on when `OIDC_ISSUER` is set. The server then runs the OpenID Connect
 - Signing out also ends the Keycloak session.
 
 `server/access.js` repeats the component's [rules](../ServiceCatalogManagement/README.md#role-based-access), so change both together.
+
+## API log
+
+**Show API log**, under the signed-in person's name, opens a panel with the calls that the interface's server made to Keycloak and the component for that person:
+
+- being sent to Keycloak's sign-in page, and each token that Keycloak issued, renewed or refused to renew
+- each call to the component, with its result and how long its token was still valid
+- each call that the component rejected, with the component's reason
+- each call that the interface stopped itself because the role does not allow it
+
+Tokens are numbered, so that you can see which one a call used. The tokens themselves, sign-in codes and request bodies are not recorded.
+
+The interface normally renews a token 30 seconds before it expires, so the component never sees an expired one. To see the component reject a token:
+
+1. Turn on **Let tokens expire**. It applies to your own session only.
+2. Wait until the panel says that the token has been expired for more than 5 seconds, which is how long the component still accepts it.
+3. Select **Call the component**. The log shows the 401, the renewal with the refresh token, and the same call accepted with the new token.
+
+If the component accepts a token that expired more than 10 seconds ago, it is not checking tokens, and the interface turns the setting off again. Calls to the service level API always carry a current token, because that API does not check them.
+
+The log is kept in the server's memory with the session, and holds the newest 300 calls. It ends at sign-out, so signing out is not in it. It does not include calls that the component makes itself, such as fetching Keycloak's keys. Without sign-in there is no log.
 
 ## Permission sets
 

@@ -3,6 +3,7 @@ import http from 'node:http';
 import https from 'node:https';
 import path from 'node:path';
 import { AuthError } from './auth.js';
+import { span } from './log.js';
 
 // Only these resources are reachable through the UI. Everything else the services
 // expose, such as /hub, stays private to the cluster.
@@ -18,6 +19,9 @@ const ITEM_METHODS = ['GET', 'PATCH', 'DELETE'];
 
 const FORWARDED_REQUEST_HEADERS = ['authorization', 'content-type', 'content-length', 'accept', 'traceparent', 'tracestate'];
 const FORWARDED_RESPONSE_HEADERS = ['content-type', 'content-length', 'www-authenticate', 'x-total-count', 'x-result-count'];
+
+const MAX_BODY = 5 * 1024 * 1024;
+const MAX_LOGGED_ANSWER = 4096;
 
 const CONTENT_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -44,12 +48,17 @@ function sendError(res, status, reason, message, headers) {
 }
 
 /** Refuses a request that the person's roles do not allow, and returns their session. */
-async function authorize(auth, req, route) {
-  const session = await auth.session(req);
+async function authorize(auth, req, route, target) {
+  // The service level API does not check tokens, so its requests always need a current one.
+  const session = await auth.session(req, { mayBeExpired: route.service !== 'quality' });
   if (!session) throw new AuthError(401, 'Not signed in', 'You are not signed in.');
   if (route.type) {
     const level = (await auth.accessOf(session))[route.type];
     if (!level || (req.method !== 'GET' && level !== 'ReadWrite')) {
+      session.log.add({
+        to: 'component', method: req.method, path: target.pathname, result: 'Not sent', rejected: true,
+        text: 'The interface stopped this call before it reached the component, because your role does not allow it.',
+      });
       throw new AuthError(403, 'Access denied', 'Your role does not allow this.');
     }
   }
@@ -79,36 +88,109 @@ export function resolveApiPath(pathname, method) {
     : { status: 405, allow: ITEM_METHODS };
 }
 
-function proxy(req, res, target, timeoutMs, accessToken) {
+async function readBody(req) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_BODY) throw new AuthError(413, 'Too large', 'The request is too large.');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
+/** The component's own explanation of an error, from the start of its answer. */
+function reasonIn(text) {
+  try {
+    const { message, reason } = JSON.parse(text);
+    return String(message || reason || '').slice(0, 300);
+  } catch { return ''; }
+}
+
+/** Records a call to the component, and what became of the token that went with it. */
+function logCall({ auth, session, route, method, target, started, token, left, status, answer, failure }) {
+  if (!session) return;
+  const age = left > 0 ? `valid for another ${span(left)}` : `which expired ${span(-left)} ago`;
+  let text = `Sent with token ${token}, ${age}.`;
+  if (failure) text = `${failure} ${text}`;
+  else if (status >= 400) text = `The component ${status < 500 ? 'rejected the call' : 'failed'}: ${reasonIn(answer).replace(/\.$/, '') || `status ${status}`}. ${text}`;
+  else if (route.type && auth.accepted(session, left)) {
+    text += ' The component accepted it anyway, so it is not checking tokens. The interface renews them early again.';
+  }
+  session.log.add({ to: 'component', method, path: target.pathname, status, result: failure && 'No answer', started, rejected: Boolean(failure) || status >= 400, text });
+}
+
+/** Forwards a request to the component. A person's request is sent again if only its token had expired. */
+function proxy(req, res, { target, timeoutMs, auth, session, route, body }) {
   const headers = {};
   for (const name of FORWARDED_REQUEST_HEADERS) {
     if (req.headers[name] !== undefined) headers[name] = req.headers[name];
   }
-  if (accessToken) headers.authorization = `Bearer ${accessToken}`;
-  // One connection per request: the services restart often enough in a sandbox that a
-  // pooled connection can be stale.
-  const upstream = (target.protocol === 'https:' ? https : http).request(
-    target, { method: req.method, headers, agent: false }, (reply) => {
-      const out = { 'Cache-Control': 'no-store', ...SECURITY_HEADERS };
-      for (const name of FORWARDED_RESPONSE_HEADERS) {
-        if (reply.headers[name] !== undefined) out[name] = reply.headers[name];
-      }
-      res.writeHead(reply.statusCode, out);
-      reply.on('error', () => res.destroy());
-      reply.pipe(res);
-    });
-  upstream.setTimeout(timeoutMs, () => upstream.destroy(Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' })));
-  upstream.on('error', (err) => {
-    console.error(`${req.method} ${target.pathname} failed: ${err.code || err.message}`);
-    if (res.headersSent) return res.destroy();
-    if (err.code === 'ETIMEDOUT') return sendError(res, 504, 'Gateway timeout', 'The component did not answer in time.');
-    if (err.code === 'ECONNRESET') {
-      return sendError(res, 502, 'Connection lost', 'The component closed the connection before it answered.');
-    }
-    return sendError(res, 502, 'Component unreachable', 'The component could not be reached.');
-  });
+  let upstream;
   res.on('close', () => { if (!res.writableFinished) upstream.destroy(); });
-  req.pipe(upstream);
+
+  function send(mayRetry) {
+    const sent = { auth, session, route, method: req.method, target, started: Date.now() };
+    const accessToken = session?.accessToken;
+    if (session) {
+      Object.assign(sent, { token: session.token, left: session.accessExpires - Date.now() });
+      headers.authorization = `Bearer ${accessToken}`;
+      if (body.length) headers['content-length'] = body.length;
+    }
+
+    async function answer(reply) {
+      if (reply.statusCode === 401 && session && mayRetry) {
+        const text = Buffer.concat(await reply.toArray());
+        logCall({ ...sent, status: 401, answer: text });
+        if (await auth.renewAfter(session, accessToken)) return send(false);
+        if (session.ended) return sendError(res, 401, 'Not signed in', 'Your sign-in has ended.');
+        res.writeHead(401, headersOf(reply));
+        return res.end(text);
+      }
+      const parts = [];
+      let size = 0;
+      if (reply.statusCode >= 400) {
+        reply.on('data', (chunk) => { if (size < MAX_LOGGED_ANSWER) { parts.push(chunk); size += chunk.length; } });
+      }
+      reply.on('end', () => logCall({ ...sent, status: reply.statusCode, answer: Buffer.concat(parts) }));
+      res.writeHead(reply.statusCode, headersOf(reply));
+      reply.on('error', () => res.destroy());
+      return reply.pipe(res);
+    }
+
+    // One connection per request: the services restart often enough in a sandbox that a
+    // pooled connection can be stale.
+    upstream = (target.protocol === 'https:' ? https : http).request(
+      target, { method: req.method, headers, agent: false }, (reply) => {
+        answer(reply).catch((error) => {
+          if (res.headersSent) return res.destroy();
+          if (error instanceof AuthError) return sendError(res, error.status, error.reason, error.message);
+          return sendError(res, 502, 'Connection lost', 'The component closed the connection before it answered.');
+        });
+      });
+    upstream.setTimeout(timeoutMs, () => upstream.destroy(Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' })));
+    upstream.on('error', (err) => {
+      console.error(`${req.method} ${target.pathname} failed: ${err.code || err.message}`);
+      const [status, reason, message] = {
+        ETIMEDOUT: [504, 'Gateway timeout', 'The component did not answer in time.'],
+        ECONNRESET: [502, 'Connection lost', 'The component closed the connection before it answered.'],
+      }[err.code] || [502, 'Component unreachable', 'The component could not be reached.'];
+      logCall({ ...sent, failure: res.destroyed ? 'The browser cancelled the call.' : message });
+      if (res.headersSent) return res.destroy();
+      return sendError(res, status, reason, message);
+    });
+    if (session) upstream.end(body);
+    else req.pipe(upstream);
+  }
+  send(Boolean(session));
+}
+
+function headersOf(reply) {
+  const out = { 'Cache-Control': 'no-store', ...SECURITY_HEADERS };
+  for (const name of FORWARDED_RESPONSE_HEADERS) {
+    if (reply.headers[name] !== undefined) out[name] = reply.headers[name];
+  }
+  return out;
 }
 
 function serveStatic(res, staticDir, pathname, head) {
@@ -158,8 +240,12 @@ export function createHandler({ upstreams, component, staticDir, basePath = '', 
       if (['POST', 'PATCH'].includes(req.method) && !/^application\/json\b/i.test(req.headers['content-type'] || '')) {
         return sendError(res, 415, 'Unsupported media type', 'Send application/json.');
       }
-      const session = auth && await authorize(auth, req, route);
-      return proxy(req, res, new URL(upstreams[route.service].replace(/\/+$/, '') + route.path), timeoutMs, session?.accessToken);
+      const call = { target: new URL(upstreams[route.service].replace(/\/+$/, '') + route.path), timeoutMs, auth, route };
+      if (auth) {
+        call.session = await authorize(auth, req, route, call.target);
+        call.body = await readBody(req);
+      }
+      return proxy(req, res, call);
     }
 
     if (auth && await auth.handle(req, res, pathname, new URLSearchParams(search))) return undefined;
@@ -168,7 +254,7 @@ export function createHandler({ upstreams, component, staticDir, basePath = '', 
     }
     if (pathname === '/config.json') {
       if (!auth) return sendJson(res, 200, { component });
-      const session = await auth.session(req);
+      const session = await auth.session(req, { mayBeExpired: true });
       return sendJson(res, 200, {
         component,
         signIn: `${auth.home}/auth/login`,

@@ -36,11 +36,13 @@ helm upgrade --install catalog-ui oda-components/servicecatalogui -n components 
 - Use an `https` `signIn.publicUrl` for anything other than `localhost`. The session cookie is then only sent over HTTPS.
 - Sessions are kept in memory, so a restart signs everyone out, and the interface runs as one replica.
 
+The interface can then also show an [API log](../../source/ServiceCatalogUI/README.md#api-log) of its calls to Keycloak and the component.
+
 ## Configuration
 
 | Variable Name | Default | Explanation |
 |---|---|---|
-| `image` | `lesterthomas/servicecatalogui:1.1.0` | Docker image |
+| `image` | `lesterthomas/servicecatalogui:1.2.0` | Docker image |
 | `catalog.releaseName` | `r1` | Helm release name of the component |
 | `catalog.componentName` | `<releaseName>-servicecatalogmanagement` | Name of the component |
 | `catalog.urls.serviceCatalog` | built from the names | Base URL of the TMF633 API |
