@@ -1,11 +1,12 @@
 # Vodafone and Partner Test Data — Service Catalog Management
 
-Postman collections that load and remove sample data in a **Service Catalog Management** component, through its TMF633 v4 API.
+Sample data for a **Service Catalog Management** component, and accounts to look at it with.
 
 | File | Purpose |
 |------|---------|
 | `VodafoneAndPartner.postman_collection.json` | Creates both catalogs with their categories, candidates and specifications |
 | `VodafoneAndPartner_Cleanup.postman_collection.json` | Deletes that data, matched by name, and leaves everything else |
+| `accounts.mjs` | Creates an administrator, a Vodafone and a partner account for the user interface |
 
 ## Data created
 
@@ -82,3 +83,36 @@ In Postman, import the collection, set its `baseUrl` variable and run every requ
 Both collections need the token of a role with `ReadWrite` on the four resources for all organizations (`*`). Set it as the collection variable `accessToken` in Postman, or pass `--env-var accessToken=<token>` to Newman. The [access control test data](../AccessControl/README.md) has such a role and user, `access-test-catalog-admin`.
 
 That test data also has the cases that these catalogs do not: a specification that both organizations offer, a reference from one organization to the other, and a catalog without an owner.
+
+## Accounts for the user interface
+
+`accounts.mjs` sets up Keycloak for the [Service Catalog UI](../../../ServiceCatalogUI/README.md#sign-in). It creates the client that the interface signs in with, and these users. Each has a role with a permission set of the same name.
+
+| User | Role | Can |
+|---|---|---|
+| `catalog-administrator` | `catalog-administrator` and the chart's `administratorRole` | See and change everything, including the permission sets |
+| `vodafone-user` | `vodafone-viewer` | See the Vodafone catalog and what is in it |
+| `partner-user` | `partner-viewer` | See the partner catalog and what is in it |
+
+It needs Node.js 22 or later, and a component installed with `security.authorization.mode=enforce`:
+
+```bash
+export KEYCLOAK_ADMIN_PASSWORD=...
+export NODE_TLS_REJECT_UNAUTHORIZED=0   # only for a self-signed certificate, such as on localhost
+KEYCLOAK_URL=http://localhost:8083/auth PASSWORD_FILE=~/catalog-accounts.txt node accounts.mjs
+```
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `PASSWORD_FILE` | required | New file for the generated passwords. Keep it outside the repository |
+| `KEYCLOAK_URL` | required | Keycloak's address, including `/auth` if it has that path. The tokens must be issued for the component's `security.authorization.issuer` |
+| `KEYCLOAK_ADMIN_PASSWORD` | required | Password of the user in `KEYCLOAK_ADMIN` (`admin`) |
+| `KEYCLOAK_REALM` | `odari` | Realm |
+| `COMPONENT_NAME` | `r1-servicecatalogmanagement` | `<release>-servicecatalogmanagement` |
+| `BASE_URL` | `https://localhost` | Gateway address. `ROLES_URL` replaces the whole TMF672 address |
+| `AUTHORIZATION_CLIENT_ID` | the component's name | Keycloak client that holds the component's roles |
+| `ADMINISTRATOR_ROLE` | `permissionsAdministrator` | The chart's `security.authorization.administratorRole` |
+| `UI_URL` | `http://localhost:8080` | Where browsers reach the interface |
+| `UI_CLIENT_ID`, `UI_CLIENT_SECRET` | `service-catalog-ui`, none | The interface's client. With a secret it is confidential |
+
+Running it again adds what is missing and leaves existing permission sets, users and passwords as they are. It updates the interface's client to the settings given. To remove an account, delete the user in Keycloak and the permission set in the interface.

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { reload, useLists } from './api.js';
+import { reload, useAccess, useLists } from './api.js';
 import { MAP_COLUMNS, buildLinks, connected } from './graph.js';
 import { RESOURCES, titleOf } from './resources.js';
 import { paths } from './router.js';
@@ -8,6 +8,7 @@ import { Problem } from './ui.jsx';
 /** The catalog drawn as a patch panel: each link between two resources is a cable. */
 export default function CatalogMap() {
   const lists = useLists(MAP_COLUMNS);
+  const { canRead, canWrite } = useAccess();
   const [selected, setSelected] = useState(null);
   const [cables, setCables] = useState([]);
   const panel = useRef(null);
@@ -75,7 +76,8 @@ export default function CatalogMap() {
           <section key={type}>
             <h2><a href={paths.list(type)}>{RESOURCES[type].many}</a></h2>
             {!lists[type].data && !lists[type].error && <p className="help">Loading…</p>}
-            {lists[type].data?.length === 0 && <p className="help">None yet. <a href={paths.create(type)}>Create {RESOURCES[type].one}</a></p>}
+            {!canRead(type) && <p className="help">Your role does not include these.</p>}
+            {canRead(type) && lists[type].data?.length === 0 && <p className="help">None yet. {canWrite(type) && <a href={paths.create(type)}>Create {RESOURCES[type].one}</a>}</p>}
             <ul>
               {data[type].map((item) => (
                 <li key={item.id} data-id={item.id} data-type={type} className={active && !active.ids.has(item.id) ? 'dim' : undefined}>

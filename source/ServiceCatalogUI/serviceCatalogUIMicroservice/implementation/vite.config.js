@@ -8,6 +8,6 @@ export default defineConfig({
   plugins: [react()],
   build: { outDir: '../dist', emptyOutDir: true, assetsInlineLimit: 0 },
   // "npm run dev" serves the pages and leaves the API calls to "npm start".
-  server: { proxy: { '/api': 'http://localhost:8080', '/config.json': 'http://localhost:8080' } },
+  server: { proxy: { '/api': 'http://localhost:8080', '/auth': 'http://localhost:8080', '/config.json': 'http://localhost:8080' } },
   test: { root: '.', include: ['test/**/*.test.js'] },
 });

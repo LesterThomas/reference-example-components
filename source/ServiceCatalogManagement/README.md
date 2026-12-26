@@ -135,9 +135,9 @@ The Service Catalog API can check every request against the roles in the caller'
 
 The TMF672 API (`permissionspecapi`, whose source is in [`ProductCatalog`](../ProductCatalog/permissionSpecificationSetMicroservice/implementation/)) has the same three modes.
 
-- Reading needs a permission with the `function` `PermissionSpecificationSet` and the action `Read`, and changing needs `ReadWrite`. These permissions take no limit: one that has a limit grants nothing.
-- The role in the chart's `security.authorization.administratorRole` can always read and change them, so that somebody can create the first one. With `enforce`, the Component declares this role and the Canvas role as static roles, because the job that creates the Canvas role has no token.
-- Anyone who can change permission sets can give any role any access.
+- Only the role in the chart's `security.authorization.administratorRole` can change them, because whoever can change permission sets can give any role any access.
+- Other roles can read them with a permission that has the `function` `PermissionSpecificationSet` and the action `Read`. `ReadWrite` allows no more than that. These permissions take no limit: one that has a limit grants nothing.
+- With `enforce`, the Component declares this role and the Canvas role as static roles, because the job that creates the Canvas role has no token.
 - Registering a listener needs no token, because the Canvas registers one without it. Listeners are told the id, name and role of the set that changed, and not its permissions.
 - The Service Catalog API reads the permission sets on a second port, 8081, which needs no token and can only read. It has its own Service, and the gateway has no route to it.
 

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { reload, useList } from './api.js';
+import { reload, useAccess, useList } from './api.js';
 import { RESOURCES, label, titleOf } from './resources.js';
 import { paths } from './router.js';
 import { Loading, Problem, formatDate, looksLikeDate } from './ui.jsx';
@@ -17,6 +17,7 @@ function summary(value) {
 export default function ResourceList({ type }) {
   const { one, many, about, columns, titleField = 'name' } = RESOURCES[type];
   const { status, data, error } = useList(type);
+  const { canWrite } = useAccess();
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState({ column: titleField, down: false });
   const [shown, setShown] = useState(PAGE);
@@ -32,7 +33,7 @@ export default function ResourceList({ type }) {
     <>
       <header className="heading">
         <div><h1 tabIndex={-1}>{many}</h1><p>{about}</p></div>
-        <div className="actions"><a className="button primary" href={paths.create(type)}>Create {one}</a></div>
+        {canWrite(type) && <div className="actions"><a className="button primary" href={paths.create(type)}>Create {one}</a></div>}
       </header>
       {error && <Problem title={`${many} could not be loaded`} error={error} onRetry={() => reload(type)} />}
       {status === 'loading' && <Loading />}
@@ -48,7 +49,7 @@ export default function ResourceList({ type }) {
           </div>
           {rows.length === 0 ? (
             <div className="empty">
-              <p>{needle ? `Nothing matches “${search.trim()}”.` : `There are no ${many.toLowerCase()} yet. Create one to get started.`}</p>
+              <p>{needle ? `Nothing matches “${search.trim()}”.` : `There are no ${many.toLowerCase()} yet.${canWrite(type) ? ' Create one to get started.' : ''}`}</p>
             </div>
           ) : (
             <div className="table-wrap">

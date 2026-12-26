@@ -24,11 +24,23 @@ Event subscriptions (`/hub`) and the optional TMF701 Process Flow API are not in
 |---|---|
 | `server/` | A Node.js server with no npm dependencies. It serves the pages and forwards `/api/catalog`, `/api/quality` and `/api/permissions` to the component, so the browser needs no CORS configuration. Only the resources in the table above are forwarded. |
 | `web/` | The React pages, built with Vite. |
-| `test/` | Unit tests for the forms, permission sets, catalog map and server. |
+| `test/` | Unit tests for the forms, permission sets, catalog map, server and sign-in. |
 
 **Forms follow the API.** The forms for TMF633 and TMF657 resources are generated in the browser from the `api-docs` that the running component publishes, using the `<Resource>_Create` and `<Resource>_Update` definitions. A field added to the component's `swagger.yaml` appears without a change here. `web/src/resources.js` holds the labels and list columns.
 
 **Edits send only what changed.** The API merges a PATCH field by field and refuses `null`, so a field is cleared by sending its empty value.
+
+## Sign-in
+
+Sign-in is on when `OIDC_ISSUER` is set. The server then runs the OpenID Connect authorization code flow with PKCE.
+
+- The tokens stay in the server's memory. The browser gets a random session id in an `HttpOnly` cookie.
+- The server adds the person's token to each request to the component, which does the checking. An `Authorization` header from the browser is ignored.
+- The server also reads the permission sets and refuses what the person's roles do not allow. This hides menus and buttons that would not work, and it is the only check on service levels, because the component's TMF657 API does not check tokens. If the sets cannot be read, everything is refused.
+- Only the administrator role can change permission sets.
+- Signing out also ends the Keycloak session.
+
+`server/access.js` repeats the component's [rules](../ServiceCatalogManagement/README.md#role-based-access), so change both together.
 
 ## Permission sets
 
@@ -64,7 +76,8 @@ The component enforces these permissions when its chart is installed with `secur
 
 ## Known limits
 
-- **There is no sign-in.** Anyone who can open the interface can change the catalog and its roles. The server passes on an `Authorization` header if it receives one, so an authenticating proxy can be placed in front of it. When the component enforces access, the interface only works behind such a proxy.
+- **Without `OIDC_ISSUER` there is no sign-in.** Anyone who can open the interface can then change the catalog and its roles. The server passes on an `Authorization` header if it receives one, so an authenticating proxy can be placed in front of it instead.
+- Sessions are in memory, so a restart signs everyone out and only one replica can run.
 - **Service Catalog Management chart 1.0.4 cannot update or delete TMF633 or TMF657 resources.** Its services fail on those requests. The interface reports the failure and nothing is saved.
 - **`permissionspecapi` 1.0.0 cannot change the permissions inside a stored set.** Version 1.0.1, which the Service Catalog chart uses from 1.0.9, can. The older one refuses them with a 400 response. The set's name, role and description can be changed, and the interface offers to save the form as a new set.
 - The access pages need the component's TMF672 API (`permissionspec.enabled=true`, the default).
@@ -79,6 +92,14 @@ The component enforces these permissions when its chart is installed with `secur
 | `SERVICE_CATALOG_URL` | `http://<release>-svcatapi:8080/<component>/tmf-api/serviceCatalogManagement/v4` | TMF633 base URL |
 | `SERVICE_QUALITY_URL` | `http://<release>-svcqualapi:8080/<component>/tmf-api/serviceQualityManagement/v4` | TMF657 base URL |
 | `PERMISSIONS_URL` | `http://<release>-permissionspecapi:8080/<component>/rolesAndPermissionsManagement/v5` | TMF672 base URL |
+| `OIDC_ISSUER` | empty | Keycloak realm as browsers reach it. Empty means no sign-in |
+| `OIDC_INTERNAL_URL` | the issuer | Keycloak realm as the server reaches it |
+| `OIDC_CLIENT_ID` | `service-catalog-ui` | Keycloak client that people sign in with |
+| `OIDC_CLIENT_SECRET` | empty | Its secret, if it is confidential |
+| `PUBLIC_URL` | required with sign-in | Where browsers reach the interface, without `BASE_PATH` |
+| `CATALOG_CLIENT_ID` | the component's name | Keycloak client that holds the component's roles |
+| `ADMINISTRATOR_ROLE` | `permissionsAdministrator` | Role that can change permission sets |
+| `PERMISSIONS_INTERNAL_URL` | the component's port 8081 | Where to read the permission sets without a token |
 | `BASE_PATH` | empty | Path the interface is served under |
 | `PORT` | `8080` | Port the server listens on |
 

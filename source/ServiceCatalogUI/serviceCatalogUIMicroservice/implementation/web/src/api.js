@@ -13,7 +13,10 @@ export class ApiError extends Error {
     if ((this.method === 'PATCH' || this.method === 'DELETE') && [500, 502].includes(this.status)) {
       return 'Service Catalog Management chart 1.0.4 has a fault that stops it changing or deleting catalog resources. If you run that version, nothing was saved and the component may take a moment to restart.';
     }
-    if (this.status === 401 || this.status === 403) return 'Your sign-in does not allow this. Ask whoever manages the component’s roles.';
+    if (this.status === 401 || this.status === 403) {
+      return this.status === 401 ? 'Your sign-in has ended. Sign in again, then come back here and try again.'
+        : 'Ask whoever manages the component’s roles if you need this.';
+    }
     if (this.status === 502 || this.status === 504) return 'Check that the component’s pods are running, then try again.';
     return undefined;
   }
@@ -47,14 +50,24 @@ export const remove = (type, id) => request(pathOf(type, id), { method: 'DELETE'
 const cache = new Map();
 const listeners = new Set();
 const EMPTY = { status: 'loading' };
+const CONFIG = 'config.json';
 
 function put(key, entry) {
   cache.set(key, entry);
   listeners.forEach((listener) => listener());
 }
 
+// Without sign-in there is no "access", and the interface offers everything.
+const accessTo = (type) => {
+  const user = cache.get(CONFIG)?.data?.user;
+  return user ? user.access[type] : 'ReadWrite';
+};
+const typeIn = (key) => Object.keys(RESOURCES).find((type) => pathOf(type) === key);
+
 const latest = new Map();
 export async function load(key) {
+  // Asking for a list that the role does not include would only be refused.
+  if (typeIn(key) && !accessTo(typeIn(key))) return put(key, { status: 'ready', data: [] });
   const turn = (latest.get(key) || 0) + 1;
   latest.set(key, turn);
   const previous = cache.get(key);
@@ -64,9 +77,11 @@ export async function load(key) {
     entry = { status: 'ready', data: await request(key) };
   } catch (error) {
     entry = { status: 'failed', error, data: previous?.data };
+    if (error.status === 401 && key !== CONFIG) load(CONFIG); // shows the sign-in page if the session is gone
   }
   // A slower, older answer must not overwrite a newer one.
   if (latest.get(key) === turn) put(key, entry);
+  return undefined;
 }
 
 const subscribe = (listener) => { listeners.add(listener); return () => listeners.delete(listener); };
@@ -75,6 +90,19 @@ export function useDocument(key) {
   const entry = useSyncExternalStore(subscribe, () => (key && cache.get(key)) || EMPTY);
   useEffect(() => { if (key && !cache.has(key)) load(key); }, [key]);
   return entry;
+}
+
+export const useConfig = () => useDocument(CONFIG);
+
+/** What the signed-in person may do with each type of resource. */
+export function useAccess() {
+  useConfig();
+  return { canRead: (type) => Boolean(accessTo(type)), canWrite: (type) => accessTo(type) === 'ReadWrite' };
+}
+
+export async function signOut() {
+  const { url } = await request('auth/logout', { method: 'POST' });
+  window.location.assign(url);
 }
 
 export const reload = (type) => load(pathOf(type));

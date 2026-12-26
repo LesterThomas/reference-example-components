@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { reload, remove, useDocument, useLists } from './api.js';
+import { reload, remove, useAccess, useDocument, useLists } from './api.js';
 import { findUses } from './graph.js';
 import { ALL_ORGANIZATIONS, ORGANIZATION_LIMIT, characteristicValues, ownersOf } from './permissions.js';
 import { RESOURCES, label, titleOf } from './resources.js';
@@ -24,6 +24,7 @@ export default function ResourceView({ type, id, onDone }) {
   const list = useDocument(`api/${RESOURCES[type].service}/${type}`);
   const lists = useLists(LINKABLE);
   const find = useResolver(lists);
+  const { canWrite } = useAccess();
   const [confirming, setConfirming] = useState(false);
   const item = list.data?.find((entry) => entry.id === id);
 
@@ -44,8 +45,8 @@ export default function ResourceView({ type, id, onDone }) {
   return (
     <>
       <Heading type={type} title={title}>
-        {!noEdit && <a className="button primary" href={paths.edit(type, id)}>Edit</a>}
-        <button type="button" onClick={() => setConfirming(true)}>Delete</button>
+        {canWrite(type) && !noEdit && <a className="button primary" href={paths.edit(type, id)}>Edit</a>}
+        {canWrite(type) && <button type="button" onClick={() => setConfirming(true)}>Delete</button>}
       </Heading>
       <dl className="record">
         {keys.map((key) => (
