@@ -56,6 +56,32 @@ In its **security function** it implements:
 * The *default* TMF672 User Roles and Permissions API (`permissionspec.enabled: true`) for dynamically managed roles.
 * The *alternative* TMF669 Party Role Management API (set `permissionspec.enabled: false`).
 
+### Role-based access
+
+The Service Catalog API and its MCP server can limit each caller to the catalogs of the organizations that their role covers. This is **off by default**, so existing installations keep working. It needs the TMF672 API (`permissionspec.enabled=true`).
+
+```
+helm upgrade <release name> oda-components/servicecatalogmanagement -n components \
+  --set security.authorization.mode=log \
+  --set security.authorization.issuer=https://<keycloak host>/realms/<realm> \
+  --set security.authorization.jwksUrl=http://<keycloak service>:<port>/realms/<realm>/protocol/openid-connect/certs
+```
+
+1. Give each catalog an owner: a `relatedParty` with the role `Owner` and the `@referredType` `Organization`.
+2. Create a permission set for each role in the component's TMF672 API, limited by `organizationId`. The [source README](../../source/ServiceCatalogManagement/README.md#role-based-access) has the format and the rules.
+3. Install with `mode=log`. The API then writes what it would allow or refuse to its log, and refuses nothing.
+4. Change to `mode=enforce`.
+
+`issuer` must equal the `iss` claim of the tokens, which depends on the host name that clients use to reach Keycloak. `jwksUrl` can be a different, in-cluster address. The token's `aud` must contain the component's Keycloak client. Keycloak adds it when a user signs in through another client and has a role on this one. A token issued to the component's own client does not have it.
+
+With `mode=enforce`, the chart also makes its Services `ClusterIP` instead of `NodePort`, because a NodePort lets callers go around the gateway and reach MongoDB directly.
+
+**What is not protected yet.** Do not rely on `enforce` alone where callers are not trusted:
+
+* The TMF672 API accepts changes without a token, so a caller who can reach it can widen their own role. The Canvas also reads it without a token. Limit who can reach it at the gateway.
+* The TMF657 Service Quality Management and TMF701 Process Flow Management APIs do not check tokens.
+* MongoDB has no password, so anything inside the cluster can read it.
+
 ## Microservices
 
 The implementation consists of 7 microservices:
@@ -109,7 +135,7 @@ helm install r1 .\servicecatalogmanagement --set permissionspec.enabled=false -n
 |---|---|---|
 | `mongodb.port` | `27017` | Port for the MongoDB instance (host derived from release name) |
 | `mongodb.database` | `tmf` | Database name |
-| `svcatapi.image` | `lesterthomas/servicecatalogapi:1.0.1` | Docker image for the Service Catalog API microservice |
+| `svcatapi.image` | `lesterthomas/servicecatalogapi:1.0.2` | Docker image for the Service Catalog API microservice |
 | `svcatapi.otlp.console.enabled` | `false` | Log OpenTelemetry traces to console |
 | `svcatapi.otlp.protobuffCollector.enabled` | `true` | Send OpenTelemetry traces to the OTLP collector |
 | `svcatapi.otlp.protobuffCollector.url` | `http://observability-opentelemetry-collector...` | OTLP collector endpoint URL |
@@ -117,8 +143,13 @@ helm install r1 .\servicecatalogmanagement --set permissionspec.enabled=false -n
 | `processflow.enabled` | `false` | Deploy the TMF701 Process Flow Management API microservice |
 | `processflow.image` | `lesterthomas/processflowapi:1.0.1` | Docker image for the Process Flow API microservice |
 | `component.MCPServer.enabled` | `true` | Deploy the MCP server for AI agent access to the Service Catalog API |
-| `mcp.image` | `tmforumodacanvas/servicecatalogmcp:1.0.0` | Docker image for the MCP server microservice |
+| `mcp.image` | `lesterthomas/servicecatalogmcp:1.0.2` | Docker image for the MCP server microservice |
 | `metrics.image` | `lesterthomas/servicecatalogmetrics:1.0.1` | Docker image for the open metrics microservice |
 | `permissionspec.enabled` | `true` | Use TMF672 PermissionSpecificationSet API (set `false` for TMF669 PartyRole) |
 | `permissionspec.image` | `tmforumodacanvas/permissionspecapi:1.0.0` | Docker image for the TMF672 role management microservice |
+| `security.authorization.mode` | `off` | Role-based access: `off`, `log` or `enforce` |
+| `security.authorization.issuer` | empty | Accepted `iss` claim of the tokens. Separate several with commas |
+| `security.authorization.jwksUrl` | empty | URL of the issuer's public keys, as reached from the cluster |
+| `security.authorization.clientId` | `<release name>-<component name>` | Keycloak client whose roles apply |
+| `security.authorization.audience` | the client id | Value that the `aud` claim must contain |
 | `partyrole.image` | `lesterthomas/partyroleapi:1.0.1` | Docker image for the TMF669 role management microservice |

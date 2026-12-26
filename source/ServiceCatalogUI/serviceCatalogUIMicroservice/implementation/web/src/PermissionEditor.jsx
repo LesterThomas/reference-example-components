@@ -2,7 +2,8 @@ import { useId, useRef, useState } from 'react';
 import { reload, useList } from './api.js';
 import { Labelled } from './fields.jsx';
 import {
-  ALL_CATALOGS, CATALOG_LIMIT, GRID, LEVELS, characteristicValues, needsCatalogs, setLevel, toForm, toPatch, toPayload, validateForm, withValues,
+  ALL_ORGANIZATIONS, GRID, LEVELS, ORGANIZATION_LIMIT, characteristicValues, needsOrganizations, ownersOf, setLevel, toForm, toPatch, toPayload,
+  validateForm, withValues,
 } from './permissions.js';
 import { navigate, paths } from './router.js';
 import { Empty, Heading, Loading, Problem } from './ui.jsx';
@@ -77,13 +78,13 @@ function Form({ type, id, original: loaded, onDone }) {
           </table>
         </fieldset>
 
-        {needsCatalogs(form) && (
-          <CatalogChoice title="Catalogs the role covers" values={form.catalogs} error={errors.catalogs}
-            onChange={(catalogs) => setForm({ ...form, catalogs })} />
+        {needsOrganizations(form) && (
+          <OrganizationChoice title="Organizations whose catalogs the role covers" values={form.organizations} error={errors.organizations}
+            onChange={(organizations) => setForm({ ...form, organizations })} />
         )}
 
         <OtherPermissions list={form.others} errors={errors} onChange={(others) => setForm({ ...form, others })} />
-        <p className="help">Saving records what the role may do. The component does not check these permissions yet, so they do not restrict access on their own.</p>
+        <p className="help">The component checks these permissions only when it is installed with security.authorization.mode set to enforce.</p>
       </div>
       {failure && !refusesPermissions && <Problem {...failure} />}
       {refusesPermissions && (
@@ -135,29 +136,40 @@ function OtherPermissions({ list, errors, onChange }) {
 }
 
 /**
- * All catalogs, or some of them picked by name. "values" is null until one is chosen. Ids that
- * match no catalog stay visible, so that saving does not drop them unseen.
+ * All organizations, or some of them picked by name. "values" is null until one is chosen. Ids
+ * that own no catalog stay visible, so that saving does not drop them unseen.
  */
-function CatalogChoice({ title, values, error, onChange }) {
+function OrganizationChoice({ title, values, error, onChange }) {
   const { data = [], error: loadError, status } = useList('serviceCatalog');
   const group = useId();
-  const all = values?.includes(ALL_CATALOGS) || false;
+  const [other, setOther] = useState('');
+  const all = values?.includes(ALL_ORGANIZATIONS) || false;
   // Keep "only these" selected while nothing is ticked yet.
   const [picking, setPicking] = useState(Boolean(values) && !all);
   const chosen = all ? [] : values || [];
-  const unknown = data.length || status === 'ready' ? chosen.filter((id) => !data.some((c) => c.id === id)) : [];
-  const rows = [...data.map((c) => ({ id: c.id, title: c.name })), ...unknown.map((id) => ({ id, title: `${id} (not found)` }))];
+  const owners = ownersOf(data);
+  const unknown = owners.length || status === 'ready' ? chosen.filter((id) => !owners.some((o) => o.id === id)) : [];
+  const rows = [
+    ...owners.map((o) => ({ id: o.id, title: `${o.name} (${o.catalogs.join(', ')})` })),
+    ...unknown.map((id) => ({ id, title: `${id} (owns no catalog)` })),
+  ];
+  function addOther() {
+    const id = other.trim();
+    if (id && !chosen.includes(id)) onChange([...chosen, id]);
+    setOther('');
+  }
   return (
     <fieldset className="group choices">
       <legend>{title}</legend>
       {error && <p className="error">{error}</p>}
-      <label><input type="radio" name={group} checked={all} onChange={() => { setPicking(false); onChange([ALL_CATALOGS]); }} />All catalogs, including ones added later</label>
-      <label><input type="radio" name={group} checked={picking && !all} onChange={() => { setPicking(true); onChange([]); }} />Only these catalogs</label>
+      <label><input type="radio" name={group} checked={all} onChange={() => { setPicking(false); onChange([ALL_ORGANIZATIONS]); }} />All organizations, including ones added later</label>
+      <label><input type="radio" name={group} checked={picking && !all} onChange={() => { setPicking(true); onChange([]); }} />Only these organizations</label>
       {picking && !all && (
         <div className="sublist">
+          <p className="help">An organization is listed when a service catalog names it as a related party with the role Owner and the referred type Organization.</p>
           {status === 'loading' && <p className="help">Loading…</p>}
           {loadError && <p className="error">The service catalogs could not be loaded: {loadError.message}</p>}
-          {status === 'ready' && !rows.length && <p className="help">There are no service catalogs yet.</p>}
+          {status === 'ready' && !rows.length && <p className="help">No service catalog names its owner yet.</p>}
           {rows.map((row) => (
             <label key={row.id}>
               <input type="checkbox" checked={chosen.includes(row.id)}
@@ -165,6 +177,10 @@ function CatalogChoice({ title, values, error, onChange }) {
               {row.title}
             </label>
           ))}
+          <div className="inline">
+            <Labelled title="Another organization’s ID" render={(ids) => <input type="text" {...ids} value={other} onChange={(e) => setOther(e.target.value)} />} />
+            <button type="button" className="quiet" disabled={!other.trim()} onClick={addOther}>Add organization</button>
+          </div>
         </div>
       )}
     </fieldset>
@@ -183,7 +199,7 @@ function Limits({ list, errors, path, onChange }) {
           <div className="limit" key={i}>
             <Labelled title="Limit by" required error={errors[`${path}.${i}.name`]} render={(ids) => (
               <input type="text" {...ids} placeholder="region" value={characteristic.name || ''} onChange={(e) => set(i, { ...characteristic, name: e.target.value })} />)} />
-            {characteristic.name === CATALOG_LIMIT ? <CatalogChoice title="Catalogs this permission covers" values={values.length ? values : null} onChange={(next) => set(i, withValues(characteristic, next))} /> : <Labelled title="Allowed values, one per line" render={(ids) => (
+            {characteristic.name === ORGANIZATION_LIMIT ? <OrganizationChoice title="Organizations whose catalogs this permission covers" values={values.length ? values : null} onChange={(next) => set(i, withValues(characteristic, next))} /> : <Labelled title="Allowed values, one per line" render={(ids) => (
               editable ? <textarea rows={2} {...ids} value={values.join('\n')} onChange={(e) => set(i, withValues(characteristic, e.target.value.split('\n')))} />
                 : <output {...ids}>{values.map((v) => JSON.stringify(v)).join(', ')}</output>)} />}
             {errors[`${path}.${i}.values`] && <p className="error">{errors[`${path}.${i}.values`]}</p>}
@@ -191,8 +207,8 @@ function Limits({ list, errors, path, onChange }) {
           </div>
         );
       })}
-      {!list.some((c) => c.name === CATALOG_LIMIT) && (
-        <button type="button" className="quiet" onClick={() => onChange([...list, withValues({ name: CATALOG_LIMIT }, [])])}>Set the catalogs it covers</button>
+      {!list.some((c) => c.name === ORGANIZATION_LIMIT) && (
+        <button type="button" className="quiet" onClick={() => onChange([...list, withValues({ name: ORGANIZATION_LIMIT }, [])])}>Set the organizations it covers</button>
       )}
       <button type="button" className="quiet" onClick={() => onChange([...list, withValues({ name: '' }, [])])}>Limit to certain values</button>
     </>

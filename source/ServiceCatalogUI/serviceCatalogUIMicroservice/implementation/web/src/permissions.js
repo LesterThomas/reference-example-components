@@ -1,13 +1,13 @@
 // Permission specification sets (TMF672), as edited in the access table.
 //
-// The format follows the project's access proposal: "function" is a resource's class name,
-// "action" is Read or ReadWrite, and permissions on catalog content carry a "catalogId"
-// characteristic with the ids of the catalogs they cover, or "*" for all of them.
+// "function" is a resource's class name, "action" is Read or ReadWrite, and permissions on
+// catalog content carry an "organizationId" characteristic with the ids of the organizations
+// whose catalogs they cover, or "*" for all of them. The component enforces this format.
 import { RESOURCES } from './resources.js';
 
 const CATALOG_CONTENT = ['serviceCatalog', 'serviceCategory', 'serviceCandidate', 'serviceSpecification'];
 
-/** The resources in the table. "scoped" ones are limited to the catalogs chosen for the role. */
+/** The resources in the table. "scoped" ones are limited to the organizations chosen for the role. */
 export const GRID = Object.keys(RESOURCES)
   .filter((type) => type !== 'permissionSpecificationSet')
   .map((type) => ({ function: RESOURCES[type].definition, title: RESOURCES[type].many, scoped: CATALOG_CONTENT.includes(type) }));
@@ -18,13 +18,30 @@ export const LEVELS = [
   { value: 'ReadWrite', title: 'Read and write' },
 ];
 
-export const CATALOG_LIMIT = 'catalogId';
-export const ALL_CATALOGS = '*';
+export const ORGANIZATION_LIMIT = 'organizationId';
+export const ALL_ORGANIZATIONS = '*';
+
+/**
+ * The organizations that own a catalog, by name. TMF633 records the owner as a related party
+ * with the role "Owner" that refers to an Organization.
+ */
+export function ownersOf(catalogs) {
+  const owners = new Map();
+  for (const catalog of catalogs) {
+    for (const party of catalog.relatedParty || []) {
+      if (party.role?.toLowerCase() !== 'owner' || party['@referredType']?.toLowerCase() !== 'organization') continue;
+      const owner = owners.get(party.id) || { id: party.id, name: party.name || party.id, catalogs: [] };
+      owner.catalogs.push(catalog.name);
+      owners.set(party.id, owner);
+    }
+  }
+  return [...owners.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
 
 const rowOf = (permission) => GRID.find((row) => row.function === permission.function);
 const levelOf = (permission) => LEVELS.find((l) => l.value && l.value.toLowerCase() === permission.action?.toLowerCase())?.value;
 
-/** The text values of a characteristic, for example the catalog ids it lists. */
+/** The text values of a characteristic, for example the organization ids it lists. */
 export function characteristicValues(characteristic) {
   return (characteristic.characteristicValueSpecification || []).map((v) => v.value).filter((v) => v !== undefined);
 }
@@ -44,28 +61,28 @@ const sameValues = (a, b) => a.length === b.length && a.every((value) => b.inclu
 
 /**
  * Splits a stored set into what the table can show and what needs its own row. The table has
- * one catalog choice for the whole role, so a permission with a different one is kept apart.
+ * one choice of organizations for the whole role, so a permission with a different one is kept apart.
  */
 export function toForm(set = {}) {
   const grid = {};
   const others = [];
-  let catalogs = null;
+  let organizations = null;
   let scopeSeen = false;
   for (const permission of set.permissionSpecification || []) {
     const row = permission['@type'] !== 'PermissionSpecificationRef' && rowOf(permission);
     const limits = permission.specificationCharacteristic || [];
-    const limit = limits.length === 1 && limits[0].name === CATALOG_LIMIT ? characteristicValues(limits[0]) : null;
+    const limit = limits.length === 1 && limits[0].name === ORGANIZATION_LIMIT ? characteristicValues(limits[0]) : null;
     let fits = row && levelOf(permission) && !grid[row.function] && (limits.length === 0 || (row.scoped && limit?.length > 0));
     if (fits && row.scoped) {
-      if (!scopeSeen) { catalogs = limit; scopeSeen = true; }
-      else fits = limit === null ? catalogs === null : catalogs !== null && sameValues(limit, catalogs);
+      if (!scopeSeen) { organizations = limit; scopeSeen = true; }
+      else fits = limit === null ? organizations === null : organizations !== null && sameValues(limit, organizations);
     }
     if (fits) grid[row.function] = { ...permission, action: levelOf(permission) };
     else others.push(permission);
   }
   // A role that matches the name is shown blank, so it keeps following the name.
   const involvementRole = set.involvementRole === set.name ? '' : set.involvementRole || '';
-  return { name: set.name || '', involvementRole, description: set.description || '', catalogs, grid, others };
+  return { name: set.name || '', involvementRole, description: set.description || '', organizations, grid, others };
 }
 
 export function setLevel(form, fn, level) {
@@ -75,7 +92,7 @@ export function setLevel(form, fn, level) {
   return { ...form, grid };
 }
 
-export const needsCatalogs = (form) => GRID.some((row) => row.scoped && form.grid[row.function]);
+export const needsOrganizations = (form) => GRID.some((row) => row.scoped && form.grid[row.function]);
 
 const permissionName = (setName, permission) => `${setName}:${permission.function}:${permission.action}`;
 
@@ -83,8 +100,8 @@ export function validateForm(form) {
   const errors = {};
   if (!form.name.trim()) errors.name = 'Required';
   if (!Object.keys(form.grid).length && !form.others.length) errors.permissions = 'Give the role at least one permission';
-  if (needsCatalogs(form) && !form.catalogs?.length) {
-    errors.catalogs = form.catalogs ? 'Choose at least one catalog' : 'Choose which catalogs the role covers';
+  if (needsOrganizations(form) && !form.organizations?.length) {
+    errors.organizations = form.organizations ? 'Choose at least one organization' : 'Choose which organizations the role covers';
   }
   form.others.forEach((permission, i) => {
     if (permission['@type'] === 'PermissionSpecificationRef') return;
@@ -120,8 +137,8 @@ export function toPayload(form, original) {
     const result = { '@type': 'PermissionSpecification', ...permission, name: named(permission) };
     if (row.scoped) {
       const limit = permission.specificationCharacteristic?.[0];
-      const unchanged = limit && sameValues(characteristicValues(limit), form.catalogs);
-      result.specificationCharacteristic = [unchanged ? limit : withValues({ ...limit, name: CATALOG_LIMIT }, form.catalogs)];
+      const unchanged = limit && sameValues(characteristicValues(limit), form.organizations);
+      result.specificationCharacteristic = [unchanged ? limit : withValues({ ...limit, name: ORGANIZATION_LIMIT }, form.organizations)];
     }
     return result;
   });

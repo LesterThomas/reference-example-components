@@ -1,6 +1,6 @@
 {
   "name": "servicecatalogui",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "User interface for the TMFC006 Service Catalog Management ODA Component",
   "private": true,
   "license": "Apache-2.0",

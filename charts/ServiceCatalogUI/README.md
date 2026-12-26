@@ -21,7 +21,7 @@ The interface has no sign-in, so its Service is `ClusterIP` by default. Anyone w
 
 | Variable Name | Default | Explanation |
 |---|---|---|
-| `image` | `lesterthomas/servicecatalogui:1.0.0` | Docker image |
+| `image` | `lesterthomas/servicecatalogui:1.0.1` | Docker image |
 | `catalog.releaseName` | `r1` | Helm release name of the component |
 | `catalog.componentName` | `<releaseName>-servicecatalogmanagement` | Name of the component |
 | `catalog.urls.serviceCatalog` | built from the names | Base URL of the TMF633 API |
