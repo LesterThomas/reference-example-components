@@ -1328,6 +1328,47 @@
       "description": "Sees both organizations. Also makes a catalog owned by Vodafone, for the changes that the next folders try.",
       "item": [
         {
+          "name": "Entry point",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "const { self, ...links } = pm.response.json()._links;",
+                  "pm.test('Offers listServiceCatalog', () => pm.expect(links).to.have.property('listServiceCatalog'));",
+                  "pm.test('Offers createServiceCatalog', () => pm.expect(links).to.have.property('createServiceCatalog'));",
+                  "pm.test('Offers deleteServiceSpecification', () => pm.expect(links).to.have.property('deleteServiceSpecification'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{catalogUrl}}/",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                ""
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{administratorToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
           "name": "List catalogs",
           "event": [
             {
@@ -1889,6 +1930,46 @@
       "description": "Sees only what belongs to Partner, and changes nothing.",
       "item": [
         {
+          "name": "Entry point",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "const { self, ...links } = pm.response.json()._links;",
+                  "pm.test('Offers listServiceCatalog', () => pm.expect(links).to.have.property('listServiceCatalog'));",
+                  "pm.test('Offers only GET operations', () => pm.expect([...new Set(Object.values(links).map(link => link.method))]).to.eql(['GET']));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{catalogUrl}}/",
+              "host": [
+                "{{catalogUrl}}"
+              ],
+              "path": [
+                ""
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{partnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
           "name": "List catalogs",
           "event": [
             {
@@ -2342,6 +2423,85 @@
       "description": "Only the administrator can read and change permission sets. The test set gets no users.",
       "item": [
         {
+          "name": "Entry point as vodafone-user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "const { self, ...links } = pm.response.json()._links;",
+                  "pm.test('Offers listPermissionSpecificationSet', () => pm.expect(links).to.have.property('listPermissionSpecificationSet'));",
+                  "pm.test('Offers only GET operations', () => pm.expect([...new Set(Object.values(links).map(link => link.method))]).to.eql(['GET']));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{permissionsUrl}}/",
+              "host": [
+                "{{permissionsUrl}}"
+              ],
+              "path": [
+                ""
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vodafoneToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Entry point as administrator",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "const { self, ...links } = pm.response.json()._links;",
+                  "pm.test('Offers createPermissionSpecificationSet', () => pm.expect(links).to.have.property('createPermissionSpecificationSet'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{permissionsUrl}}/",
+              "host": [
+                "{{permissionsUrl}}"
+              ],
+              "path": [
+                ""
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{administratorToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
           "name": "List as vodafone-user",
           "event": [
             {
@@ -2349,7 +2509,9 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Refused with 403', () => pm.response.to.have.status(403));"
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "const names = pm.response.json().map(item => item.name);",
+                  "pm.test('Contains only vodafone-viewer', () => pm.expect(names).to.eql(['vodafone-viewer']));"
                 ]
               }
             }
@@ -2386,7 +2548,9 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Refused with 403', () => pm.response.to.have.status(403));"
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "const names = pm.response.json().map(item => item.name);",
+                  "pm.test('Contains only partner-viewer', () => pm.expect(names).to.eql(['partner-viewer']));"
                 ]
               }
             }
@@ -2567,7 +2731,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Refused with 403', () => pm.response.to.have.status(403));"
+                  "pm.test('Answers 404, because it is not a set of their own role', () => pm.response.to.have.status(404));"
                 ]
               }
             }

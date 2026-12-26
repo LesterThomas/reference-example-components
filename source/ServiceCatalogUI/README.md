@@ -36,11 +36,13 @@ Sign-in is on when `OIDC_ISSUER` is set. The server then runs the OpenID Connect
 
 - The tokens stay in the server's memory. The browser gets a random session id in an `HttpOnly` cookie.
 - The server adds the person's token to each request to the component, which does the checking. An `Authorization` header from the browser is ignored.
-- The server also reads the permission sets and refuses what the person's roles do not allow. This hides menus and buttons that would not work, and it is the only check on service levels, because the component's TMF657 API does not check tokens. If the sets cannot be read, everything is refused.
-- Only the administrator role can change permission sets.
+- The server asks the component what the person may do, with their token, and refuses the rest. This hides menus and buttons that would not work. The entry points of the TMF633 and TMF672 APIs list the operations that a token allows, which needs Service Catalog Management chart 1.0.11 or later.
+- The TMF657 API does not check tokens, so for service levels the server reads the permission sets of the person's own roles from the TMF672 API and applies them itself. It is the only check on service levels.
+- If the component does not say what the person may do, everything is refused. If its access checks are off, its entry points list everything, and so does the interface.
+- Only the component's administrator role can change permission sets. Others see the sets of their own roles.
 - Signing out also ends the Keycloak session.
 
-`server/access.js` repeats the component's [rules](../ServiceCatalogManagement/README.md#role-based-access), so change both together.
+`server/access.js` repeats the component's [rule](../ServiceCatalogManagement/README.md#role-based-access) for permissions without a limit, for service levels only.
 
 ## API log
 
@@ -57,7 +59,7 @@ The interface normally renews a token 30 seconds before it expires, so the compo
 
 1. Turn on **Let tokens expire**. It applies to your own session only.
 2. Wait until the panel says that the token has been expired for more than 5 seconds, which is how long the component still accepts it.
-3. Select **Call the component**. The log shows the 401, the renewal with the refresh token, and the same call accepted with the new token.
+3. Select **Call the component**. The log shows the 401, the renewal with the refresh token, and the same call accepted with the new token. The first call that the component rejects is usually the one for its entry point, which the interface reads again when its last answer is more than 10 seconds old.
 
 If the component accepts a token that expired more than 10 seconds ago, it is not checking tokens, and the interface turns the setting off again. Calls to the service level API always carry a current token, because that API does not check them.
 
@@ -119,8 +121,6 @@ The component enforces these permissions when its chart is installed with `secur
 | `OIDC_CLIENT_SECRET` | empty | Its secret, if it is confidential |
 | `PUBLIC_URL` | required with sign-in | Where browsers reach the interface, without `BASE_PATH` |
 | `CATALOG_CLIENT_ID` | the component's name | Keycloak client that holds the component's roles |
-| `ADMINISTRATOR_ROLE` | `permissionsAdministrator` | Role that can change permission sets |
-| `PERMISSIONS_INTERNAL_URL` | the component's port 8081 | Where to read the permission sets without a token |
 | `BASE_PATH` | empty | Path the interface is served under |
 | `PORT` | `8080` | Port the server listens on |
 

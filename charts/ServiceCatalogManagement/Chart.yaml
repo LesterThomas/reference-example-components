@@ -2,7 +2,8 @@ apiVersion: v2
 name: servicecatalogmanagement
 description: A reference example TMFC006-ServiceCatalogManagement ODA Component
 type: application
-version: 1.0.10
+version: 1.0.11
+# version: 1.0.11 - The entry points of the TMF633 and TMF672 APIs show the operations that the token allows, everyone can read the permission sets of their own roles, and only the Service Catalog API can reach the internal port
 # version: 1.0.10 - Only the administrator role can change permission sets
 # version: 1.0.9 - Role-based access covers the TMF672 API too, and PATCH can change the permissions in a set
 # version: 1.0.8 - Optional role-based access to the Service Catalog API, limited by the organization that owns each catalog

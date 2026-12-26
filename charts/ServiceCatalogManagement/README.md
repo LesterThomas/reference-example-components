@@ -71,7 +71,7 @@ helm upgrade <release name> oda-components/servicecatalogmanagement -n component
 2. Create a permission set for each role in the component's TMF672 API, limited by `organizationId`. Until step 4 this needs no token. The [source README](../../source/ServiceCatalogManagement/README.md#role-based-access) has the format and the rules.
 3. Install with `mode=log`. The API then writes what it would allow or refuse to its log, and refuses nothing.
 4. Change to `mode=enforce`.
-5. In Keycloak, give the role `permissionsAdministrator` on the component's client to whoever manages the permission sets. From now on, only they can change them, and other roles need a permission on `PermissionSpecificationSet` to read them. If the component was already installed, add the role to the client yourself first: the Component declares it, but the Canvas's component operator does not pass on roles that an upgrade adds.
+5. In Keycloak, give the role `permissionsAdministrator` on the component's client to whoever manages the permission sets. From now on, only they can change them, and everyone else can read only the sets of their own roles, unless a role has a permission on `PermissionSpecificationSet`. If the component was already installed, add the role to the client yourself first: the Component declares it, but the Canvas's component operator does not pass on roles that an upgrade adds.
 
 To try this out with ready-made roles, users and catalogs, use the [access control test data](../../source/ServiceCatalogManagement/tests/AccessControl/README.md).
 
@@ -81,7 +81,7 @@ With `mode=enforce`, the chart also makes its Services `ClusterIP` instead of `N
 
 **What is not protected yet.** Do not rely on `enforce` alone where callers are not trusted:
 
-* Anything inside the cluster can read the permission sets, on the internal port that the Service Catalog API uses. It cannot change them there.
+* The Service Catalog API reads all permission sets on an internal port that needs no token and cannot change them. The chart's NetworkPolicy lets only that API reach the port, but Kubernetes ignores the policy if the cluster's network does not support NetworkPolicies. Anything inside such a cluster can then read the sets.
 * Anyone who can reach the TMF672 API can register a listener, because the Canvas does so without a token. Listeners learn which role changed, but not what it may do.
 * The TMF657 Service Quality Management and TMF701 Process Flow Management APIs do not check tokens.
 * MongoDB has no password, so anything inside the cluster can read it.
@@ -139,7 +139,7 @@ helm install r1 .\servicecatalogmanagement --set permissionspec.enabled=false -n
 |---|---|---|
 | `mongodb.port` | `27017` | Port for the MongoDB instance (host derived from release name) |
 | `mongodb.database` | `tmf` | Database name |
-| `svcatapi.image` | `lesterthomas/servicecatalogapi:1.0.2` | Docker image for the Service Catalog API microservice |
+| `svcatapi.image` | `lesterthomas/servicecatalogapi:1.0.3` | Docker image for the Service Catalog API microservice |
 | `svcatapi.otlp.console.enabled` | `false` | Log OpenTelemetry traces to console |
 | `svcatapi.otlp.protobuffCollector.enabled` | `true` | Send OpenTelemetry traces to the OTLP collector |
 | `svcatapi.otlp.protobuffCollector.url` | `http://observability-opentelemetry-collector...` | OTLP collector endpoint URL |
@@ -150,11 +150,11 @@ helm install r1 .\servicecatalogmanagement --set permissionspec.enabled=false -n
 | `mcp.image` | `lesterthomas/servicecatalogmcp:1.0.2` | Docker image for the MCP server microservice |
 | `metrics.image` | `lesterthomas/servicecatalogmetrics:1.0.1` | Docker image for the open metrics microservice |
 | `permissionspec.enabled` | `true` | Use TMF672 PermissionSpecificationSet API (set `false` for TMF669 PartyRole) |
-| `permissionspec.image` | `lesterthomas/permissionspecapi:1.0.2` | Docker image for the TMF672 role management microservice |
+| `permissionspec.image` | `lesterthomas/permissionspecapi:1.0.3` | Docker image for the TMF672 role management microservice |
 | `security.authorization.mode` | `off` | Role-based access: `off`, `log` or `enforce` |
 | `security.authorization.issuer` | empty | Accepted `iss` claim of the tokens. Separate several with commas |
 | `security.authorization.jwksUrl` | empty | URL of the issuer's public keys, as reached from the cluster |
 | `security.authorization.clientId` | `<release name>-<component name>` | Keycloak client whose roles apply |
 | `security.authorization.audience` | the client id | Value that the `aud` claim must contain |
-| `security.authorization.administratorRole` | `permissionsAdministrator` | The only role that may change the permission sets. It can always read them |
+| `security.authorization.administratorRole` | `permissionsAdministrator` | The only role that may change the permission sets. It can always read them all |
 | `partyrole.image` | `lesterthomas/partyroleapi:1.0.1` | Docker image for the TMF669 role management microservice |

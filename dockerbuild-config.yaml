@@ -36,7 +36,7 @@ images:
     republishedFrom: lesterthomas/partyroleapi:1.1
   - name: permissionspecapi
     organization: lesterthomas
-    version: 1.0.2
+    version: 1.0.3
     context: source/ProductCatalog
     dockerfile: permissionspec-dockerfile
     paths:
@@ -216,7 +216,7 @@ images:
   # ServiceCatalogManagement
   - name: servicecatalogapi
     organization: lesterthomas
-    version: 1.0.2
+    version: 1.0.3
     context: source/ServiceCatalogManagement
     dockerfile: svcatapi-dockerfile
     paths:
@@ -280,7 +280,7 @@ images:
   # ServiceCatalogUI
   - name: servicecatalogui
     organization: lesterthomas
-    version: 1.2.0
+    version: 1.3.0
     context: source/ServiceCatalogUI
     dockerfile: svcatui-dockerfile
     paths:

@@ -23,9 +23,11 @@ Every permission set, role and user starts with `access-test-`, and every catalo
 | `access-test-specification-viewer` | Read on specifications only, `vodafone` | Refused, but it can list Vodafone's specifications |
 | `access-test-no-limit` | Read, with no `organizationId` | Refused (403) |
 | `access-test-no-role` | nothing | Refused (401, because Keycloak then leaves the component out of the token's audience) |
-| `access-test-roles-viewer` | Read on `PermissionSpecificationSet` | Refused, but it reads the roles |
-| `access-test-roles-editor` | ReadWrite on `PermissionSpecificationSet` | Refused, but it reads the roles. It cannot change them |
-| `access-test-roles-admin` | the chart's `administratorRole` | Refused, but it reads and changes the roles |
+| `access-test-roles-viewer` | Read on `PermissionSpecificationSet` | Refused, but it reads all roles |
+| `access-test-roles-editor` | ReadWrite on `PermissionSpecificationSet` | Refused, but it reads all roles. It cannot change them |
+| `access-test-roles-admin` | the chart's `administratorRole` | Refused, but it reads and changes all roles |
+
+Every user with a role can also read the permission sets of their own roles, and gets a 404 for any other.
 
 ## Catalog data
 

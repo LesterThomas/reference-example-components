@@ -154,7 +154,7 @@ test('the API description needs no token', async () => {
   }
 });
 
-test('Read and ReadWrite allow reading, and only the administrator role allows changing', async () => {
+test('Read and ReadWrite allow reading every set, and only the administrator role allows changing', async () => {
   await create('reader', permission('PermissionSpecificationSet', 'Read'));
   await create('writer', permission('PermissionSpecificationSet', 'readwrite'));
   await create('catalogs', permission('ServiceCatalog', 'ReadWrite', limit('*')));
@@ -163,9 +163,9 @@ test('Read and ReadWrite allow reading, and only the administrator role allows c
   const target = await create('target', permission('ServiceCatalog', 'Read', limit('a')));
   const patch = { '@type': 'PermissionSpecificationSet', description: 'changed' };
 
-  for (const [roles, read, write] of [[['reader'], 200, 403], [['writer'], 200, 403], [[ADMIN], 200, 200], [['catalogs'], 403, 403],
-    [['limited'], 403, 403], [['any'], 403, 403], [['unknown'], 403, 403], [[], 403, 403], [['catalogs', 'reader'], 200, 403]]) {
-    assert.equal((await call('GET', enforced.url + SETS, { roles })).status, read, roles + ' reads');
+  for (const [roles, read, write] of [[['reader'], 200, 403], [['writer'], 200, 403], [[ADMIN], 200, 200], [['catalogs'], 404, 403],
+    [['limited'], 404, 403], [['any'], 404, 403], [['unknown'], 404, 403], [[], 404, 403], [['catalogs', 'reader'], 200, 403]]) {
+    assert.equal((await call('GET', enforced.url + SETS + '/' + target.id, { roles })).status, read, roles + ' reads');
     assert.equal((await call('PATCH', enforced.url + SETS + '/' + target.id, { roles, body: patch })).status, write, roles + ' changes');
     assert.equal((await call('POST', enforced.url + SETS, { roles, body: set('made by ' + roles) })).status, write === 200 ? 201 : 403, roles + ' creates');
   }
@@ -175,8 +175,58 @@ test('a role whose set has another involvementRole is not that set\'s name', asy
   const res = await call('POST', enforced.url + SETS, { roles: [ADMIN],
     body: { ...set('display name', permission('PermissionSpecificationSet', 'Read')), involvementRole: 'actual-role' } });
   assert.equal(res.status, 201);
-  assert.equal((await call('GET', enforced.url + SETS, { roles: ['actual-role'] })).status, 200);
-  assert.equal((await call('GET', enforced.url + SETS, { roles: ['display name'] })).status, 403);
+  assert.equal((await call('GET', enforced.url + SETS + '/' + res.body.id, { roles: ['actual-role'] })).status, 200);
+  assert.equal((await call('GET', enforced.url + SETS + '/' + res.body.id, { roles: ['display name'] })).status, 404);
+  assert.deepEqual((await call('GET', enforced.url + SETS, { roles: ['display name'] })).body, []);
+});
+
+test('everyone can read the sets of their own roles, and no others', async () => {
+  const own = await create('own-role', permission('ServiceCatalog', 'Read', limit('a')));
+  const { involvementRole, ...unnamed } = set('by-name', permission('ServiceCatalog', 'Read', limit('a')));
+  const byName = (await call('POST', enforced.url + SETS, { roles: [ADMIN], body: unnamed })).body;
+  const other = await create('other-role', permission('ServiceCatalog', 'Read', limit('b')));
+  const list = async (query, roles) => {
+    const res = await call('GET', enforced.url + SETS + query, { roles });
+    assert.equal(res.status, 200, query + ' ' + res.text);
+    return res.body.map(item => item.name).sort();
+  };
+
+  assert.deepEqual((await call('GET', enforced.url + SETS, { roles: ['own-role'] })).body[0].permissionSpecification, own.permissionSpecification);
+  assert.deepEqual(await list('', ['own-role']), ['own-role']);
+  assert.deepEqual(await list('', ['own-role', 'by-name']), ['by-name', 'own-role']);
+  assert.deepEqual(await list('', ['unknown']), []);
+  assert.deepEqual(await list('', []), []);
+
+  // A filter can only make the answer smaller
+  assert.deepEqual(await list('?name=other-role', ['own-role']), []);
+  assert.deepEqual(await list('?involvementRole=other-role', ['own-role']), []);
+  assert.deepEqual(await list('?name=own-role%2Cother-role', ['own-role']), ['own-role']);
+  assert.deepEqual(Object.keys((await call('GET', enforced.url + SETS + '?fields=name', { roles: ['own-role'] })).body[0]).sort(), ['@baseType', 'href', 'id', 'name']);
+
+  assert.equal((await call('GET', enforced.url + SETS + '/' + own.id, { roles: ['own-role'] })).status, 200);
+  assert.equal((await call('GET', enforced.url + SETS + '/' + byName.id, { roles: ['by-name'] })).status, 200);
+  assert.equal((await call('GET', enforced.url + SETS + '/' + other.id, { roles: ['own-role'] })).status, 404);
+  for (const [method, url] of [['PATCH', SETS + '/' + own.id], ['DELETE', SETS + '/' + own.id], ['POST', SETS], ['GET', '/hub/x'], ['GET', '/unknown']]) {
+    assert.equal((await call(method, enforced.url + url, { roles: ['own-role'], body: method === 'GET' || method === 'DELETE' ? undefined : set('x') })).status, 403, method + ' ' + url);
+  }
+  // Log mode refuses and hides nothing
+  assert.ok((await call('GET', logged.url + SETS, { roles: ['own-role'] })).body.some(item => item.name === 'other-role'));
+});
+
+test('the entry point shows the operations that the token allows', async () => {
+  const shown = async (url, options) => {
+    const res = await call('GET', url, options);
+    assert.equal(res.status, 200, res.text);
+    return Object.keys(res.body._links).filter(name => name !== 'self').sort();
+  };
+  const reading = ['listPermissionSpecificationSet', 'retrievePermissionSpecificationSet'];
+  assert.deepEqual(await shown(enforced.url, { roles: ['any-role'] }), reading);
+  assert.deepEqual(await shown(enforced.url + '/', { roles: ['writer'] }), reading);
+  const all = await shown(enforced.url, { roles: [ADMIN] });
+  for (const name of ['createPermissionSpecificationSet', 'patchPermissionSpecificationSet', 'deletePermissionSpecificationSet']) assert.ok(all.includes(name), name);
+  assert.deepEqual(await shown(enforced.url), []);
+  assert.ok((await shown(open.url)).length > all.length);
+  assert.equal((await fetch(enforced.url, { headers: { Authorization: 'Bearer nonsense' } })).status, 401);
 });
 
 test('PATCH can change the permissions in a set', async () => {

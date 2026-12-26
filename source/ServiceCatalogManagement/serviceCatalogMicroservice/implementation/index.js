@@ -57,6 +57,7 @@ swaggerTools.initializeMiddleware(swaggerDoc, function(middleware) {
     swaggerUi: swaggerDoc.basePath + 'docs',
     swaggerUiDir: path.join(__dirname, 'node_modules', 'swagger-ui-dist')
   }));
+  app.use(swaggerDoc.basePath, authorization.entrypoint);
   app.use(swaggerDoc.basePath, entrypointUtils.entrypoint);
   http.createServer(app).listen(serverPort, function() {
     console.log('Your server is listening on port %d (http://localhost:%d)', serverPort, serverPort);

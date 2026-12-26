@@ -33,6 +33,11 @@ class Grants {
     return [...new Set([].concat(...matching.map(p => p.organizations)))];
   }
 
+  /** Whether anything at all can be changed. */
+  canWrite() {
+    return this.permissions.some(p => p.write);
+  }
+
   isEmpty() {
     return this.permissions.length === 0;
   }

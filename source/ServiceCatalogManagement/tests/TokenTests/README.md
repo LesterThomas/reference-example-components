@@ -40,10 +40,10 @@ To send single requests, first send the ones in folders 1 and 2. The tokens are 
 | 2. Get tokens | A token for each account has the right issuer, audience and roles |
 | 3. Tokens that must be refused | 401 from both APIs without a token, and with altered roles, no signature, another audience, another realm, or an ID token |
 | 4. A token that expires | 200 before it expires, and 401 after |
-| 5. Catalog API as administrator | Sees both catalogs, and creates a test catalog for Vodafone |
-| 6 and 7. Catalog API as `vodafone-user` and `partner-user` | Each sees only its own organization, gets 404 for the other's catalog, and 403 for any change |
+| 5. Catalog API as administrator | The entry point offers changes. Sees both catalogs, and creates a test catalog for Vodafone |
+| 6 and 7. Catalog API as `vodafone-user` and `partner-user` | The entry point offers `partner-user` only GET operations. Each user sees only its own organization, gets 404 for the other's catalog, and 403 for any change |
 | 8. Catalog changes as administrator | Changes and deletes the test catalog |
-| 9. Permission API | 403 for the two users, and everything allowed for the administrator |
+| 9. Permission API | The entry point offers changes to the administrator only. The two users read only the permission sets of their own roles, get 404 for another one and 403 for any change. Everything is allowed for the administrator |
 
 The tests delete the catalog and the permission set that they create, and change no other data.
 

@@ -3,16 +3,15 @@ import http from 'node:http';
 import https from 'node:https';
 import path from 'node:path';
 import { AuthError } from './auth.js';
-import { span } from './log.js';
+import { reasonIn, sentWith } from './log.js';
 
 // Only these resources are reachable through the UI. Everything else the services
 // expose, such as /hub, stays private to the cluster.
-const RESOURCES = {
+export const RESOURCES = {
   catalog: ['serviceCatalog', 'serviceCategory', 'serviceCandidate', 'serviceSpecification', 'importJob', 'exportJob'],
   quality: ['serviceLevelObjective', 'serviceLevelSpecification'],
   permissions: ['permissionSpecificationSet'],
 };
-export const RESOURCE_TYPES = Object.values(RESOURCES).flat();
 const HAS_API_DOCS = ['catalog', 'quality'];
 const COLLECTION_METHODS = ['GET', 'POST'];
 const ITEM_METHODS = ['GET', 'PATCH', 'DELETE'];
@@ -53,7 +52,7 @@ async function authorize(auth, req, route, target) {
   const session = await auth.session(req, { mayBeExpired: route.service !== 'quality' });
   if (!session) throw new AuthError(401, 'Not signed in', 'You are not signed in.');
   if (route.type) {
-    const level = (await auth.accessOf(session))[route.type];
+    const level = (await auth.accessToService(session, route.service))[route.type];
     if (!level || (req.method !== 'GET' && level !== 'ReadWrite')) {
       session.log.add({
         to: 'component', method: req.method, path: target.pathname, result: 'Not sent', rejected: true,
@@ -99,19 +98,10 @@ async function readBody(req) {
   return Buffer.concat(chunks);
 }
 
-/** The component's own explanation of an error, from the start of its answer. */
-function reasonIn(text) {
-  try {
-    const { message, reason } = JSON.parse(text);
-    return String(message || reason || '').slice(0, 300);
-  } catch { return ''; }
-}
-
 /** Records a call to the component, and what became of the token that went with it. */
 function logCall({ auth, session, route, method, target, started, token, left, status, answer, failure }) {
   if (!session) return;
-  const age = left > 0 ? `valid for another ${span(left)}` : `which expired ${span(-left)} ago`;
-  let text = `Sent with token ${token}, ${age}.`;
+  let text = sentWith(token, left);
   if (failure) text = `${failure} ${text}`;
   else if (status >= 400) text = `The component ${status < 500 ? 'rejected the call' : 'failed'}: ${reasonIn(answer).replace(/\.$/, '') || `status ${status}`}. ${text}`;
   else if (route.type && auth.accepted(session, left)) {
@@ -255,11 +245,13 @@ export function createHandler({ upstreams, component, staticDir, basePath = '', 
     if (pathname === '/config.json') {
       if (!auth) return sendJson(res, 200, { component });
       const session = await auth.session(req, { mayBeExpired: true });
-      return sendJson(res, 200, {
-        component,
-        signIn: `${auth.home}/auth/login`,
-        ...(session && { user: { name: session.name, access: await auth.accessOf(session) } }),
-      });
+      let user;
+      try {
+        if (session) user = { name: session.name, access: await auth.accessOf(session) };
+      } catch (error) {
+        if (!session.ended) throw error; // otherwise the person has to sign in again
+      }
+      return sendJson(res, 200, { component, signIn: `${auth.home}/auth/login`, ...(user && { user }) });
     }
     return serveStatic(res, staticDir, pathname, req.method === 'HEAD');
   }
