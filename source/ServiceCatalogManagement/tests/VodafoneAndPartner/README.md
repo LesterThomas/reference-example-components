@@ -79,4 +79,6 @@ In Postman, import the collection, set its `baseUrl` variable and run every requ
 
 ### When access is enforced
 
-Both collections need the token of a role with `ReadWrite` on the four resources for all organizations (`*`). Set it as a Bearer token on the collection in Postman before you run it.
+Both collections need the token of a role with `ReadWrite` on the four resources for all organizations (`*`). Set it as the collection variable `accessToken` in Postman, or pass `--env-var accessToken=<token>` to Newman. The [access control test data](../AccessControl/README.md) has such a role and user, `access-test-catalog-admin`.
+
+That test data also has the cases that these catalogs do not: a specification that both organizations offer, a reference from one organization to the other, and a catalog without an owner.

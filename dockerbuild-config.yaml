@@ -35,7 +35,8 @@ images:
       - source/ProductCatalog/partyRoleMicroservice
     republishedFrom: lesterthomas/partyroleapi:1.1
   - name: permissionspecapi
-    version: 1.0.0
+    organization: lesterthomas
+    version: 1.0.1
     context: source/ProductCatalog
     dockerfile: permissionspec-dockerfile
     paths:

@@ -9,6 +9,11 @@
       "key": "baseUrl",
       "value": "https://localhost/r1-servicecatalogmanagement/tmf-api/serviceCatalogManagement/v4",
       "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string"
     }
   ],
   "item": [
@@ -22,9 +27,11 @@
             "exec": [
               "var names = [\"Vodafone Service Catalog\", \"Partner Service Catalog\"];",
               "var baseUrl = pm.variables.get('baseUrl');",
+              "var token = pm.variables.get('accessToken');",
+              "var header = token ? { Authorization: 'Bearer ' + token } : {};",
               "pm.test('List serviceCatalog', function() { pm.response.to.have.status(200); });",
               "pm.response.json().filter(function(item) { return names.includes(item.name); }).forEach(function(item) {",
-              "    pm.sendRequest({ url: baseUrl + '/serviceCatalog/' + item.id, method: 'DELETE' }, function(err, res) {",
+              "    pm.sendRequest({ url: baseUrl + '/serviceCatalog/' + item.id, method: 'DELETE', header: header }, function(err, res) {",
               "        pm.test('Delete ' + item.name, function() { pm.expect(err).to.equal(null); pm.expect(res.code).to.equal(204); });",
               "    });",
               "});"
@@ -56,9 +63,11 @@
             "exec": [
               "var names = [\"Vodafone Mobile Services\", \"Vodafone IoT Services\", \"Vodafone Broadband Services\", \"Partner Security Services\", \"Partner Entertainment Services\", \"Partner Device Care Services\"];",
               "var baseUrl = pm.variables.get('baseUrl');",
+              "var token = pm.variables.get('accessToken');",
+              "var header = token ? { Authorization: 'Bearer ' + token } : {};",
               "pm.test('List serviceCategory', function() { pm.response.to.have.status(200); });",
               "pm.response.json().filter(function(item) { return names.includes(item.name); }).forEach(function(item) {",
-              "    pm.sendRequest({ url: baseUrl + '/serviceCategory/' + item.id, method: 'DELETE' }, function(err, res) {",
+              "    pm.sendRequest({ url: baseUrl + '/serviceCategory/' + item.id, method: 'DELETE', header: header }, function(err, res) {",
               "        pm.test('Delete ' + item.name, function() { pm.expect(err).to.equal(null); pm.expect(res.code).to.equal(204); });",
               "    });",
               "});"
@@ -90,9 +99,11 @@
             "exec": [
               "var names = [\"Vodafone Mobile Voice\", \"Vodafone 5G Mobile Data\", \"Vodafone SMS Messaging\", \"Vodafone eSIM Activation\", \"Vodafone 3G Mobile Data\", \"Vodafone IoT SIM Connectivity\", \"Vodafone Fibre 100 Access\", \"Vodafone Fibre 900 Access\", \"Vodafone Managed Home Wi-Fi\", \"Vodafone Home and Mobile Bundle\", \"Partner Endpoint Protection\", \"Partner Cloud Backup\", \"Partner Identity Monitoring\", \"Partner Video Streaming\", \"Partner Music Streaming\", \"Partner Entertainment Bundle\", \"Partner Screen Repair\"];",
               "var baseUrl = pm.variables.get('baseUrl');",
+              "var token = pm.variables.get('accessToken');",
+              "var header = token ? { Authorization: 'Bearer ' + token } : {};",
               "pm.test('List serviceCandidate', function() { pm.response.to.have.status(200); });",
               "pm.response.json().filter(function(item) { return names.includes(item.name); }).forEach(function(item) {",
-              "    pm.sendRequest({ url: baseUrl + '/serviceCandidate/' + item.id, method: 'DELETE' }, function(err, res) {",
+              "    pm.sendRequest({ url: baseUrl + '/serviceCandidate/' + item.id, method: 'DELETE', header: header }, function(err, res) {",
               "        pm.test('Delete ' + item.name, function() { pm.expect(err).to.equal(null); pm.expect(res.code).to.equal(204); });",
               "    });",
               "});"
@@ -124,9 +135,11 @@
             "exec": [
               "var names = [\"Vodafone Mobile Voice Specification\", \"Vodafone 5G Mobile Data Specification\", \"Vodafone SMS Messaging Specification\", \"Vodafone eSIM Activation Specification\", \"Vodafone 3G Mobile Data Specification\", \"Vodafone IoT SIM Connectivity Specification\", \"Vodafone Fibre 100 Access Specification\", \"Vodafone Fibre 900 Access Specification\", \"Vodafone Managed Home Wi-Fi Specification\", \"Vodafone Home and Mobile Bundle Specification\", \"Partner Endpoint Protection Specification\", \"Partner Cloud Backup Specification\", \"Partner Identity Monitoring Specification\", \"Partner Video Streaming Specification\", \"Partner Music Streaming Specification\", \"Partner Entertainment Bundle Specification\", \"Partner Screen Repair Specification\"];",
               "var baseUrl = pm.variables.get('baseUrl');",
+              "var token = pm.variables.get('accessToken');",
+              "var header = token ? { Authorization: 'Bearer ' + token } : {};",
               "pm.test('List serviceSpecification', function() { pm.response.to.have.status(200); });",
               "pm.response.json().filter(function(item) { return names.includes(item.name); }).forEach(function(item) {",
-              "    pm.sendRequest({ url: baseUrl + '/serviceSpecification/' + item.id, method: 'DELETE' }, function(err, res) {",
+              "    pm.sendRequest({ url: baseUrl + '/serviceSpecification/' + item.id, method: 'DELETE', header: header }, function(err, res) {",
               "        pm.test('Delete ' + item.name, function() { pm.expect(err).to.equal(null); pm.expect(res.code).to.equal(204); });",
               "    });",
               "});"
@@ -146,6 +159,18 @@
             "serviceSpecification"
           ]
         }
+      }
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "var token = pm.variables.get('accessToken');",
+          "if (token) { pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + token }); }"
+        ]
       }
     }
   ]

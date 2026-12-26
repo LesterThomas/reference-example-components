@@ -41,7 +41,7 @@ component:
 
 security:
   canvasSystemRole: canvasRole
-  # Role-based access to the Service Catalog API and its MCP server. See the README.
+  # Role-based access to the Service Catalog API, its MCP server and the TMF672 API. See the README.
   authorization:
     # "off", "log" (record what enforcing would do, and refuse nothing) or "enforce"
     mode: "off"
@@ -55,6 +55,9 @@ security:
     clientId: ""
     # The value that the "aud" claim must contain. Defaults to clientId.
     audience: ""
+    # The role that may always read and change the permission sets in the TMF672 API, so that
+    # somebody can create the first one
+    administratorRole: permissionsAdministrator
 
 mongodb:
   port: 27017
@@ -103,8 +106,8 @@ partyrole:
   versionLabel: partyroleapi-1.0.1
 
 permissionspec:
-  image: tmforumodacanvas/permissionspecapi:1.0.0
-  versionLabel: permissionspecapi-1.0.0
+  image: lesterthomas/permissionspecapi:1.0.1
+  versionLabel: permissionspecapi-1.0.1
   enabled: true
 
 canvasinfo:

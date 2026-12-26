@@ -2,7 +2,8 @@ apiVersion: v2
 name: servicecatalogmanagement
 description: A reference example TMFC006-ServiceCatalogManagement ODA Component
 type: application
-version: 1.0.8
+version: 1.0.9
+# version: 1.0.9 - Role-based access covers the TMF672 API too, and PATCH can change the permissions in a set
 # version: 1.0.8 - Optional role-based access to the Service Catalog API, limited by the organization that owns each catalog
 # version: 1.0.7 - The initialization job runs on every helm upgrade, so that metrics keep counting after an upgrade from 1.0.4 or earlier
 # version: 1.0.5 - Full TMF633 v4 schema and TMF633 conformance, working PATCH, DELETE and event delivery, metrics at the exposed path, working TMF701 API
