@@ -10,7 +10,7 @@ This is the Node.js reference implementation of the [TMFC006 Service Catalog Man
 | `serviceQualityManagementMicroservice/` | Node.js implementation of the TMF657 Service Quality Management Open API |
 | `processFlowMicroservice/` | Node.js implementation of the TMF701 Process Flow Management Open API (optional) |
 | `roleInitializationMicroservice/` | Bootstraps the initial `canvasRole` on first deploy |
-| `serviceCatalogInitializationMicroservice/` | Registers the metrics microservice as a hub listener on first deploy |
+| `serviceCatalogInitializationMicroservice/` | Registers the metrics microservice as a hub listener on every install and upgrade |
 | `openMetricsMicroservice/` | Prometheus/OpenMetrics endpoint that counts business events |
 | `MCPServerMicroservice/` | Python/FastMCP server exposing the Service Catalog API as tools for AI agents |
 | `tests/` | API tests, run against a real MongoDB |
@@ -33,7 +33,7 @@ The microservices interact as follows:
 
 3. **processFlowMicroservice** (optional) provides the TMF701 Process Flow Management API. Deployed only when `processflow.enabled=true` in the Helm chart.
 
-4. **serviceCatalogInitializationMicroservice** runs once as a Kubernetes Job on startup. It POSTs to the Service Catalog hub endpoint to register the metrics microservice as a listener. After registration it exits.
+4. **serviceCatalogInitializationMicroservice** runs as a Kubernetes Job on every Helm install and upgrade. It POSTs to the Service Catalog hub endpoint to register the metrics microservice as a listener. The hub returns the existing listener if there is one, so running it again is safe. After registration it exits.
 
 5. **openMetricsMicroservice** listens on `/listener` (POST) for events from the Service Catalog API. Each event increments a Prometheus counter (`servicecatalogmanagement_api_counter`). It also serves metrics at `/{componentName}/metrics` for Prometheus scraping.
 
@@ -112,7 +112,7 @@ The images are published to Docker Hub, in the `tmforumodacanvas` organization o
 | `lesterthomas/processflowapi:1.0.1` | `procflowapi-dockerfile` |
 | `lesterthomas/servicecatalogmetrics:1.0.1` | `openMetricsMicroservice-dockerfile` |
 | `tmforumodacanvas/servicecatalogmcp:1.0.1` | `svcatmcp-dockerfile` |
-| `tmforumodacanvas/servicecataloginitialization:1.0.0` | `svcatinit-dockerfile` |
+| `lesterthomas/servicecataloginitialization:1.0.1` | `svcatinit-dockerfile` |
 | `tmforumodacanvas/servicecatalogmanagement-roleinitialization:1.0.0` | `roleinit-dockerfile` |
 
 To publish a change, bump the image's `version` in `dockerbuild-config.yaml` and in the chart's

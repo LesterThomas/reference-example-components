@@ -258,7 +258,8 @@ images:
       - source/ServiceCatalogManagement/MCPServerMicroservice
     republishedFrom: lesterthomas/servicecatalogmcp:0.1
   - name: servicecataloginitialization
-    version: 1.0.0
+    organization: lesterthomas
+    version: 1.0.1
     context: source/ServiceCatalogManagement
     dockerfile: svcatinit-dockerfile
     paths:
