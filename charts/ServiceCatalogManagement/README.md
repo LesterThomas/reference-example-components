@@ -152,4 +152,4 @@ helm install r1 .\servicecatalogmanagement --set permissionspec.enabled=false -n
 | `security.authorization.jwksUrl` | empty | URL of the issuer's public keys, as reached from the cluster |
 | `security.authorization.clientId` | `<release name>-<component name>` | Keycloak client whose roles apply |
 | `security.authorization.audience` | the client id | Value that the `aud` claim must contain |
-| `partyrole.image` | `tmforumodacanvas/partyroleapi:1.0.0` | Docker image for the TMF669 role management microservice |
+| `partyrole.image` | `lesterthomas/partyroleapi:1.0.1` | Docker image for the TMF669 role management microservice |
