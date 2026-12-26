@@ -66,4 +66,5 @@ node access-test.mjs cleanup
 | `CATALOG_URL`, `ROLES_URL` | from `BASE_URL` | The addresses of the TMF633 and TMF672 APIs, if they are not behind one gateway |
 
 - The issuer of the tokens is the address in `KEYCLOAK_URL`, so that address must be in the chart's `issuer`.
+- On an ODA Canvas whose Keycloak has the base path `/auth`, include it: `KEYCLOAK_URL=http://localhost:8083/auth`.
 - For a self-signed certificate, such as on `localhost`, also set `NODE_TLS_REJECT_UNAUTHORIZED=0`. Use it only for a local test.

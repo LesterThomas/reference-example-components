@@ -209,6 +209,9 @@ test('a listener can be registered without a token, and hears which role changed
   const event = await until('the event', () => events.find(e => e.event.permissionSpecificationSet.id === made.id));
   assert.equal(event.eventType, 'PermissionSpecificationSetCreationNotification');
   assert.equal(event.event.permissionSpecificationSet.name, 'announced');
+  // The Canvas creates the role from these
+  assert.equal(event.event.permissionSpecificationSet['@baseType'], 'PermissionSpecificationSet');
+  assert.equal(event.event.permissionSpecificationSet.href, `${BASE}${SETS}/${made.id}`);
   assert.equal(event.event.permissionSpecificationSet.involvementRole, 'announced');
   assert.equal(event.event.permissionSpecificationSet.permissionSpecification, undefined);
   assert.equal((await call('DELETE', enforced.url + '/hub/' + hub.body.id, { roles: ['reader'] })).status, 403);
