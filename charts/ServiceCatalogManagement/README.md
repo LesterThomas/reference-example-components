@@ -71,7 +71,7 @@ helm upgrade <release name> oda-components/servicecatalogmanagement -n component
 2. Create a permission set for each role in the component's TMF672 API, limited by `organizationId`. Until step 4 this needs no token. The [source README](../../source/ServiceCatalogManagement/README.md#role-based-access) has the format and the rules.
 3. Install with `mode=log`. The API then writes what it would allow or refuse to its log, and refuses nothing.
 4. Change to `mode=enforce`.
-5. In Keycloak, give the role `permissionsAdministrator` on the component's client to whoever manages the permission sets. From now on, only they and roles with a permission on `PermissionSpecificationSet` can read or change them. The Component declares this role, and the Canvas should create it; add it to the client yourself if it is missing.
+5. In Keycloak, give the role `permissionsAdministrator` on the component's client to whoever manages the permission sets. From now on, only they and roles with a permission on `PermissionSpecificationSet` can read or change them. If the component was already installed, add the role to the client yourself first: the Component declares it, but the Canvas's component operator does not pass on roles that an upgrade adds.
 
 To try this out with ready-made roles, users and catalogs, use the [access control test data](../../source/ServiceCatalogManagement/tests/AccessControl/README.md).
 
