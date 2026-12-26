@@ -1,0 +1,76 @@
+# Vodafone and Partner Test Data — Service Catalog Management
+
+Postman collections that load and remove sample data in a **Service Catalog Management** component, through its TMF633 v4 API.
+
+| File | Purpose |
+|------|---------|
+| `VodafoneAndPartner.postman_collection.json` | Creates both catalogs with their categories, candidates and specifications |
+| `VodafoneAndPartner_Cleanup.postman_collection.json` | Deletes that data, matched by name, and leaves everything else |
+
+## Data created
+
+Each service below is one `ServiceCandidate` and one `ServiceSpecification` (the same name with "Specification" added). The two catalogs share no resources.
+
+### Vodafone Service Catalog
+
+Owned by `Vodafone` (`relatedParty.id` = `vodafone`).
+
+| Category | Service | Status |
+|---|---|---|
+| Vodafone Mobile Services | Vodafone Mobile Voice | Active |
+| Vodafone Mobile Services | Vodafone 5G Mobile Data | Active |
+| Vodafone Mobile Services | Vodafone SMS Messaging | Active |
+| Vodafone Mobile Services | Vodafone eSIM Activation | Active |
+| Vodafone Mobile Services | Vodafone 3G Mobile Data | Retired |
+| Vodafone IoT Services (under Vodafone Mobile Services) | Vodafone IoT SIM Connectivity | Active |
+| Vodafone Broadband Services | Vodafone Fibre 100 Access | Active |
+| Vodafone Broadband Services | Vodafone Fibre 900 Access | Active |
+| Vodafone Broadband Services | Vodafone Managed Home Wi-Fi | Active |
+| Vodafone Broadband Services | Vodafone Home and Mobile Bundle (bundle) | Active |
+
+### Partner Service Catalog
+
+Owned by `Example Partner Ltd` (`relatedParty.id` = `example-partner`).
+
+| Category | Service | Status |
+|---|---|---|
+| Partner Security Services | Partner Endpoint Protection | Active |
+| Partner Security Services | Partner Cloud Backup | Active |
+| Partner Security Services | Partner Identity Monitoring | In test |
+| Partner Entertainment Services | Partner Video Streaming | Active |
+| Partner Entertainment Services | Partner Music Streaming | Active |
+| Partner Entertainment Services | Partner Entertainment Bundle (bundle) | Active |
+| Partner Device Care Services | Partner Screen Repair | Active |
+
+## Telling the catalogs apart
+
+- Every name starts with `Vodafone` or `Partner`.
+- The component accepts `relatedParty` only on `ServiceCatalog`, so only the two catalogs carry an owner. The owner of any other resource comes from its links: catalog to category, category to candidate, candidate to specification.
+
+The links run downwards only. A candidate has no `category` and a sub-category has no `parentId`, because adding those needs a PATCH and the component's PATCH does not work yet (see below).
+
+Speeds, sizes and other service details are in `description`, because the component does not yet accept the TMF633 `specCharacteristic` field on `ServiceSpecification`.
+
+## Running with Newman
+
+```bash
+npm install -g newman
+
+# Load
+newman run VodafoneAndPartner.postman_collection.json --env-var baseUrl=https://localhost/r1-servicecatalogmanagement/tmf-api/serviceCatalogManagement/v4 --insecure
+
+# Clean up
+newman run VodafoneAndPartner_Cleanup.postman_collection.json --env-var baseUrl=https://localhost/r1-servicecatalogmanagement/tmf-api/serviceCatalogManagement/v4 --insecure
+```
+
+Change `r1` in `baseUrl` to your Helm release name. `--insecure` is only needed for a self-signed certificate, such as on `localhost`.
+
+### Cleanup needs a fix in the component first
+
+The cleanup needs DELETE, which returns 500 in `servicecatalogapi:1.0.0`: the service files call `swaggerUtils.getResourceId`, which does not exist. PATCH fails for the same reason and also stops the API process. Until that is fixed, the only way to remove the data is directly in MongoDB.
+
+### Loading again
+
+Loading twice creates a second copy, because the component assigns the ids. Run the cleanup first.
+
+In Postman, import the collection, set its `baseUrl` variable and run every request in order with the Collection Runner.
