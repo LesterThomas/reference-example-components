@@ -26,6 +26,7 @@ images:
 
   # Shared by every chart (source lives in ProductCatalog)
   - name: partyroleapi
+    organization: lesterthomas
     version: 1.0.1
     context: source/ProductCatalog
     dockerfile: partyrole-dockerfile

@@ -121,4 +121,4 @@ helm install r1 .\servicecatalogmanagement --set permissionspec.enabled=false -n
 | `metrics.image` | `lesterthomas/servicecatalogmetrics:1.0.1` | Docker image for the open metrics microservice |
 | `permissionspec.enabled` | `true` | Use TMF672 PermissionSpecificationSet API (set `false` for TMF669 PartyRole) |
 | `permissionspec.image` | `tmforumodacanvas/permissionspecapi:1.0.0` | Docker image for the TMF672 role management microservice |
-| `partyrole.image` | `tmforumodacanvas/partyroleapi:1.0.1` | Docker image for the TMF669 role management microservice |
+| `partyrole.image` | `lesterthomas/partyroleapi:1.0.1` | Docker image for the TMF669 role management microservice |
