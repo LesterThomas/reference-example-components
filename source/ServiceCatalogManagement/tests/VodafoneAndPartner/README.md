@@ -47,9 +47,9 @@ Owned by `Example Partner Ltd` (`relatedParty.id` = `example-partner`).
 - Every name starts with `Vodafone` or `Partner`.
 - The component accepts `relatedParty` only on `ServiceCatalog`, so only the two catalogs carry an owner. The owner of any other resource comes from its links: catalog to category, category to candidate, candidate to specification.
 
-The links run downwards only. A candidate has no `category` and a sub-category has no `parentId`, because adding those needs a PATCH and the component's PATCH does not work yet (see below).
+The links run downwards only. A candidate has no `category` and a sub-category has no `parentId`, because adding those needs a PATCH, which does not work in `servicecatalogapi:1.0.0` (see below).
 
-Speeds, sizes and other service details are in `description`, because the component does not yet accept the TMF633 `specCharacteristic` field on `ServiceSpecification`.
+Speeds, sizes and other service details are in `description`, because `servicecatalogapi:1.0.0` does not accept the TMF633 `specCharacteristic` field on `ServiceSpecification`.
 
 ## Running with Newman
 
@@ -65,9 +65,9 @@ newman run VodafoneAndPartner_Cleanup.postman_collection.json --env-var baseUrl=
 
 Change `r1` in `baseUrl` to your Helm release name. `--insecure` is only needed for a self-signed certificate, such as on `localhost`.
 
-### Cleanup needs a fix in the component first
+### Cleanup needs `servicecatalogapi:1.0.1` or later
 
-The cleanup needs DELETE, which returns 500 in `servicecatalogapi:1.0.0`: the service files call `swaggerUtils.getResourceId`, which does not exist. PATCH fails for the same reason and also stops the API process. Until that is fixed, the only way to remove the data is directly in MongoDB.
+The cleanup needs DELETE, which returns 500 in `servicecatalogapi:1.0.0`. PATCH fails there too, and also stops the API process. Both work from `servicecatalogapi:1.0.1`, which chart 1.0.5 uses. With the older image, the only way to remove the data is directly in MongoDB.
 
 ### Loading again
 
