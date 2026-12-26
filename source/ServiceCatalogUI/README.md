@@ -1,0 +1,105 @@
+# Service Catalog UI Source Code
+
+A web interface for the [TMFC006 Service Catalog Management](../ServiceCatalogManagement/) reference component. To install it, see the Helm chart at [../../charts/ServiceCatalogUI](../../charts/ServiceCatalogUI/).
+
+It is a separate deployment that only talks to the component's Open APIs. It is not part of the component, and it stores nothing itself.
+
+## What it does
+
+| Area | Resources | API | Operations |
+|---|---|---|---|
+| Catalog map | How catalogs, categories, candidates and specifications connect | TMF633 | View |
+| Catalog | `serviceCatalog`, `serviceCategory`, `serviceCandidate`, `serviceSpecification` | TMF633 | View, create, edit, delete |
+| Service levels | `serviceLevelObjective`, `serviceLevelSpecification` | TMF657 | View, create, edit, delete |
+| Jobs | `importJob`, `exportJob` | TMF633 | View, create, delete (the API has no update) |
+| Access | `permissionSpecificationSet` | TMF672 | View, create, edit, delete |
+
+Event subscriptions (`/hub`) and the optional TMF701 Process Flow API are not included.
+
+## How it works
+
+`serviceCatalogUIMicroservice/implementation/` contains:
+
+| Folder | Description |
+|---|---|
+| `server/` | A Node.js server with no npm dependencies. It serves the pages and forwards `/api/catalog`, `/api/quality` and `/api/permissions` to the component, so the browser needs no CORS configuration. Only the resources in the table above are forwarded. |
+| `web/` | The React pages, built with Vite. |
+| `test/` | Unit tests for the forms, permission sets, catalog map and server. |
+
+**Forms follow the API.** The forms for TMF633 and TMF657 resources are generated in the browser from the `api-docs` that the running component publishes, using the `<Resource>_Create` and `<Resource>_Update` definitions. A field added to the component's `swagger.yaml` appears without a change here. `web/src/resources.js` holds the labels and list columns.
+
+**Edits send only what changed.** The API merges a PATCH field by field and refuses `null`, so a field is cleared by sending its empty value.
+
+## Permission sets
+
+The access table writes one permission for each resource the role may use:
+
+- `function` is the resource's class name, such as `ServiceCatalog`.
+- `action` is `Read` or `ReadWrite`.
+- Permissions on catalogs, categories, candidates and specifications also carry a characteristic named `catalogId`. Its values are the ids of the catalogs the role covers, or `*` for all of them.
+
+```json
+{
+  "@type": "PermissionSpecificationSet",
+  "name": "partner-viewer",
+  "involvementRole": "partner-viewer",
+  "permissionSpecification": [{
+    "@type": "PermissionSpecification",
+    "name": "partner-viewer:ServiceCatalog:Read",
+    "function": "ServiceCatalog",
+    "action": "Read",
+    "specificationCharacteristic": [{
+      "@type": "CharacteristicSpecification",
+      "name": "catalogId",
+      "valueType": "string",
+      "characteristicValueSpecification": [
+        { "@type": "StringCharacteristicValueSpecification", "valueType": "string", "value": "<catalog id>" }
+      ]
+    }]
+  }]
+}
+```
+
+The component does not enforce these permissions yet. The `catalogId` convention is a proposal and may change.
+
+## Known limits
+
+- **There is no sign-in.** Anyone who can open the interface can change the catalog and its roles. The server passes on an `Authorization` header if it receives one, so an authenticating proxy can be placed in front of it.
+- **Service Catalog Management chart 1.0.4 cannot update or delete TMF633 or TMF657 resources.** Its services fail on those requests. The interface reports the failure and nothing is saved.
+- **`permissionspecapi` 1.0.0 cannot change the permissions inside a stored set.** It refuses them with a 400 response. The set's name, role and description can be changed, and the interface offers to save the form as a new set.
+- The access pages need the component's TMF672 API (`permissionspec.enabled=true`, the default).
+- Lists are loaded in full, which suits a reference catalog rather than a very large one.
+
+## Configuration
+
+| Environment variable | Default | Description |
+|---|---|---|
+| `CATALOG_RELEASE_NAME` | `r1` | Helm release of the component |
+| `CATALOG_COMPONENT_NAME` | `<release>-servicecatalogmanagement` | Name of the component |
+| `SERVICE_CATALOG_URL` | `http://<release>-svcatapi:8080/<component>/tmf-api/serviceCatalogManagement/v4` | TMF633 base URL |
+| `SERVICE_QUALITY_URL` | `http://<release>-svcqualapi:8080/<component>/tmf-api/serviceQualityManagement/v4` | TMF657 base URL |
+| `PERMISSIONS_URL` | `http://<release>-permissionspecapi:8080/<component>/rolesAndPermissionsManagement/v5` | TMF672 base URL |
+| `BASE_PATH` | empty | Path the interface is served under |
+| `PORT` | `8080` | Port the server listens on |
+
+## Running it locally
+
+You need Node.js 22 or later, and the component's APIs reachable from your machine. Set the three URL variables to where they run, then:
+
+```bash
+cd serviceCatalogUIMicroservice/implementation
+npm ci
+npm test
+npm run build
+npm start
+```
+
+The interface is then at `http://localhost:8080`. While changing the pages, keep `npm start` running and use `npm run dev` in a second terminal.
+
+## Building the Docker image
+
+The [Build Component Images](../../.github/workflows/build-images.yml) workflow builds `tmforumodacanvas/servicecatalogui` from `svcatui-dockerfile`. To publish a change, bump the image's `version` in [`dockerbuild-config.yaml`](../../dockerbuild-config.yaml) and in the chart's `values.yaml`. To build it locally, run this from the repository root:
+
+```bash
+python scripts/images.py build servicecatalogui
+```

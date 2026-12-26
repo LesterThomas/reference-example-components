@@ -1,0 +1,38 @@
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createHandler } from './handler.js';
+
+const release = process.env.CATALOG_RELEASE_NAME || 'r1';
+const component = process.env.CATALOG_COMPONENT_NAME || `${release}-servicecatalogmanagement`;
+
+const upstreams = {
+  catalog: process.env.SERVICE_CATALOG_URL
+    || `http://${release}-svcatapi:8080/${component}/tmf-api/serviceCatalogManagement/v4`,
+  quality: process.env.SERVICE_QUALITY_URL
+    || `http://${release}-svcqualapi:8080/${component}/tmf-api/serviceQualityManagement/v4`,
+  permissions: process.env.PERMISSIONS_URL
+    || `http://${release}-permissionspecapi:8080/${component}/rolesAndPermissionsManagement/v5`,
+};
+
+const handler = createHandler({
+  upstreams,
+  component,
+  basePath: process.env.BASE_PATH || '',
+  staticDir: path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist'),
+});
+
+const port = Number(process.env.PORT || 8080);
+const server = http.createServer(handler);
+server.listen(port, () => {
+  console.log(`Service catalog UI for ${component} is listening on port ${port}`);
+  for (const [name, url] of Object.entries(upstreams)) console.log(`  /api/${name} -> ${url}`);
+});
+
+// Node as PID 1 ignores SIGTERM unless it is handled, which would delay pod shutdown.
+for (const signal of ['SIGTERM', 'SIGINT']) {
+  process.on(signal, () => {
+    server.close(() => process.exit(0));
+    server.closeIdleConnections();
+  });
+}
