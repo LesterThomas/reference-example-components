@@ -6,7 +6,7 @@ Sample data for a **Service Catalog Management** component, and accounts to look
 |------|---------|
 | `VodafoneAndPartner.postman_collection.json` | Creates both catalogs with their categories, candidates and specifications |
 | `VodafoneAndPartner_Cleanup.postman_collection.json` | Deletes that data, matched by name, and leaves everything else |
-| `accounts.mjs` | Creates an administrator, a Vodafone and a partner account for the user interface |
+| `accounts.mjs` | Creates an administrator, two Vodafone accounts and a partner account for the user interface |
 
 ## Data created
 
@@ -91,8 +91,11 @@ That test data also has the cases that these catalogs do not: a specification th
 | User | Role | Can |
 |---|---|---|
 | `catalog-administrator` | `catalog-administrator` and the chart's `administratorRole` | See and change everything, including the permission sets |
+| `vodafone-administrator` | `vodafone-administrator` | See and change the Vodafone catalog and what is in it, and create catalogs for Vodafone. Not permission sets |
 | `vodafone-user` | `vodafone-viewer` | See the Vodafone catalog and what is in it |
 | `partner-user` | `partner-viewer` | See the partner catalog and what is in it |
+
+To create a catalog as `vodafone-administrator`, name its owner under **Related parties**: id `vodafone`, role `Owner`, referred type `Organization`. The component refuses it otherwise.
 
 It needs Node.js 22 or later, and a component installed with `security.authorization.mode=enforce`:
 
@@ -104,7 +107,7 @@ KEYCLOAK_URL=http://localhost:8083/auth PASSWORD_FILE=~/catalog-accounts.txt nod
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `PASSWORD_FILE` | required | New file for the generated passwords. Keep it outside the repository |
+| `PASSWORD_FILE` | required | File that the generated passwords are added to. Keep it outside the repository |
 | `KEYCLOAK_URL` | required | Keycloak's address, including `/auth` if it has that path. The tokens must be issued for the component's `security.authorization.issuer` |
 | `KEYCLOAK_ADMIN_PASSWORD` | required | Password of the user in `KEYCLOAK_ADMIN` (`admin`) |
 | `KEYCLOAK_REALM` | `odari` | Realm |
