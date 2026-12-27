@@ -2,6 +2,8 @@ import { useId, useState } from 'react';
 import { AboutLink } from './About.jsx';
 import { ATTRIBUTE_TOPICS } from './aboutTopics.js';
 import { useList } from './api.js';
+import { isCharacteristic } from './characteristics.js';
+import { CharacteristicsField } from './CharacteristicsEditor.jsx';
 import { LIFECYCLE, RELATIONSHIPS, RESOURCES, label, titleOf } from './resources.js';
 import { fieldsOf, formatAny, parseAny } from './schema.js';
 
@@ -46,6 +48,7 @@ function Field({ spec, field, value, onChange, errors, path, self, pointsTo, onP
       </fieldset>
     );
   }
+  if (field.kind === 'list' && isCharacteristic(field.item.definitionName)) return <CharacteristicsField {...{ spec, field, title, about, value, onChange, errors, path }} />;
   if (field.kind === 'list') return <ListField {...{ spec, field, title, about, value, onChange, errors, path, self }} />;
 
   // A category stores its parent as a plain id, so the schema cannot say what it points to.
@@ -80,7 +83,7 @@ function Control({ ids, field, value, onChange }) {
 }
 
 /** Shows an ISO date in the person's time zone and stores it as UTC, which the API needs. */
-function DateInput({ ids, value, onChange }) {
+export function DateInput({ ids, value, onChange }) {
   const date = value ? new Date(value) : null;
   const local = date && !Number.isNaN(date.getTime())
     ? new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
