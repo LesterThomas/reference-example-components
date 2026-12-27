@@ -3,6 +3,7 @@ import { AboutLink } from './About.jsx';
 import { reload, request, useAccess, useConfig } from './api.js';
 import { claimText, filterLog, mergeLog } from './log.js';
 import { NAVIGATION } from './resources.js';
+import { describeClaim, describeHeader } from './tokenFields.js';
 
 const POLL_MS = 1500;
 const HOVER_MS = 300;
@@ -86,11 +87,13 @@ function TokenClock({ token, readAt }) {
 function TokenDetails({ number, decoded }) {
   return (
     <div className="token-details" role="region" aria-label={`Token ${number}, decoded`} tabIndex={0}>
-      {[['Header', decoded.header], ['Claims', decoded.claims]].map(([title, part]) => (
+      {[['Header', decoded.header, describeHeader], ['Claims', decoded.claims, describeClaim]].map(([title, part, describe]) => (
         <section key={title}>
           <h3>{title}</h3>
           <dl>
-            {Object.entries(part).map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{claimText(name, value)}</dd></div>)}
+            {Object.entries(part).map(([name, value]) => (
+              <div key={name}><dt><abbr title={describe(name)}>{name}</abbr></dt><dd>{claimText(name, value)}</dd></div>
+            ))}
           </dl>
         </section>
       ))}
