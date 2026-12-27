@@ -13,7 +13,7 @@ The test data models a Vodafone scenario with two catalogs:
 |------|---------|
 | `RetailandWholesale.postman_collection.json` | Creates all catalogs, categories, product specifications, prices, offerings, and permission specification sets |
 | `RetailandWholesale_Cleanup.postman_collection.json` | Deletes **every** catalog, category, offering, price and specification in the component, and the two permission specification sets |
-| `LocalCanvas.postman_environment.json` | Address of Keycloak on a local Canvas, and empty places for the passwords. Only needed when the component [checks tokens](#when-the-component-checks-tokens) |
+| `LocalCanvas.postman_environment.json` | Address of Keycloak on a local Canvas, and empty places for the passwords. Only needed when the component [checks tokens](#when-the-component-checks-tokens). The [Product Order Capture collections](../../../ProductOrderCaptureAndValidation/tests/RetailandWholesale/README.md) use it too |
 
 ## Data Created
 
