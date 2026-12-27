@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { load, signOut, useAccess, useConfig } from './api.js';
+import { AboutLink, AboutProvider, useAbout } from './About.jsx';
 import CatalogMap from './CatalogMap.jsx';
 import LogPanel, { useLogOpen } from './LogPanel.jsx';
 import PermissionEditor from './PermissionEditor.jsx';
@@ -17,21 +18,25 @@ export default function App() {
   // The log belongs to a signed-in person. It stays open when their session ends, to show why.
   const log = data?.signIn && logOpen && <LogPanel onClose={() => setLogOpen(false)} />;
   return (
-    <div className={log ? 'with-log' : undefined}>
-      {data && (data.user || !data.signIn)
-        ? <Shell config={data} logOpen={logOpen} onLog={setLogOpen} /> : <Welcome data={data} error={error} />}
-      {log}
-    </div>
+    <AboutProvider>
+      <div className={log ? 'with-log' : undefined}>
+        {data && (data.user || !data.signIn)
+          ? <Shell config={data} logOpen={logOpen} onLog={setLogOpen} /> : <Welcome data={data} error={error} />}
+        {log}
+      </div>
+    </AboutProvider>
   );
 }
 
 function Welcome({ data, error }) {
+  const openAbout = useAbout();
   return (
     <main className="welcome">
       <h1>Service catalog</h1>
       {data && <SignIn url={data.signIn} />}
       {!data && error && <Problem title="The interface could not start" error={error} onRetry={() => load('config.json')} />}
       {!data && !error && <Loading />}
+      <button type="button" className="link" onClick={() => openAbout('component')}>About the Service Catalog component</button>
     </main>
   );
 }
@@ -49,6 +54,7 @@ function SignIn({ url }) {
 }
 
 function Shell({ config, logOpen, onLog }) {
+  const openAbout = useAbout();
   const { canRead } = useAccess();
   const [signOutFailure, setSignOutFailure] = useState(null);
   const { route, blocked, stay, leave } = useRoute();
@@ -77,12 +83,13 @@ function Shell({ config, logOpen, onLog }) {
       <nav className="side" aria-label="Resources">
         <div className="brand">
           <strong>Service catalog</strong>
+          <button type="button" className="help-button" onClick={() => openAbout('component')}>Help</button>
           <span title="The component this interface works with">{config.component}</span>
         </div>
         <a className="nav-map" href={paths.map} aria-current={route.page === 'map' ? 'page' : undefined}>Catalog map</a>
-        {NAVIGATION.map(({ title, types }) => ({ title, types: types.filter(canRead) })).filter((group) => group.types.length).map((group) => (
+        {NAVIGATION.map((group) => ({ ...group, types: group.types.filter(canRead) })).filter((group) => group.types.length).map((group) => (
           <section key={group.title}>
-            <h2>{group.title}</h2>
+            <h2>{group.title}<AboutLink topic={group.about} /></h2>
             <ul>
               {group.types.map((type) => (
                 <li key={type}>

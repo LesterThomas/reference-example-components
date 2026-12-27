@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { AboutLink } from './About.jsx';
 import { reload, useAccess, useLists } from './api.js';
 import { MAP_COLUMNS, buildLinks, connected } from './graph.js';
 import { RESOURCES, titleOf } from './resources.js';
@@ -55,7 +56,7 @@ export default function CatalogMap() {
     <>
       <header className="heading">
         <div>
-          <h1 tabIndex={-1}>Catalog map</h1>
+          <div className="titled"><h1 tabIndex={-1}>Catalog map</h1><AboutLink topic="map" /></div>
           <p>Select a resource to trace what it contains and where it is used.</p>
         </div>
         <div className="actions">{active && <a className="button primary" href={paths.item(...chosen)}>Open {titleOf(chosen[0], data[chosen[0]].find((i) => i.id === chosen[1]))}</a>}
@@ -74,7 +75,7 @@ export default function CatalogMap() {
         </svg>
         {MAP_COLUMNS.map((type) => (
           <section key={type}>
-            <h2><a href={paths.list(type)}>{RESOURCES[type].many}</a></h2>
+            <h2><a href={paths.list(type)}>{RESOURCES[type].many}</a><AboutLink topic={type} /></h2>
             {!lists[type].data && !lists[type].error && <p className="help">Loading…</p>}
             {!canRead(type) && <p className="help">Your role does not include these.</p>}
             {canRead(type) && lists[type].data?.length === 0 && <p className="help">None yet. {canWrite(type) && <a href={paths.create(type)}>Create {RESOURCES[type].one}</a>}</p>}

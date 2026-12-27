@@ -1,0 +1,327 @@
+// The text of the About page. "code" marks a name from the API.
+// Resource topics have the same id as the resource in resources.js, where there is one.
+import { RESOURCES } from './resources.js';
+
+const ALL = ['View', 'Create', 'Edit', 'Delete'];
+
+const TOPICS = [
+  {
+    id: 'component', group: 'Overview', title: 'The Service Catalog component',
+    text: [
+      'Service Catalog Management is component TMFC006 of the TM Forum Open Digital Architecture (ODA). It is where an organization describes the services it can deliver, so that other systems can find them and know how to configure them.',
+      'A service here is what gets delivered, such as fibre access or voice. It is not the commercial offer with a price, which belongs to a product catalog. It is not a service that a customer already has either, which belongs to a service inventory.',
+      'The component is an example implementation that runs on an ODA Canvas. It has three functions:',
+    ],
+    points: [
+      ['Core', 'The Service Catalog and Service Quality Management APIs, and optionally the Process Flow API. A Model Context Protocol (MCP) server also gives AI agents access to the service catalog.'],
+      ['Security', 'The User Roles and Permissions API, which says what each role may do. The component can be installed with the Party Role API instead.'],
+      ['Management', 'Metrics that count each change to the catalog, and traces for monitoring.'],
+    ],
+    after: ['This interface is a separate application. It stores nothing itself, and reads and changes everything through the component’s APIs.'],
+    link: ['TMFC006 on the TM Forum website', 'https://www.tmforum.org/oda/directory/components-map/production/TMFC006'],
+  },
+  {
+    id: 'model', group: 'Overview', title: 'How the resources connect',
+    text: ['Four resources make up a catalog, and two more describe the quality to expect:'],
+    chain: ['serviceCatalog', 'serviceCategory', 'serviceCandidate', 'serviceSpecification', 'serviceLevelSpecification', 'serviceLevelObjective'],
+    after: [
+      'For example, a “Consumer services” catalog has a “Broadband” category. The category lists a “Fibre access” candidate, which points to the “Fibre access” specification. The specification says that a download speed must be chosen. It can also refer to a service level specification with an objective of at least 99.9% availability.',
+      'Resources refer to each other by ID. One specification can therefore appear in several catalogs without being copied. Deleting a resource leaves behind any references to it.',
+    ],
+    see: ['map'],
+  },
+
+  {
+    id: 'TMF633', group: 'TMF633', title: 'Service Catalog Management API', code: 'TMF633',
+    text: [
+      'The component’s main API. It holds the catalogs, how their contents are organized, and the description of each service.',
+      'It also accepts import and export jobs, and tells other systems when something changes.',
+    ],
+    resources: ['serviceCatalog', 'serviceCategory', 'serviceCandidate', 'serviceSpecification', 'importJob', 'exportJob'],
+    see: ['events'],
+  },
+  {
+    id: 'serviceCatalog', api: 'TMF633', operations: ALL,
+    text: [
+      'A named collection of services that an organization offers to a group of consumers, such as its customers, its partners or its own staff. It is the top of the structure.',
+      'A catalog lists its top-level categories, and reaches everything else through them.',
+    ],
+    attributes: {
+      category: 'The top-level categories in the catalog.',
+      relatedParty: 'The people and organizations involved. The one with the role Owner decides which roles can see the catalog.',
+      lifecycleStatus: 'How far along the catalog is, from being planned to being obsolete.',
+      validFor: 'The period in which the catalog applies.',
+    },
+    see: ['ownership', 'lifecycle'],
+  },
+  {
+    id: 'serviceCategory', api: 'TMF633', operations: ALL,
+    text: [
+      'Groups service candidates inside a catalog, such as “Mobile” or “Broadband”. A category can contain other categories, which makes a tree.',
+    ],
+    attributes: {
+      isRoot: 'Yes if the category is at the top of a tree.',
+      parentId: 'The category that contains this one. Leave it empty for a top-level category.',
+      category: 'The categories directly inside this one.',
+      serviceCandidate: 'The candidates that the category lists.',
+    },
+    see: ['serviceCatalog', 'serviceCandidate'],
+  },
+  {
+    id: 'serviceCandidate', api: 'TMF633', operations: ALL,
+    text: [
+      'Makes one service specification available in a catalog. The specification says what a service is, and the candidate says that it can be chosen, and where.',
+      'Keeping the two apart means that a specification can be written before anyone can choose it, and can be listed in several places without being copied.',
+    ],
+    attributes: {
+      serviceSpecification: 'The specification that the candidate makes available. Every candidate needs one.',
+      category: 'The categories that list the candidate.',
+      lifecycleStatus: 'Whether the service can be chosen yet, or still.',
+    },
+    see: ['serviceSpecification', 'serviceCategory'],
+  },
+  {
+    id: 'serviceSpecification', api: 'TMF633', operations: ALL,
+    text: [
+      'Describes a type of service: what it is, how it can be configured and what it depends on. It works as a template, so every service created from it has the same set of characteristics.',
+      'A specification can describe something that customers see, such as broadband, or something that runs underneath, such as the fibre line that carries it. It can also be a bundle of other specifications.',
+    ],
+    attributes: {
+      specCharacteristic: 'What can be configured, such as a download speed, and the values allowed.',
+      serviceSpecRelationship: 'Links to other specifications, such as the parts of a bundle, a service it depends on, or one it replaces.',
+      serviceLevelSpecification: 'The quality that services of this type should meet.',
+      resourceSpecification: 'The physical or software resources it needs, such as a router or a SIM.',
+      featureSpecification: 'Optional features, each with its own characteristics.',
+      isBundle: 'Yes if it combines several specifications.',
+      relatedParty: 'The people and organizations involved, such as its owner.',
+      attachment: 'Documents and pictures about it.',
+    },
+    see: ['characteristics', 'serviceLevelSpecification', 'lifecycle'],
+  },
+  {
+    id: 'importJob', api: 'TMF633', operations: ['View', 'Create', 'Delete'],
+    text: [
+      'A request to load catalog data from a file at a URL. A job cannot be changed after it is created.',
+      'This example component only records the job. It does not fetch the file, so nothing is loaded and the job never finishes.',
+    ],
+    attributes: {
+      url: 'Where the file is.',
+      path: 'The resource that the data should be loaded into.',
+      contentType: 'The format of the file.',
+      status: 'Not started, running, succeeded or failed.',
+      errorLog: 'Why the job failed, if it did.',
+    },
+    see: ['exportJob'],
+  },
+  {
+    id: 'exportJob', api: 'TMF633', operations: ['View', 'Create', 'Delete'],
+    text: [
+      'A request to write catalog data to a file at a URL. A job cannot be changed after it is created.',
+      'This example component only records the job. It does not write the file, so the job never finishes.',
+    ],
+    attributes: {
+      url: 'Where the file should be written.',
+      query: 'Which data to include.',
+      path: 'The resource to export from.',
+      contentType: 'The format of the file.',
+      status: 'Not started, running, succeeded or failed.',
+      errorLog: 'Why the job failed, if it did.',
+    },
+    see: ['importJob'],
+  },
+
+  {
+    id: 'TMF657', group: 'TMF657', title: 'Service Quality Management API', code: 'TMF657',
+    text: [
+      'Describes the quality that a service should reach. It holds the targets, and the named sets that service specifications refer to. It does not hold measurements.',
+      'This API does not check who is calling it. When you sign in to this interface, the interface applies your permission sets to it instead.',
+    ],
+    resources: ['serviceLevelObjective', 'serviceLevelSpecification'],
+    see: ['events'],
+  },
+  {
+    id: 'serviceLevelObjective', api: 'TMF657', operations: ALL,
+    text: ['One target for one measured parameter, such as “availability of at least 99.9% each month”.'],
+    attributes: {
+      serviceLevelObjectiveParameter: 'What is measured, such as availability or latency.',
+      conformanceTarget: 'The value that decides whether the objective is met.',
+      conformanceComparator: 'Whether the objective is broken by being above or below the target.',
+      conformancePeriod: 'The period in which the target is measured.',
+      thresholdTarget: 'The value at which to give a warning.',
+      toleranceTarget: 'How far from the target is still acceptable.',
+      serviceLevelObjectiveConsequence: 'What should happen when the objective is not met.',
+    },
+    see: ['serviceLevelSpecification'],
+  },
+  {
+    id: 'serviceLevelSpecification', api: 'TMF657', operations: ALL,
+    text: [
+      'A named set of service level objectives, such as “Gold”. Service specifications refer to it, so the same promise can be reused for many services.',
+    ],
+    attributes: {
+      relatedServiceLevelObjective: 'The objectives in the set.',
+      validFor: 'The period in which it applies.',
+    },
+    see: ['serviceLevelObjective', 'serviceSpecification'],
+  },
+
+  {
+    id: 'TMF672', group: 'TMF672', title: 'User Roles and Permissions API', code: 'TMF672',
+    text: [
+      'Says what each role may do in the component. The people who hold a role are managed in the Canvas’s identity system, Keycloak, and not here.',
+      'The component applies these permissions only when it is installed with `security.authorization.mode` set to `enforce`. Otherwise anyone who can reach its APIs can use them.',
+    ],
+    resources: ['permissionSpecificationSet'],
+    see: ['ownership', 'events'],
+  },
+  {
+    id: 'permissionSpecificationSet', title: 'Permission sets', api: 'TMF672', operations: ALL,
+    text: [
+      'Everything that one role may do. When a set is created, the Canvas creates a role with the same name in Keycloak, which can then be given to people.',
+      'Each permission in the set is a permission specification. It names a function, which is usually a type of resource, and an action, which is read, or read and write. Permissions on catalogs, categories, candidates and specifications also say which organizations’ catalogs they cover.',
+      'When permissions are applied, only the component’s administrator role can change these sets. Everyone else can see the sets of their own roles, unless they have been given permission to see them all. Someone with several roles has the permissions of all of them.',
+    ],
+    attributes: {
+      involvementRole: 'The role that the set applies to. Keep it the same as the name.',
+      permissionSpecification: 'The permissions in the set.',
+    },
+    see: ['ownership'],
+  },
+
+  {
+    id: 'TMF701', group: 'Optional: TMF701 and TMF669', title: 'Process Flow Management API', code: 'TMF701',
+    text: [
+      'Follows the steps of a business process, such as approving a new service.',
+      'It is off unless the component is installed with `processflow.enabled=true`. This interface has no pages for it.',
+    ],
+    resources: ['processFlow', 'taskFlow'],
+    see: ['events'],
+  },
+  {
+    id: 'processFlow', title: 'Process flows', api: 'TMF701', operations: ['View', 'Create', 'Delete'],
+    text: ['One run of a business process. It is made up of task flows.'],
+    attributes: {
+      processFlowSpecification: 'The kind of process that is running.',
+      state: 'Active, on hold, cancelled or completed.',
+      taskFlow: 'The tasks in the process.',
+      relatedEntity: 'What the process is about, such as a service specification.',
+    },
+    see: ['taskFlow'],
+  },
+  {
+    id: 'taskFlow', title: 'Task flows', api: 'TMF701', operations: ['View', 'Edit'],
+    text: ['One step of a process flow. A task flow belongs to its process flow, so the API cannot create or delete one by itself.'],
+    attributes: {
+      taskFlowSpecification: 'The kind of task.',
+      state: 'New, active, on hold, cancelled or completed.',
+      isMandatory: 'Whether the task has to be done.',
+      priority: 'How urgent the task is.',
+      taskFlowRelationship: 'Links to other tasks, such as the one that comes before it.',
+    },
+    see: ['processFlow'],
+  },
+  {
+    id: 'TMF669', group: 'Optional: TMF701 and TMF669', title: 'Party Role Management API', code: 'TMF669',
+    text: [
+      'An alternative to the User Roles and Permissions API. The component has one or the other, and uses this one when it is installed with `permissionspec.enabled=false`.',
+      'It only names roles and cannot say what they may do. Permission sets and access by organization do not work with it, and this interface has no pages for it.',
+    ],
+    resources: ['partyRole'],
+    see: ['TMF672', 'events'],
+  },
+  {
+    id: 'partyRole', title: 'Party roles', api: 'TMF669', operations: ALL,
+    text: ['The part that a person or an organization plays, such as “catalog manager”.'],
+    attributes: {
+      name: 'The name of the role.',
+      engagedParty: 'Who plays the role.',
+      status: 'Where the role is in its life.',
+      validFor: 'The period in which the role applies.',
+    },
+    see: ['TMF672'],
+  },
+
+  {
+    id: 'characteristics', group: 'Ideas used throughout', title: 'Characteristics',
+    text: ['A characteristic is one thing that can be configured in a service, such as its download speed. The specification defines the characteristic, and each service created from it has its own value.'],
+    points: [
+      ['Value type', 'The kind of value, such as text or a number.'],
+      ['Possible values', 'The values or the range that can be chosen, with the default and the unit.'],
+      ['Min and max cardinality', 'How many values are needed. A minimum of 1 makes the characteristic required, and 0 makes it optional.'],
+      ['Configurable', 'No if the value is fixed or follows from something else.'],
+      ['Regex', 'A pattern that the value has to match.'],
+    ],
+    see: ['serviceSpecification'],
+  },
+  {
+    id: 'lifecycle', group: 'Ideas used throughout', title: 'Lifecycle status',
+    text: ['Shows how far along a catalog, category, candidate or specification is. These are the usual values. The component accepts any text, and does not change what it allows because of the status.'],
+    points: [
+      ['In study', 'The idea is being considered.'],
+      ['In design', 'It is being defined.'],
+      ['In test', 'It is being tried out.'],
+      ['Rejected', 'It did not pass its tests, and will not be used.'],
+      ['Active', 'It has passed its tests and is ready to be launched.'],
+      ['Launched', 'It is available.'],
+      ['Retired', 'It is closed to new customers. Existing customers may still have it.'],
+      ['Obsolete', 'Nobody uses it any more, so it can be removed.'],
+    ],
+  },
+  {
+    id: 'ownership', group: 'Ideas used throughout', title: 'Owners and access',
+    text: [
+      'A catalog belongs to an organization. The owner is the related party with the role Owner and the referred type Organization.',
+      'The categories, candidates and specifications in a catalog belong to the same organization. A specification can also name its own owner.',
+      'A role covers all organizations or only some of them. When the component applies permissions, it leaves out everything that belongs to an organization the role does not cover. If you expected to see something that is missing here, this is the likely reason.',
+    ],
+    see: ['permissionSpecificationSet', 'serviceCatalog'],
+  },
+  {
+    id: 'events', group: 'Ideas used throughout', title: 'Events',
+    text: [
+      'Each API can tell other systems when a resource is created, changed or deleted. A system subscribes by giving a callback URL to the API’s `/hub` resource, and the API then sends each event to that URL.',
+      'The component uses this itself: its metrics count the events of the Service Catalog API. The ODA Canvas uses the events of the User Roles and Permissions API to create roles. Import and export jobs have no events.',
+      'This interface has no page for subscriptions.',
+    ],
+  },
+  {
+    id: 'map', group: 'This interface', title: 'Catalog map',
+    text: [
+      'Draws catalogs, categories, candidates and specifications side by side, with a line for each link between them. Select one to trace what it contains and where it is used.',
+      'A resource with no lines is not linked to anything else on the map.',
+    ],
+    see: ['model'],
+  },
+  {
+    id: 'log', group: 'This interface', title: 'API log',
+    text: [
+      'Lists the calls that this interface makes for you to the component and to Keycloak, with the result of each. It shows how your sign-in token is issued, used, renewed and rejected.',
+      'It is available when the interface is set up with sign-in. Open it from the menu, under your name.',
+    ],
+    see: ['ownership'],
+  },
+];
+
+/** Every topic in reading order. A resource is in the same group as its API. */
+export const ABOUT = TOPICS.map((topic) => ({
+  ...topic,
+  group: topic.group || TOPICS.find(({ id }) => id === topic.api).group,
+  title: topic.title || RESOURCES[topic.id].many,
+}));
+
+export const topicOf = (id) => ABOUT.find((topic) => topic.id === id);
+
+/** The topic that explains an attribute, for the ones that are more than a plain value. */
+export const ATTRIBUTE_TOPICS = {
+  category: 'serviceCategory',
+  parentId: 'serviceCategory',
+  serviceCandidate: 'serviceCandidate',
+  serviceSpecification: 'serviceSpecification',
+  serviceSpecRelationship: 'serviceSpecification',
+  specCharacteristic: 'characteristics',
+  serviceLevelSpecification: 'serviceLevelSpecification',
+  relatedServiceLevelObjective: 'serviceLevelObjective',
+  lifecycleStatus: 'lifecycle',
+  relatedParty: 'ownership',
+  permissionSpecification: 'permissionSpecificationSet',
+};

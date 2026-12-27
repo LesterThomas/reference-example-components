@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { AboutLink } from './About.jsx';
 import { useConfig } from './api.js';
 import { RESOURCES, titleOf } from './resources.js';
 import { paths } from './router.js';
@@ -49,7 +50,7 @@ export function Heading({ type, title, children }) {
     <header className="heading">
       <div>
         <h1 tabIndex={-1}>{title}</h1>
-        <p><i className="port" data-type={type} aria-hidden="true" />{RESOURCES[type].many}</p>
+        <p><i className="port" data-type={type} aria-hidden="true" />{RESOURCES[type].many}<AboutLink topic={type} /></p>
       </div>
       <div className="actions">{children}</div>
     </header>

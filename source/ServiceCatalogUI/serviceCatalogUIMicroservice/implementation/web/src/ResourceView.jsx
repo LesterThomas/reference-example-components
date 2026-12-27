@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { AboutLink } from './About.jsx';
+import { ATTRIBUTE_TOPICS } from './aboutTopics.js';
 import { reload, remove, useAccess, useDocument, useLists } from './api.js';
 import { findUses } from './graph.js';
 import { ALL_ORGANIZATIONS, ORGANIZATION_LIMIT, characteristicValues, ownersOf } from './permissions.js';
@@ -51,7 +53,7 @@ export default function ResourceView({ type, id, onDone }) {
       <dl className="record">
         {keys.map((key) => (
           <div key={key} className={LAST.includes(key) ? 'minor' : undefined}>
-            <dt>{label(key)}</dt>
+            <dt>{label(key)}<AboutLink topic={ATTRIBUTE_TOPICS[key]} /></dt>
             <dd>
               {key === 'permissionSpecification' ? <Permissions list={item[key]} owners={ownersOf(lists.serviceCatalog.data || [])} />
                 : <Value name={key} value={item[key]} find={find} />}
@@ -61,7 +63,7 @@ export default function ResourceView({ type, id, onDone }) {
       </dl>
       {uses.length > 0 && (
         <section className="uses">
-          <h2>Used by</h2>
+          <h2>Used by<AboutLink topic="model" /></h2>
           <ul>{uses.map((use) => <li key={use.item.id}><ResourceLink {...use} /> <span>{RESOURCES[use.type].one}</span></li>)}</ul>
         </section>
       )}

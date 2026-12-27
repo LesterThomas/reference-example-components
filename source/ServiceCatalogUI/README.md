@@ -24,11 +24,17 @@ Event subscriptions (`/hub`) and the optional TMF701 Process Flow API are not in
 |---|---|
 | `server/` | A Node.js server with no npm dependencies. It serves the pages and forwards `/api/catalog`, `/api/quality` and `/api/permissions` to the component, so the browser needs no CORS configuration. Only the resources in the table above are forwarded. |
 | `web/` | The React pages, built with Vite. |
-| `test/` | Unit tests for the forms, permission sets, catalog map, server, sign-in and API log. |
+| `test/` | Unit tests for the forms, permission sets, catalog map, server, sign-in, API log and About page. |
 
 **Forms follow the API.** The forms for TMF633 and TMF657 resources are generated in the browser from the `api-docs` that the running component publishes, using the `<Resource>_Create` and `<Resource>_Update` definitions. A field added to the component's `swagger.yaml` appears without a change here. `web/src/resources.js` holds the labels and list columns.
 
 **Edits send only what changed.** The API merges a PATCH field by field and refuses `null`, so a field is cleared by sending its empty value.
+
+## About page
+
+**Help**, at the top of the menu, opens a page that describes the component, each of its TM Forum Open APIs and each resource in them. It appears on top of the current page, so a form that is being filled in is kept. The **?** next to a title or a field opens the same page at the topic that explains it.
+
+The text is in `web/src/aboutTopics.js`. The tests compare it with the API descriptions of the component's services, and fail if a resource is missing or if the page names an operation or attribute that the API does not have. They need the rest of this repository for that. `ATTRIBUTE_TOPICS` in the same file says which fields get a **?**.
 
 ## Sign-in
 

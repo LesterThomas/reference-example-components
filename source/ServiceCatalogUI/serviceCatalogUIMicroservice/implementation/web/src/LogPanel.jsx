@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { AboutLink } from './About.jsx';
 import { reload, request, useAccess } from './api.js';
 import { filterLog, mergeLog } from './log.js';
 import { NAVIGATION } from './resources.js';
@@ -92,7 +93,7 @@ export default function LogPanel({ onClose }) {
   return (
     <section className="log" aria-label="API log">
       <header>
-        <h2>API log</h2>
+        <h2>API log<AboutLink topic="log" /></h2>
         <div className="filters" role="group" aria-label="Show">
           {FILTERS.map(([value, title]) => (
             <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>
