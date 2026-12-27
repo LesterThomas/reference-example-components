@@ -1,13 +1,13 @@
 # Access Control Test Data
 
-Permission sets, users and catalog data that show whether [role-based access](../../README.md#role-based-access) works in a running component, for both the catalog (TMF633) and the roles (TMF672).
+Permission sets, users and catalog data that show whether [role-based access](../../README.md#role-based-access) works in a running component, for the catalog (TMF633), the service levels (TMF657) and the roles (TMF672).
 
 | File | Purpose |
 |------|---------|
 | `access-test-data.json` | The permission sets, the users with what each should see, and the catalog data |
 | `access-test.mjs` | Loads the data, signs in as each user to check what it can see and change, and removes the data |
 
-Every permission set, role and user starts with `access-test-`, and every catalog resource with `Access Test`. The data uses the same two organizations as the [Vodafone and partner sample data](../VodafoneAndPartner/README.md) and can be loaded next to it. The check looks only at its own data.
+Every permission set, role and user starts with `access-test-`, and every catalog resource and service level with `Access Test`. The data uses the same two organizations as the [Vodafone and partner sample data](../VodafoneAndPartner/README.md) and can be loaded next to it. The check looks only at its own data.
 
 ## Users
 
@@ -27,6 +27,8 @@ Every permission set, role and user starts with `access-test-`, and every catalo
 | `access-test-roles-editor` | ReadWrite on `PermissionSpecificationSet` | Refused, but it reads all roles. It cannot change them |
 | `access-test-roles-admin` | the chart's `administratorRole` | Refused, but it reads and changes all roles |
 
+Each role has the same access to service levels as to catalogs, except `access-test-specification-viewer`, which gets a 403 for them.
+
 Every user with a role can also read the permission sets of their own roles, and gets a 404 for any other.
 
 ## Catalog data
@@ -39,6 +41,8 @@ Every user with a role can also read the permission sets of their own roles, and
 | Partner Draft Specification, in no catalog but with its own owner | Belongs to the partner |
 | Unowned Catalog and its content | Only a role for every organization sees it |
 | Orphan Specification, in no catalog and without an owner | Only a role for every organization sees it |
+| Vodafone, Partner and Shared Service Level, each with an objective and used by the specification of the same name | Service levels follow the specifications. Neither editor can change the shared one |
+| Orphan Service Level and its objective, used by no specification | Only a role for every organization sees them |
 
 ## Running it
 
@@ -64,7 +68,7 @@ node access-test.mjs cleanup
 | `KEYCLOAK_ADMIN` | `admin` | An administrator in the `master` realm |
 | `AUTHORIZATION_CLIENT_ID` | `COMPONENT_NAME` | The chart's `clientId`, if you set one |
 | `ADMINISTRATOR_ROLE` | `permissionsAdministrator` | The chart's `administratorRole` |
-| `CATALOG_URL`, `ROLES_URL` | from `BASE_URL` | The addresses of the TMF633 and TMF672 APIs, if they are not behind one gateway |
+| `CATALOG_URL`, `QUALITY_URL`, `ROLES_URL` | from `BASE_URL` | The addresses of the TMF633, TMF657 and TMF672 APIs, if they are not behind one gateway |
 
 - The issuer of the tokens is the address in `KEYCLOAK_URL`, so that address must be in the chart's `issuer`.
 - On an ODA Canvas whose Keycloak has the base path `/auth`, include it: `KEYCLOAK_URL=http://localhost:8083/auth`.

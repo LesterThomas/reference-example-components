@@ -19,7 +19,7 @@ This has no sign-in, so anyone who can reach the interface can change the catalo
 
 ## Sign-in
 
-People can sign in with Keycloak and see only what their role allows. This needs Service Catalog Management chart 1.0.11 or later, and the component to check access too, with [`security.authorization.mode=enforce`](../ServiceCatalogManagement/README.md#role-based-access). In Keycloak it needs a client for the interface, with the redirect address `<publicUrl><basePath>/auth/callback` and the post logout redirect address `<publicUrl><basePath>/`. The [sample accounts script](../../source/ServiceCatalogManagement/tests/VodafoneAndPartner/README.md#accounts-for-the-user-interface) creates that client and some users.
+People can sign in with Keycloak and see only what their role allows. This needs Service Catalog Management chart 1.0.12 or later, and the component to check access too, with [`security.authorization.mode=enforce`](../ServiceCatalogManagement/README.md#role-based-access). In Keycloak it needs a client for the interface, with the redirect address `<publicUrl><basePath>/auth/callback` and the post logout redirect address `<publicUrl><basePath>/`. The [sample accounts script](../../source/ServiceCatalogManagement/tests/VodafoneAndPartner/README.md#accounts-for-the-user-interface) creates that client and some users.
 
 On an ODA Canvas on `localhost`:
 
@@ -42,7 +42,7 @@ The interface can then also show an [API log](../../source/ServiceCatalogUI/READ
 
 | Variable Name | Default | Explanation |
 |---|---|---|
-| `image` | `lesterthomas/servicecatalogui:1.6.0` | Docker image |
+| `image` | `lesterthomas/servicecatalogui:1.7.0` | Docker image |
 | `catalog.releaseName` | `r1` | Helm release name of the component |
 | `catalog.componentName` | `<releaseName>-servicecatalogmanagement` | Name of the component |
 | `catalog.urls.serviceCatalog` | built from the names | Base URL of the TMF633 API |

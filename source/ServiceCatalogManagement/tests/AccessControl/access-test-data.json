@@ -89,6 +89,46 @@
               ]
             }
           ]
+        },
+        {
+          "@type": "PermissionSpecification",
+          "name": "access-test-vodafone-viewer:ServiceLevelSpecification",
+          "function": "ServiceLevelSpecification",
+          "action": "Read",
+          "specificationCharacteristic": [
+            {
+              "@type": "CharacteristicSpecification",
+              "name": "organizationId",
+              "valueType": "string",
+              "characteristicValueSpecification": [
+                {
+                  "@type": "StringCharacteristicValueSpecification",
+                  "valueType": "string",
+                  "value": "vodafone"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "@type": "PermissionSpecification",
+          "name": "access-test-vodafone-viewer:ServiceLevelObjective",
+          "function": "ServiceLevelObjective",
+          "action": "Read",
+          "specificationCharacteristic": [
+            {
+              "@type": "CharacteristicSpecification",
+              "name": "organizationId",
+              "valueType": "string",
+              "characteristicValueSpecification": [
+                {
+                  "@type": "StringCharacteristicValueSpecification",
+                  "valueType": "string",
+                  "value": "vodafone"
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -162,6 +202,46 @@
           "@type": "PermissionSpecification",
           "name": "access-test-vodafone-editor:ServiceSpecification",
           "function": "ServiceSpecification",
+          "action": "ReadWrite",
+          "specificationCharacteristic": [
+            {
+              "@type": "CharacteristicSpecification",
+              "name": "organizationId",
+              "valueType": "string",
+              "characteristicValueSpecification": [
+                {
+                  "@type": "StringCharacteristicValueSpecification",
+                  "valueType": "string",
+                  "value": "vodafone"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "@type": "PermissionSpecification",
+          "name": "access-test-vodafone-editor:ServiceLevelSpecification",
+          "function": "ServiceLevelSpecification",
+          "action": "ReadWrite",
+          "specificationCharacteristic": [
+            {
+              "@type": "CharacteristicSpecification",
+              "name": "organizationId",
+              "valueType": "string",
+              "characteristicValueSpecification": [
+                {
+                  "@type": "StringCharacteristicValueSpecification",
+                  "valueType": "string",
+                  "value": "vodafone"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "@type": "PermissionSpecification",
+          "name": "access-test-vodafone-editor:ServiceLevelObjective",
+          "function": "ServiceLevelObjective",
           "action": "ReadWrite",
           "specificationCharacteristic": [
             {
@@ -265,6 +345,46 @@
               ]
             }
           ]
+        },
+        {
+          "@type": "PermissionSpecification",
+          "name": "access-test-partner-viewer:ServiceLevelSpecification",
+          "function": "ServiceLevelSpecification",
+          "action": "Read",
+          "specificationCharacteristic": [
+            {
+              "@type": "CharacteristicSpecification",
+              "name": "organizationId",
+              "valueType": "string",
+              "characteristicValueSpecification": [
+                {
+                  "@type": "StringCharacteristicValueSpecification",
+                  "valueType": "string",
+                  "value": "example-partner"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "@type": "PermissionSpecification",
+          "name": "access-test-partner-viewer:ServiceLevelObjective",
+          "function": "ServiceLevelObjective",
+          "action": "Read",
+          "specificationCharacteristic": [
+            {
+              "@type": "CharacteristicSpecification",
+              "name": "organizationId",
+              "valueType": "string",
+              "characteristicValueSpecification": [
+                {
+                  "@type": "StringCharacteristicValueSpecification",
+                  "valueType": "string",
+                  "value": "example-partner"
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -338,6 +458,46 @@
           "@type": "PermissionSpecification",
           "name": "access-test-partner-editor:ServiceSpecification",
           "function": "ServiceSpecification",
+          "action": "ReadWrite",
+          "specificationCharacteristic": [
+            {
+              "@type": "CharacteristicSpecification",
+              "name": "organizationId",
+              "valueType": "string",
+              "characteristicValueSpecification": [
+                {
+                  "@type": "StringCharacteristicValueSpecification",
+                  "valueType": "string",
+                  "value": "example-partner"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "@type": "PermissionSpecification",
+          "name": "access-test-partner-editor:ServiceLevelSpecification",
+          "function": "ServiceLevelSpecification",
+          "action": "ReadWrite",
+          "specificationCharacteristic": [
+            {
+              "@type": "CharacteristicSpecification",
+              "name": "organizationId",
+              "valueType": "string",
+              "characteristicValueSpecification": [
+                {
+                  "@type": "StringCharacteristicValueSpecification",
+                  "valueType": "string",
+                  "value": "example-partner"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "@type": "PermissionSpecification",
+          "name": "access-test-partner-editor:ServiceLevelObjective",
+          "function": "ServiceLevelObjective",
           "action": "ReadWrite",
           "specificationCharacteristic": [
             {
@@ -441,6 +601,46 @@
               ]
             }
           ]
+        },
+        {
+          "@type": "PermissionSpecification",
+          "name": "access-test-catalog-admin:ServiceLevelSpecification",
+          "function": "ServiceLevelSpecification",
+          "action": "ReadWrite",
+          "specificationCharacteristic": [
+            {
+              "@type": "CharacteristicSpecification",
+              "name": "organizationId",
+              "valueType": "string",
+              "characteristicValueSpecification": [
+                {
+                  "@type": "StringCharacteristicValueSpecification",
+                  "valueType": "string",
+                  "value": "*"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "@type": "PermissionSpecification",
+          "name": "access-test-catalog-admin:ServiceLevelObjective",
+          "function": "ServiceLevelObjective",
+          "action": "ReadWrite",
+          "specificationCharacteristic": [
+            {
+              "@type": "CharacteristicSpecification",
+              "name": "organizationId",
+              "valueType": "string",
+              "characteristicValueSpecification": [
+                {
+                  "@type": "StringCharacteristicValueSpecification",
+                  "valueType": "string",
+                  "value": "*"
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -501,6 +701,18 @@
           "name": "access-test-no-limit:ServiceSpecification",
           "function": "ServiceSpecification",
           "action": "Read"
+        },
+        {
+          "@type": "PermissionSpecification",
+          "name": "access-test-no-limit:ServiceLevelSpecification",
+          "function": "ServiceLevelSpecification",
+          "action": "Read"
+        },
+        {
+          "@type": "PermissionSpecification",
+          "name": "access-test-no-limit:ServiceLevelObjective",
+          "function": "ServiceLevelObjective",
+          "action": "Read"
         }
       ]
     },
@@ -555,6 +767,14 @@
         "ServiceSpecification": [
           "Access Test Shared Specification",
           "Access Test Vodafone Specification"
+        ],
+        "ServiceLevelSpecification": [
+          "Access Test Shared Service Level",
+          "Access Test Vodafone Service Level"
+        ],
+        "ServiceLevelObjective": [
+          "Access Test Shared Objective",
+          "Access Test Vodafone Objective"
         ]
       }
     },
@@ -579,6 +799,14 @@
         "ServiceSpecification": [
           "Access Test Shared Specification",
           "Access Test Vodafone Specification"
+        ],
+        "ServiceLevelSpecification": [
+          "Access Test Shared Service Level",
+          "Access Test Vodafone Service Level"
+        ],
+        "ServiceLevelObjective": [
+          "Access Test Shared Objective",
+          "Access Test Vodafone Objective"
         ]
       }
     },
@@ -603,6 +831,14 @@
           "Access Test Partner Draft Specification",
           "Access Test Partner Specification",
           "Access Test Shared Specification"
+        ],
+        "ServiceLevelSpecification": [
+          "Access Test Partner Service Level",
+          "Access Test Shared Service Level"
+        ],
+        "ServiceLevelObjective": [
+          "Access Test Partner Objective",
+          "Access Test Shared Objective"
         ]
       }
     },
@@ -627,6 +863,14 @@
           "Access Test Partner Draft Specification",
           "Access Test Partner Specification",
           "Access Test Shared Specification"
+        ],
+        "ServiceLevelSpecification": [
+          "Access Test Partner Service Level",
+          "Access Test Shared Service Level"
+        ],
+        "ServiceLevelObjective": [
+          "Access Test Partner Objective",
+          "Access Test Shared Objective"
         ]
       }
     },
@@ -658,6 +902,16 @@
           "Access Test Partner Specification",
           "Access Test Shared Specification",
           "Access Test Vodafone Specification"
+        ],
+        "ServiceLevelSpecification": [
+          "Access Test Partner Service Level",
+          "Access Test Shared Service Level",
+          "Access Test Vodafone Service Level"
+        ],
+        "ServiceLevelObjective": [
+          "Access Test Partner Objective",
+          "Access Test Shared Objective",
+          "Access Test Vodafone Objective"
         ]
       }
     },
@@ -689,6 +943,16 @@
           "Access Test Partner Specification",
           "Access Test Shared Specification",
           "Access Test Vodafone Specification"
+        ],
+        "ServiceLevelSpecification": [
+          "Access Test Partner Service Level",
+          "Access Test Shared Service Level",
+          "Access Test Vodafone Service Level"
+        ],
+        "ServiceLevelObjective": [
+          "Access Test Partner Objective",
+          "Access Test Shared Objective",
+          "Access Test Vodafone Objective"
         ]
       }
     },
@@ -724,6 +988,18 @@
           "Access Test Shared Specification",
           "Access Test Unowned Specification",
           "Access Test Vodafone Specification"
+        ],
+        "ServiceLevelSpecification": [
+          "Access Test Orphan Service Level",
+          "Access Test Partner Service Level",
+          "Access Test Shared Service Level",
+          "Access Test Vodafone Service Level"
+        ],
+        "ServiceLevelObjective": [
+          "Access Test Orphan Objective",
+          "Access Test Partner Objective",
+          "Access Test Shared Objective",
+          "Access Test Vodafone Objective"
         ]
       }
     },
@@ -740,7 +1016,9 @@
         "ServiceSpecification": [
           "Access Test Shared Specification",
           "Access Test Vodafone Specification"
-        ]
+        ],
+        "ServiceLevelSpecification": 403,
+        "ServiceLevelObjective": 403
       }
     },
     {
@@ -753,7 +1031,9 @@
         "ServiceCatalog": 403,
         "ServiceCategory": 403,
         "ServiceCandidate": 403,
-        "ServiceSpecification": 403
+        "ServiceSpecification": 403,
+        "ServiceLevelSpecification": 403,
+        "ServiceLevelObjective": 403
       }
     },
     {
@@ -764,7 +1044,9 @@
         "ServiceCatalog": 401,
         "ServiceCategory": 401,
         "ServiceCandidate": 401,
-        "ServiceSpecification": 401
+        "ServiceSpecification": 401,
+        "ServiceLevelSpecification": 401,
+        "ServiceLevelObjective": 401
       }
     },
     {
@@ -777,7 +1059,9 @@
         "ServiceCatalog": 403,
         "ServiceCategory": 403,
         "ServiceCandidate": 403,
-        "ServiceSpecification": 403
+        "ServiceSpecification": 403,
+        "ServiceLevelSpecification": 403,
+        "ServiceLevelObjective": 403
       }
     },
     {
@@ -790,7 +1074,9 @@
         "ServiceCatalog": 403,
         "ServiceCategory": 403,
         "ServiceCandidate": 403,
-        "ServiceSpecification": 403
+        "ServiceSpecification": 403,
+        "ServiceLevelSpecification": 403,
+        "ServiceLevelObjective": 403
       }
     },
     {
@@ -803,18 +1089,121 @@
         "ServiceCatalog": 403,
         "ServiceCategory": 403,
         "ServiceCandidate": 403,
-        "ServiceSpecification": 403
+        "ServiceSpecification": 403,
+        "ServiceLevelSpecification": 403,
+        "ServiceLevelObjective": 403
       }
     }
   ],
   "catalog": [
+    {
+      "type": "ServiceLevelObjective",
+      "body": {
+        "name": "Access Test Vodafone Objective",
+        "conformanceComparator": ">=",
+        "conformanceTarget": "99.9%",
+        "serviceLevelObjectiveParameter": {
+          "name": "Availability per month",
+          "parameterType": "KQI"
+        }
+      }
+    },
+    {
+      "type": "ServiceLevelObjective",
+      "body": {
+        "name": "Access Test Partner Objective",
+        "conformanceComparator": ">=",
+        "conformanceTarget": "99.9%",
+        "serviceLevelObjectiveParameter": {
+          "name": "Availability per month",
+          "parameterType": "KQI"
+        }
+      }
+    },
+    {
+      "type": "ServiceLevelObjective",
+      "body": {
+        "name": "Access Test Shared Objective",
+        "conformanceComparator": ">=",
+        "conformanceTarget": "99.9%",
+        "serviceLevelObjectiveParameter": {
+          "name": "Availability per month",
+          "parameterType": "KQI"
+        }
+      }
+    },
+    {
+      "type": "ServiceLevelObjective",
+      "body": {
+        "name": "Access Test Orphan Objective",
+        "conformanceComparator": ">=",
+        "conformanceTarget": "99.9%",
+        "serviceLevelObjectiveParameter": {
+          "name": "Availability per month",
+          "parameterType": "KQI"
+        }
+      }
+    },
+    {
+      "type": "ServiceLevelSpecification",
+      "body": {
+        "name": "Access Test Vodafone Service Level",
+        "description": "Only used by a Vodafone specification",
+        "relatedServiceLevelObjective": [
+          {
+            "$ref": "Access Test Vodafone Objective"
+          }
+        ]
+      }
+    },
+    {
+      "type": "ServiceLevelSpecification",
+      "body": {
+        "name": "Access Test Partner Service Level",
+        "description": "Only used by a partner specification",
+        "relatedServiceLevelObjective": [
+          {
+            "$ref": "Access Test Partner Objective"
+          }
+        ]
+      }
+    },
+    {
+      "type": "ServiceLevelSpecification",
+      "body": {
+        "name": "Access Test Shared Service Level",
+        "description": "Used by the specification that both catalogs offer",
+        "relatedServiceLevelObjective": [
+          {
+            "$ref": "Access Test Shared Objective"
+          }
+        ]
+      }
+    },
+    {
+      "type": "ServiceLevelSpecification",
+      "body": {
+        "name": "Access Test Orphan Service Level",
+        "description": "Used by no specification",
+        "relatedServiceLevelObjective": [
+          {
+            "$ref": "Access Test Orphan Objective"
+          }
+        ]
+      }
+    },
     {
       "type": "ServiceSpecification",
       "body": {
         "name": "Access Test Partner Specification",
         "description": "Only in the partner catalog",
         "lifecycleStatus": "Active",
-        "version": "1.0"
+        "version": "1.0",
+        "serviceLevelSpecification": [
+          {
+            "$ref": "Access Test Partner Service Level"
+          }
+        ]
       }
     },
     {
@@ -829,6 +1218,11 @@
             "$ref": "Access Test Partner Specification",
             "relationshipType": "dependency"
           }
+        ],
+        "serviceLevelSpecification": [
+          {
+            "$ref": "Access Test Vodafone Service Level"
+          }
         ]
       }
     },
@@ -838,7 +1232,12 @@
         "name": "Access Test Shared Specification",
         "description": "Offered in both catalogs, so a role for one organization can read it but not change it",
         "lifecycleStatus": "Active",
-        "version": "1.0"
+        "version": "1.0",
+        "serviceLevelSpecification": [
+          {
+            "$ref": "Access Test Shared Service Level"
+          }
+        ]
       }
     },
     {

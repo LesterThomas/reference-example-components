@@ -1,5 +1,5 @@
 {{- if ne (include "servicecatalogmanagement.authorizationMode" .) "off" }}
-# Only the Service Catalog API can reach the internal port, which needs no token. Every other port
+# Only the TMF633 and TMF657 APIs can reach the internal port, which needs no token. Every other port
 # stays open, including those of an Istio sidecar. This needs a cluster network that applies
 # NetworkPolicies.
 apiVersion: networking.k8s.io/v1
@@ -27,6 +27,9 @@ spec:
     - podSelector:
         matchLabels:
           impl: {{.Release.Name}}-svcatapi
+    - podSelector:
+        matchLabels:
+          impl: {{.Release.Name}}-svcqualapi
     ports:
     - protocol: TCP
       port: 8081

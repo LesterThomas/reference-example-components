@@ -3,20 +3,23 @@
 const {TError, TErrorEnum} = require('./errorUtils');
 
 /**
- * Works out which organization a TMF633 resource belongs to.
+ * Works out which organization a TMF633 or TMF657 resource belongs to. Both APIs have a copy of
+ * this file, and they read each other's resources in the database that they share.
  *
- * TMF633 v4 has relatedParty on ServiceCatalog and ServiceSpecification only. The owner is the
+ * TMF633 v4 has relatedParty on ServiceCatalog and ServiceSpecification only, and TMF657 v4 has none. The owner is the
  * related party with the role "Owner" that refers to an Organization. Everything else takes its
  * organization from the catalog that contains it:
  *
  *   ServiceCatalog > ServiceCategory (and its sub-categories) > ServiceCandidate > ServiceSpecification
+ *     > ServiceLevelSpecification > ServiceLevelObjective
  *
  * A resource that is created before it is linked to a catalog carries the organization of its
  * creator in _organization, which is never sent to clients.
  */
 const CATALOG = 'ServiceCatalog', CATEGORY = 'ServiceCategory',
-      CANDIDATE = 'ServiceCandidate', SPECIFICATION = 'ServiceSpecification';
-const RESOURCES = [CATALOG, CATEGORY, CANDIDATE, SPECIFICATION];
+      CANDIDATE = 'ServiceCandidate', SPECIFICATION = 'ServiceSpecification',
+      LEVEL = 'ServiceLevelSpecification', OBJECTIVE = 'ServiceLevelObjective';
+const RESOURCES = [CATALOG, CATEGORY, CANDIDATE, SPECIFICATION, LEVEL, OBJECTIVE];
 const HAS_OWNER = [CATALOG, SPECIFICATION];
 
 // The attributes that refer to another of these resources
@@ -24,7 +27,15 @@ const REFERENCES = {
   [CATALOG]: { category: CATEGORY },
   [CATEGORY]: { category: CATEGORY, serviceCandidate: CANDIDATE, parentId: CATEGORY },
   [CANDIDATE]: { category: CATEGORY, serviceSpecification: SPECIFICATION },
-  [SPECIFICATION]: { serviceSpecRelationship: SPECIFICATION }
+  [SPECIFICATION]: { serviceSpecRelationship: SPECIFICATION, serviceLevelSpecification: LEVEL },
+  [LEVEL]: { relatedServiceLevelObjective: OBJECTIVE },
+  [OBJECTIVE]: {}
+};
+
+// The TMF657 resources belong to whatever refers to them
+const USED_BY = {
+  [LEVEL]: { type: SPECIFICATION, attribute: 'serviceLevelSpecification', fields: ['relatedParty', '_organization'] },
+  [OBJECTIVE]: { type: LEVEL, attribute: 'relatedServiceLevelObjective', fields: ['_organization'] }
 };
 
 const asList = value => (value === undefined || value === null ? [] : [].concat(value));
@@ -85,10 +96,23 @@ async function resourcesOf(db, organizations) {
     { id: { $in: [].concat(...candidates.map(candidate => idsOf(candidate.serviceSpecification))) } },
     ownedBy(organizations),
     drafts
+  ] }, ['serviceLevelSpecification']);
+
+  const levels = await find(db, LEVEL, { $or: [
+    { id: { $in: [].concat(...specifications.map(specification => idsOf(specification.serviceLevelSpecification))) } },
+    drafts
+  ] }, ['relatedServiceLevelObjective']);
+
+  const objectives = await find(db, OBJECTIVE, { $or: [
+    { id: { $in: [].concat(...levels.map(level => idsOf(level.relatedServiceLevelObjective))) } },
+    drafts
   ] }, []);
 
   const ids = docs => new Set(docs.map(doc => doc.id));
-  return { [CATALOG]: ids(catalogs), [CATEGORY]: ids(categories), [CANDIDATE]: ids(candidates), [SPECIFICATION]: ids(specifications) };
+  return {
+    [CATALOG]: ids(catalogs), [CATEGORY]: ids(categories), [CANDIDATE]: ids(candidates),
+    [SPECIFICATION]: ids(specifications), [LEVEL]: ids(levels), [OBJECTIVE]: ids(objectives)
+  };
 }
 
 /**
@@ -102,6 +126,12 @@ async function claimsOn(db, type, doc) {
   const claims = [];
   const claimDrafts = docs => docs.filter(d => d._organization).forEach(d => claims.push(d._organization));
   claimDrafts([doc]);
+
+  if (USED_BY[type]) {
+    const { type: userType, attribute, fields } = USED_BY[type];
+    const users = await find(db, userType, { [attribute + '.id']: doc.id }, fields);
+    return claims.concat(...await Promise.all(users.map(user => claimsOn(db, userType, user))));
+  }
 
   let candidates = type === CANDIDATE ? [doc] : [];
   if (type === SPECIFICATION) {
@@ -191,8 +221,9 @@ async function checkWrite(db, type, payload, old, organizations) {
     if (organizations.length === 1) {
       result._organization = organizations;
     } else if (!old && !belongsTo(await claimsOn(db, type, payload), organizations)) {
-      throw new TError(TErrorEnum.INVALID_BODY, 'Your role covers several organizations, so the '
-        + type + ' must say which one it is for, through ' + (type === SPECIFICATION ? 'relatedParty' : 'its parent category'));
+      throw new TError(TErrorEnum.INVALID_BODY, 'Your role covers several organizations, ' + (USED_BY[type]
+        ? 'and a ' + type + ' cannot say which one it is for. Create it with a role for one organization'
+        : 'so the ' + type + ' must say which one it is for, through ' + (type === SPECIFICATION ? 'relatedParty' : 'its parent category')));
     }
   }
   return result;

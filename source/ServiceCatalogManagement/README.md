@@ -15,7 +15,7 @@ This is the Node.js reference implementation of the [TMFC006 Service Catalog Man
 | `MCPServerMicroservice/` | Python/FastMCP server exposing the Service Catalog API as tools for AI agents |
 | `tests/` | API and access tests, run against a real MongoDB |
 | `tests/VodafoneAndPartner/` | Postman collections that load and remove sample Vodafone and partner catalogs |
-| `tests/TokenTests/` | Postman collections that get tokens and check how the catalog and permission APIs process them |
+| `tests/TokenTests/` | Postman collections that get tokens and check how the catalog, quality and permission APIs process them |
 | `svcatapi-dockerfile` | Dockerfile for the Service Catalog API microservice |
 | `svcqualapi-dockerfile` | Dockerfile for the Service Quality Management API microservice |
 | `procflowapi-dockerfile` | Dockerfile for the Process Flow Management API microservice |
@@ -30,7 +30,7 @@ The microservices interact as follows:
 
 1. **serviceCatalogMicroservice** is the main API server. It receives REST calls, stores `ServiceCatalog`, `ServiceCategory`, `ServiceCandidate`, `ServiceSpecification`, `ExportJob`, and `ImportJob` documents in MongoDB, and publishes events to all registered listeners via `notificationUtils.publish()` on every create/patch/delete operation.
 
-2. **serviceQualityManagementMicroservice** provides the TMF657 Service Quality Management API, storing quality-related resources in MongoDB.
+2. **serviceQualityManagementMicroservice** provides the TMF657 Service Quality Management API, storing `ServiceLevelObjective` and `ServiceLevelSpecification` documents in MongoDB. It uses the same database as the Service Catalog API, because the specifications there decide who may see a service level.
 
 3. **processFlowMicroservice** (optional) provides the TMF701 Process Flow Management API. Deployed only when `processflow.enabled=true` in the Helm chart.
 
@@ -105,11 +105,11 @@ These files started as copies of the `templates/source/utils/` directory in the 
 
 ## Role-based access
 
-The Service Catalog API can check every request against the roles in the caller's token. The chart's `security.authorization.mode` sets `AUTHORIZATION_MODE`: `off` (the default), `log` or `enforce`. The [chart README](../../charts/ServiceCatalogManagement/README.md#role-based-access) says how to turn it on and what it does not cover yet.
+The Service Catalog and Service Quality Management APIs can check every request against the roles in the caller's token. Both use the same rules and the same files, so change `utils/` in one service and copy the file to the other. A test compares them. The chart's `security.authorization.mode` sets `AUTHORIZATION_MODE`: `off` (the default), `log` or `enforce`. The [chart README](../../charts/ServiceCatalogManagement/README.md#role-based-access) says how to turn it on and what it does not cover yet.
 
 1. **Token.** The signature, issuer, expiry and audience are checked with the issuer's public keys. The roles are the ones under `resource_access.<client id>.roles`.
-2. **Permissions.** Each role is the `involvementRole` of a TMF672 `PermissionSpecificationSet`. The Canvas creates the Keycloak role from the set's `name`, so keep the two the same. `function` is a resource's class name and `action` is `Read` or `ReadWrite`. Permissions on catalogs, categories, candidates and specifications need a characteristic named `organizationId`, with the ids of the organizations the role covers or `*` for all. A permission with no limit, or with one the component does not know, grants nothing. Several roles are combined. Answers are kept for 10 seconds.
-3. **Organization.** A catalog belongs to the organization in its `relatedParty` that has the role `Owner` and the `@referredType` `Organization`. TMF633 v4 has no `relatedParty` on categories and candidates, so they belong to the organization of the catalog that contains them, and so do the specifications of those candidates. A specification can also name its own owner.
+2. **Permissions.** Each role is the `involvementRole` of a TMF672 `PermissionSpecificationSet`. The Canvas creates the Keycloak role from the set's `name`, so keep the two the same. `function` is a resource's class name and `action` is `Read` or `ReadWrite`. Permissions on catalogs, categories, candidates, specifications, service level specifications and service level objectives need a characteristic named `organizationId`, with the ids of the organizations the role covers or `*` for all. A permission with no limit, or with one the component does not know, grants nothing. Several roles are combined. Answers are kept for 10 seconds.
+3. **Organization.** A catalog belongs to the organization in its `relatedParty` that has the role `Owner` and the `@referredType` `Organization`. TMF633 v4 has no `relatedParty` on categories and candidates, so they belong to the organization of the catalog that contains them, and so do the specifications of those candidates. A specification can also name its own owner. TMF657 v4 has no `relatedParty` at all, so a service level specification belongs to the organizations of the service specifications that list it in `serviceLevelSpecification`, and its objectives belong to the same ones.
 
 ```json
 "relatedParty": [{ "id": "example-partner", "name": "Example Partner Ltd", "role": "Owner", "@referredType": "Organization" }]
@@ -127,7 +127,7 @@ The Service Catalog API can check every request against the roles in the caller'
 
 - The entry point, at the root of the API, lists only the operations that the caller's roles allow, so a role that can only read sees only GET operations. The hub is listed for roles that can change something, although a role that can only read may also register a listener. The listener operations are not listed. Without a token the entry point lists no operations, and an invalid token gets a 401. In the modes `off` and `log` it lists everything.
 - References to another organization's resources are left out of responses. A PATCH keeps the ones that the caller was not shown.
-- A resource created before it is linked to a catalog belongs to the organization of the role that created it. The database keeps this in `_organization`, which is never returned. A role for several organizations must say which one it means, through a parent category or `relatedParty`.
+- A resource created before it is linked to a catalog belongs to the organization of the role that created it. The database keeps this in `_organization`, which is never returned. A role for several organizations must say which one it means, through a parent category or `relatedParty`. A service level cannot say so, so such a role gets a 400 when it creates one. A role for all organizations can create it, and only such roles see it until a specification uses it.
 - A resource that belongs to no organization, and anything from a downstream catalog, is only visible to roles for all organizations.
 - A hub listener receives only the events that the roles of whoever registered it may read. Listeners registered while access was not enforced receive nothing until they are registered again.
 - The TMF672 API that holds the permission sets checks the same tokens. Its rules are below.
@@ -141,9 +141,9 @@ The TMF672 API (`permissionspecapi`, whose source is in [`ProductCatalog`](../Pr
 - Everyone can read the permission sets of their own roles. A list has only those sets, and any other set answers 404.
 - A role can read all of them with a permission that has the `function` `PermissionSpecificationSet` and the action `Read`. `ReadWrite` allows no more than that. These permissions take no limit: one that has a limit grants nothing.
 - With `enforce`, the Component declares this role and the Canvas role as static roles, because the job that creates the Canvas role has no token.
-- The entry point lists every operation for the administrator role, and only the GET operations for other roles. Otherwise it follows the same rules as the one of the Service Catalog API.
+- The entry point lists every operation for the administrator role, and only the GET operations for other roles. Otherwise it follows the same rules as the ones of the other two APIs.
 - Registering a listener needs no token, because the Canvas registers one without it. Listeners are told the id, name and role of the set that changed, and not its permissions.
-- The Service Catalog API reads the permission sets on a second port, 8081, which needs no token and can only read. It has its own Service, the gateway has no route to it, and a NetworkPolicy lets only the Service Catalog API connect to it. Other applications, such as the [user interface](../ServiceCatalogUI/), use the TMF672 API with the person's token.
+- The Service Catalog and Service Quality Management APIs read the permission sets on a second port, 8081, which needs no token and can only read. It has its own Service, the gateway has no route to it, and a NetworkPolicy lets only those two connect to it. Other applications, such as the [user interface](../ServiceCatalogUI/), use the TMF672 API with the person's token.
 
 Other components use the same image. Without `AUTHORIZATION_MODE` it needs no token, as before.
 
@@ -158,8 +158,8 @@ The images are published to Docker Hub, in the `tmforumodacanvas` organization o
 
 | Image | Dockerfile |
 |-------|------------|
-| `lesterthomas/servicecatalogapi:1.0.3` | `svcatapi-dockerfile` |
-| `lesterthomas/servicequalityapi:1.0.1` | `svcqualapi-dockerfile` |
+| `lesterthomas/servicecatalogapi:1.0.4` | `svcatapi-dockerfile` |
+| `lesterthomas/servicequalityapi:1.0.2` | `svcqualapi-dockerfile` |
 | `lesterthomas/processflowapi:1.0.1` | `procflowapi-dockerfile` |
 | `lesterthomas/servicecatalogmetrics:1.0.1` | `openMetricsMicroservice-dockerfile` |
 | `lesterthomas/servicecatalogmcp:1.0.2` | `svcatmcp-dockerfile` |

@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import http from 'node:http';
 import https from 'node:https';
-import { accessInLinks, accessInSets } from './access.js';
+import { accessInLinks } from './access.js';
 import { createLog, reasonIn, sentWith, span } from './log.js';
 
 // Sign-in with Keycloak: OpenID Connect authorization code flow with PKCE. The tokens stay in
@@ -68,10 +68,7 @@ export function createAuth({
   const accessSources = {
     catalog: entryPoint('catalog', 'service catalog'),
     permissions: entryPoint('permissions', 'permission'),
-    quality: {
-      url: `${urlOf('permissions')}/permissionSpecificationSet`, what: 'the permission sets of your roles, which cover service levels',
-      accessIn: (sets, roles) => accessInSets(sets, resources.quality, roles),
-    },
+    quality: entryPoint('quality', 'service quality'),
   };
   const logins = new Map();
   const sessions = new Map();
@@ -289,12 +286,12 @@ export function createAuth({
       answer.catch(() => { if (session.access[service] === entry) delete session.access[service]; });
     }
     try {
-      return source.accessIn(await session.access[service].answer, session.roles);
+      return source.accessIn(await session.access[service].answer);
     } catch (error) {
       if (session.ended) throw new AuthError(401, 'Not signed in', 'Your sign-in has ended.');
       console.error(`What a person may do could not be read from ${source.url}: ${error.message}`);
       throw new AuthError(503, 'Permissions unavailable',
-        'What you may do could not be read from the component. This needs Service Catalog Management chart 1.0.11 or later.');
+        'What you may do could not be read from the component. This needs Service Catalog Management chart 1.0.12 or later.');
     }
   }
 
@@ -327,12 +324,12 @@ export function createAuth({
 
     /**
      * The session of a request, or null. Its token is renewed when it is about to expire, unless the
-     * person chose to let tokens expire and the caller can do with one that the component may reject.
+     * person chose to let tokens expire.
      */
-    async session(req, { mayBeExpired = false } = {}) {
+    async session(req) {
       const session = current(req);
       if (!session) return null;
-      if (session.accessExpires - Date.now() >= REFRESH_BEFORE_MS || (mayBeExpired && session.letExpire)) return session;
+      if (session.accessExpires - Date.now() >= REFRESH_BEFORE_MS || session.letExpire) return session;
       return await renew(session) ? session : null;
     },
 

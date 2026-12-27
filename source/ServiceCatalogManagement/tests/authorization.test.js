@@ -6,10 +6,13 @@ const { spawn } = require('node:child_process');
 const { createRequire } = require('node:module');
 const http = require('node:http');
 const net = require('node:net');
+const fs = require('node:fs');
 const path = require('node:path');
 
-// Role-based access to the Service Catalog API, with a stand-in for Keycloak and for the TMF672 API.
+// Role-based access to the Service Catalog and Service Quality Management APIs, with a stand-in for
+// Keycloak and for the TMF672 API.
 const service = path.join(__dirname, '../serviceCatalogMicroservice/implementation');
+const qualityService = path.join(__dirname, '../serviceQualityManagementMicroservice/implementation');
 const serviceRequire = createRequire(path.join(service, 'index.js'));
 const jose = serviceRequire('jose');
 
@@ -22,7 +25,7 @@ const database = 'svcat_authz_test_' + process.pid;
 const children = [];
 const events = [];
 const outputs = {};
-let support, supportUrl, mongoClient, db, keys, otherKeys, enforced, logged;
+let support, supportUrl, mongoClient, db, keys, otherKeys, enforced, logged, quality, qualityLogged;
 let permissionSets = [];
 let permissionsStatus = 200;
 
@@ -46,10 +49,10 @@ function freePort() {
   });
 }
 
-async function start(name, env) {
+async function start(name, env, cwd = service, api = 'serviceCatalogManagement') {
   const port = await freePort();
   const child = spawn(process.execPath, ['index.js'], {
-    cwd: service, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd, stdio: ['ignore', 'pipe', 'pipe'],
     env: Object.assign({}, process.env, {
       PORT: String(port), COMPONENT_NAME: COMPONENT, NODE_ENV: 'production', NO_PROXY: '127.0.0.1',
       MONGODB_HOST: mongoHost, MONGODB_PORT: mongoPort, MONGODB_DATABASE: database,
@@ -65,7 +68,7 @@ async function start(name, env) {
     assert.equal(child.exitCode, null, name + ' stopped:\n' + outputs[name]);
     return fetch(`http://127.0.0.1:${port}/healthz`).then(res => res.status === 200, () => false);
   });
-  return `http://127.0.0.1:${port}/${COMPONENT}/tmf-api/serviceCatalogManagement/v4`;
+  return `http://127.0.0.1:${port}/${COMPONENT}/tmf-api/${api}/v4`;
 }
 
 function token(roles, { claims = {}, key = keys.privateKey, issuer = ISSUER, audience = COMPONENT, expires = '5m', subject = 'user-' + roles.join('+') } = {}) {
@@ -86,8 +89,9 @@ async function call(method, url, { roles, bearer, body } = {}) {
 }
 
 const CATALOG_CONTENT = ['ServiceCatalog', 'ServiceCategory', 'ServiceCandidate', 'ServiceSpecification'];
+const SERVICE_LEVELS = ['ServiceLevelSpecification', 'ServiceLevelObjective'];
 
-function role(name, action, organizations, functions = CATALOG_CONTENT) {
+function role(name, action, organizations, functions = [...CATALOG_CONTENT, ...SERVICE_LEVELS]) {
   return {
     name, involvementRole: name,
     permissionSpecification: functions.map(fn => ({
@@ -115,8 +119,10 @@ function content(org) {
       { id: org + '-candidate', name: org, serviceSpecification: { id: org + '-specification' } },
       { id: org + '-by-category', name: org, category: refs(org + '-by-parent'), serviceSpecification: { id: 'shared' } }
     ],
-    ServiceSpecification: [{ id: org + '-specification', name: org,
-      serviceSpecRelationship: [{ id: (org === 'a' ? 'b' : 'a') + '-specification', relationshipType: 'dependency' }] }]
+    ServiceSpecification: [{ id: org + '-specification', name: org, serviceLevelSpecification: refs(org + '-level', 'shared-level'),
+      serviceSpecRelationship: [{ id: (org === 'a' ? 'b' : 'a') + '-specification', relationshipType: 'dependency' }] }],
+    ServiceLevelSpecification: [{ id: org + '-level', name: org, relatedServiceLevelObjective: refs(org + '-objective', 'shared-objective') }],
+    ServiceLevelObjective: [{ id: org + '-objective', name: org }]
   };
 }
 
@@ -127,9 +133,9 @@ before(async () => {
 
   permissionSets = [
     role('a-viewer', 'Read', ['a']), role('b-viewer', 'read', ['b']), role('a-editor', 'ReadWrite', ['a']),
-    role('ab-editor', 'ReadWrite', ['a', 'b']), role('administrator', 'ReadWrite', ['*'], CATALOG_CONTENT),
+    role('ab-editor', 'ReadWrite', ['a', 'b']), role('administrator', 'ReadWrite', ['*']),
     role('job-viewer', 'Read', undefined, ['ImportJob']),
-    role('catalog-only', 'Read', ['a'], ['ServiceCatalog']),
+    role('catalog-only', 'Read', ['a'], ['ServiceCatalog']), role('levels-only', 'Read', ['a'], ['ServiceLevelSpecification']),
     role('no-limit', 'Read', undefined), role('empty-limit', 'Read', []), role('canvasRole', 'all', ['*'])
   ];
   permissionSets.push({ ...role('other-limit', 'Read', ['*']) });
@@ -162,12 +168,17 @@ before(async () => {
   }
   await db.collection('ServiceSpecification').insertOne({ id: 'shared', name: 'shared' });
   await db.collection('ServiceSpecification').insertOne({ id: 'orphan', name: 'orphan' });
+  await db.collection('ServiceLevelSpecification').insertMany([
+    { id: 'shared-level', name: 'shared' }, { id: 'orphan-level', name: 'orphan', relatedServiceLevelObjective: refs('orphan-objective') }]);
+  await db.collection('ServiceLevelObjective').insertMany([{ id: 'shared-objective', name: 'shared' }, { id: 'orphan-objective', name: 'orphan' }]);
   await db.collection('ServiceCatalog').insertOne({ id: 'unowned-catalog', name: 'unowned',
     relatedParty: [{ id: 'a', role: 'Supplier', '@referredType': 'Organization' }] });
 
-  [enforced, logged] = await Promise.all([
+  [enforced, logged, quality, qualityLogged] = await Promise.all([
     start('enforced', { AUTHORIZATION_MODE: 'enforce', INTERNAL_LISTENER_URL: supportUrl + '/metrics' }),
-    start('logged', { AUTHORIZATION_MODE: 'log' })
+    start('logged', { AUTHORIZATION_MODE: 'log' }),
+    start('quality', { AUTHORIZATION_MODE: 'enforce' }, qualityService, 'serviceQualityManagement'),
+    start('qualityLogged', { AUTHORIZATION_MODE: 'log' }, qualityService, 'serviceQualityManagement')
   ]);
 });
 
@@ -183,29 +194,30 @@ after(async () => {
 const ids = res => res.body.map(r => r.id).sort();
 
 test('A missing, forged, expired or misdirected token gets a 401', async () => {
-  const url = enforced + '/serviceCatalog';
-  const none = await call('GET', url);
-  assert.equal(none.status, 401);
-  assert.equal(none.headers.get('www-authenticate'), 'Bearer');
+  for (const url of [enforced + '/serviceCatalog', quality + '/serviceLevelObjective']) {
+    const none = await call('GET', url);
+    assert.equal(none.status, 401);
+    assert.equal(none.headers.get('www-authenticate'), 'Bearer');
 
-  const unsigned = new jose.UnsecuredJWT({ resource_access: { [COMPONENT]: { roles: ['administrator'] } } })
-    .setIssuer(ISSUER).setAudience(COMPONENT).setSubject('x').setExpirationTime('5m').encode();
-  const publicKeyAsSecret = await new jose.SignJWT({ resource_access: { [COMPONENT]: { roles: ['administrator'] } } })
-    .setProtectedHeader({ alg: 'HS256', kid: 'k1' }).setIssuer(ISSUER).setAudience(COMPONENT).setSubject('x')
-    .setExpirationTime('5m').sign(new TextEncoder().encode(await jose.exportSPKI(keys.publicKey)));
-  const bad = {
-    nonsense: 'not.a.token',
-    'other key': await token(['administrator'], { key: otherKeys.privateKey }),
-    expired: await token(['administrator'], { expires: Math.floor(Date.now() / 1000) - 60 }),
-    'other issuer': await token(['administrator'], { issuer: 'http://keycloak.test/realms/other' }),
-    'other audience': await token(['administrator'], { audience: 'another-component' }),
-    'ID token': await token(['administrator'], { claims: { typ: 'ID' } }),
-    unsigned, publicKeyAsSecret
-  };
-  for (const [name, bearer] of Object.entries(bad)) {
-    const res = await call('GET', url, { bearer });
-    assert.equal(res.status, 401, name + ' ' + res.text);
-    assert.match(res.headers.get('www-authenticate'), /invalid_token/, name);
+    const unsigned = new jose.UnsecuredJWT({ resource_access: { [COMPONENT]: { roles: ['administrator'] } } })
+      .setIssuer(ISSUER).setAudience(COMPONENT).setSubject('x').setExpirationTime('5m').encode();
+    const publicKeyAsSecret = await new jose.SignJWT({ resource_access: { [COMPONENT]: { roles: ['administrator'] } } })
+      .setProtectedHeader({ alg: 'HS256', kid: 'k1' }).setIssuer(ISSUER).setAudience(COMPONENT).setSubject('x')
+      .setExpirationTime('5m').sign(new TextEncoder().encode(await jose.exportSPKI(keys.publicKey)));
+    const bad = {
+      nonsense: 'not.a.token',
+      'other key': await token(['administrator'], { key: otherKeys.privateKey }),
+      expired: await token(['administrator'], { expires: Math.floor(Date.now() / 1000) - 60 }),
+      'other issuer': await token(['administrator'], { issuer: 'http://keycloak.test/realms/other' }),
+      'other audience': await token(['administrator'], { audience: 'another-component' }),
+      'ID token': await token(['administrator'], { claims: { typ: 'ID' } }),
+      unsigned, publicKeyAsSecret
+    };
+    for (const [name, bearer] of Object.entries(bad)) {
+      const res = await call('GET', url, { bearer });
+      assert.equal(res.status, 401, name + ' ' + res.text);
+      assert.match(res.headers.get('www-authenticate'), /invalid_token/, name);
+    }
   }
 });
 
@@ -214,7 +226,11 @@ test('Every operation on data needs a token, and the API description does not', 
     ['DELETE', '/serviceCandidate/a-candidate'], ['GET', '/importJob'], ['POST', '/exportJob'], ['POST', '/hub'], ['DELETE', '/hub/1']]) {
     assert.equal((await call(method, enforced + target, { body: method === 'GET' ? undefined : {} })).status, 401, method + ' ' + target);
   }
-  assert.equal((await call('GET', enforced + '/api-docs')).status, 200);
+  for (const [method, target] of [['GET', '/serviceLevelObjective'], ['GET', '/serviceLevelSpecification/a-level'], ['POST', '/serviceLevelObjective'],
+    ['PATCH', '/serviceLevelSpecification/a-level'], ['DELETE', '/serviceLevelObjective/a-objective'], ['POST', '/hub'], ['DELETE', '/hub/1']]) {
+    assert.equal((await call(method, quality + target, { body: method === 'GET' ? undefined : {} })).status, 401, method + ' ' + target);
+  }
+  for (const api of [enforced, quality]) assert.equal((await call('GET', api + '/api-docs')).status, 200);
 });
 
 test('The entry point shows the operations that the token allows', async () => {
@@ -409,11 +425,133 @@ test('A listener gets only the events that its role may read', async () => {
   assert.equal((await call('DELETE', `${hub}/${b.body.id}`, { roles: ['b-viewer'] })).status, 204);
 });
 
+// --- Service Quality Management ----------------------------------------------------------------
+
+const objective = { name: 'New', conformanceComparator: '>=', conformanceTarget: '99', serviceLevelObjectiveParameter: { name: 'Availability' } };
+
+test('Both APIs have the same access rules', () => {
+  // The images are built from separate folders, so each has its own copy of these files
+  for (const file of ['accessToken', 'authorization', 'rolePermissions', 'organizationScope', 'listResource', 'retrieveResource', 'writeResource', 'notificationUtils', 'entrypoint']) {
+    const [catalog, copy] = [service, qualityService].map(dir => fs.readFileSync(path.join(dir, 'utils', file + '.js'), 'utf8'));
+    assert.equal(copy, catalog, `utils/${file}.js differs. Copy the changed one to the other service`);
+  }
+});
+
+test('Service levels belong to the organization whose specifications use them', async () => {
+  const expected = {
+    serviceLevelSpecification: { a: ['a-level', 'shared-level'], all: ['a-level', 'b-level', 'orphan-level', 'shared-level'] },
+    serviceLevelObjective: { a: ['a-objective', 'shared-objective'], all: ['a-objective', 'b-objective', 'orphan-objective', 'shared-objective'] }
+  };
+  for (const [type, { a, all }] of Object.entries(expected)) {
+    const list = await call('GET', `${quality}/${type}`, { roles: ['a-viewer'] });
+    assert.equal(list.status, 200, list.text);
+    assert.deepEqual(ids(list), a);
+    assert.equal(list.headers.get('x-total-count'), '2');
+    assert.deepEqual(ids(await call('GET', `${quality}/${type}`, { roles: ['administrator'] })), all);
+    for (const id of all) {
+      assert.equal((await call('GET', `${quality}/${type}/${id}`, { roles: ['a-viewer'] })).status, a.includes(id) ? 200 : 404, id);
+    }
+  }
+  for (const roles of [[], ['no-limit'], ['catalog-only'], ['job-viewer']]) {
+    assert.equal((await call('GET', quality + '/serviceLevelObjective', { roles })).status, 403, roles.join());
+  }
+  assert.equal((await call('GET', quality + '/serviceLevelSpecification', { roles: ['levels-only'] })).status, 200);
+  assert.equal((await call('GET', quality + '/serviceLevelObjective', { roles: ['levels-only'] })).status, 403);
+});
+
+test('The entry point of the quality API shows the operations that the token allows', async () => {
+  const names = async (url, roles) => Object.keys((await call('GET', url, { roles })).body._links).filter(name => name !== 'self').sort();
+  assert.deepEqual(await names(quality, ['a-viewer']),
+    ['listServiceLevelObjective', 'listServiceLevelSpecification', 'retrieveServiceLevelObjective', 'retrieveServiceLevelSpecification']);
+  assert.deepEqual(await names(quality, ['levels-only']), ['listServiceLevelSpecification', 'retrieveServiceLevelSpecification']);
+  const editor = await names(quality, ['a-editor']);
+  for (const name of ['createServiceLevelObjective', 'patchServiceLevelSpecification', 'deleteServiceLevelObjective', 'registerListener']) assert.ok(editor.includes(name), name);
+  assert.deepEqual(await names(quality), []);
+  assert.deepEqual(await names(quality, ['catalog-only']), []);
+});
+
+test('An editor cannot reach or take the service levels of another organization', async () => {
+  const refused = [
+    [403, ['a-viewer'], 'PATCH', quality + '/serviceLevelObjective/a-objective', { name: 'x' }],
+    [403, ['a-viewer'], 'POST', quality + '/serviceLevelObjective', objective],
+    [404, ['a-editor'], 'PATCH', quality + '/serviceLevelObjective/b-objective', { name: 'x' }],
+    [404, ['a-editor'], 'DELETE', quality + '/serviceLevelSpecification/b-level'],
+    [404, ['a-editor'], 'DELETE', quality + '/serviceLevelSpecification/orphan-level'],
+    [403, ['a-editor', 'b-viewer'], 'PATCH', quality + '/serviceLevelSpecification/b-level', { name: 'x' }],
+    [403, ['a-editor'], 'PATCH', quality + '/serviceLevelSpecification/shared-level', { name: 'x' }],
+    [403, ['a-editor'], 'DELETE', quality + '/serviceLevelObjective/shared-objective'],
+    // A reference would make the other organization's service level visible, in either API
+    [400, ['a-editor'], 'PATCH', quality + '/serviceLevelSpecification/a-level', { relatedServiceLevelObjective: refs('b-objective') }],
+    [400, ['a-editor'], 'POST', quality + '/serviceLevelSpecification', { name: 'x', relatedServiceLevelObjective: refs('b-objective') }],
+    [400, ['a-editor'], 'PATCH', enforced + '/serviceSpecification/a-specification', { serviceLevelSpecification: refs('b-level') }],
+    [400, ['a-editor'], 'POST', enforced + '/serviceSpecification', { name: 'x', serviceLevelSpecification: refs('b-level') }],
+    [400, ['ab-editor'], 'POST', quality + '/serviceLevelObjective', objective]
+  ];
+  for (const [status, roles, method, url, body] of refused) {
+    const res = await call(method, url, { roles, body });
+    assert.equal(res.status, status, `${roles} ${method} ${url} ${JSON.stringify(body)} ${res.text}`);
+  }
+  assert.deepEqual(ids(await call('GET', quality + '/serviceLevelObjective', { roles: ['b-viewer'] })), ['b-objective', 'shared-objective']);
+});
+
+test('An editor can add service levels to a specification, and another organization never sees them', async () => {
+  const roles = ['a-editor'];
+  const created = [];
+  const create = async (url, body) => {
+    const res = await call('POST', url, { roles, body });
+    assert.equal(res.status, 201, res.text);
+    assert.ok(!res.text.includes('_organization'));
+    created.push(`${url}/${res.body.id}`);
+    assert.equal((await call('GET', created.at(-1), { roles: ['a-viewer'] })).status, 200);
+    assert.equal((await call('GET', created.at(-1), { roles: ['b-viewer'] })).status, 404);
+    return res.body.id;
+  };
+  const target = await create(quality + '/serviceLevelObjective', objective);
+  const level = await create(quality + '/serviceLevelSpecification', { name: 'New', relatedServiceLevelObjective: refs(target) });
+  await create(enforced + '/serviceSpecification', { name: 'New', serviceLevelSpecification: refs(level) });
+  for (const url of created) {
+    const patched = await call('PATCH', url, { roles, body: { name: 'Renamed' } });
+    assert.equal(patched.status, 200, patched.text);
+    assert.ok(!patched.text.includes('_organization'));
+  }
+  for (const url of created.reverse()) assert.equal((await call('DELETE', url, { roles })).status, 204);
+});
+
+test('Service levels follow a specification that moves to another organization', async () => {
+  const see = async role => ids(await call('GET', quality + '/serviceLevelObjective', { roles: [role] })).includes('orphan-objective');
+  assert.equal(await see('b-viewer'), false);
+  const link = serviceLevelSpecification => call('PATCH', enforced + '/serviceSpecification/b-specification', { roles: ['administrator'], body: { serviceLevelSpecification } });
+  assert.equal((await link(refs('b-level', 'shared-level', 'orphan-level'))).status, 200);
+  assert.equal(await see('b-viewer'), true);
+  assert.equal(await see('a-viewer'), false);
+  assert.equal((await link(refs('b-level', 'shared-level'))).status, 200);
+  assert.equal(await see('b-viewer'), false);
+});
+
+test('A listener of the quality API gets only the events that its role may read', async () => {
+  const register = (role, name) => call('POST', quality + '/hub', { roles: [role], body: { callback: `${supportUrl}/${name}` } });
+  const [a, b] = [await register('a-viewer', 'quality-a'), await register('b-viewer', 'quality-b')];
+  assert.equal(a.status, 201, a.text);
+  const { body: { id } } = await call('POST', quality + '/serviceLevelObjective', { roles: ['a-editor'], body: objective });
+  await call('PATCH', `${quality}/serviceLevelObjective/${id}`, { roles: ['a-editor'], body: { name: 'Renamed' } });
+  await call('DELETE', `${quality}/serviceLevelObjective/${id}`, { roles: ['a-editor'] });
+  const about = () => events.filter(e => e.event.serviceLevelObjective && e.event.serviceLevelObjective.id === id);
+  await until('the events', () => about().length === 3);
+  await sleep(300);
+  assert.deepEqual(about().map(e => e.listener), Array(3).fill('/quality-a'));
+  assert.ok(!JSON.stringify(about()).includes('_organization'));
+  assert.equal((await call('DELETE', `${quality}/hub/${a.body.id}`, { roles: ['b-viewer'] })).status, 404);
+  assert.equal((await call('DELETE', `${quality}/hub/${a.body.id}`, { roles: ['a-viewer'] })).status, 204);
+  assert.equal((await call('DELETE', `${quality}/hub/${b.body.id}`, { roles: ['b-viewer'] })).status, 204);
+});
+
 test('Log mode refuses nothing, and never logs the token', async () => {
   const bearer = await token(['a-viewer']);
   assert.equal((await call('GET', logged + '/serviceCatalog')).status, 200);
   assert.equal((await call('GET', logged + '/serviceCatalog', { bearer })).body.length, 3);
+  assert.equal((await call('GET', qualityLogged + '/serviceLevelObjective')).body.length, 4);
   assert.match(outputs.logged, /refused with 401/);
+  assert.match(outputs.qualityLogged, /refused with 401/);
   assert.match(outputs.logged, /"roles":\["a-viewer"\],"outcome":"allowed for organizations a"/);
   for (const output of Object.values(outputs)) {
     assert.ok(!output.includes(bearer));
@@ -428,4 +566,5 @@ test('A changed permission applies to tokens already issued, and access stops wh
   await until('the new permission', async () => { const res = await get(); return ids(res).join() === 'b-catalog'; });
   permissionsStatus = 500;
   await until('the refusal', async () => (await get()).status === 503);
+  await until('the refusal of the quality API', async () => (await call('GET', quality + '/serviceLevelObjective', { bearer })).status === 503);
 });

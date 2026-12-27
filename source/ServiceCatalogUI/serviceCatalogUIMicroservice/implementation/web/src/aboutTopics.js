@@ -139,10 +139,10 @@ const TOPICS = [
     id: 'TMF657', group: 'TMF657', title: 'Service Quality Management API', code: 'TMF657',
     text: [
       'Describes the quality that a service should reach. It holds the targets, and the named sets that service specifications refer to. It does not hold measurements.',
-      'This API does not check who is calling it. When you sign in to this interface, the interface applies your permission sets to it instead.',
+      'It checks who is calling, and applies the same permission sets as the Service Catalog API.',
     ],
     resources: ['serviceLevelObjective', 'serviceLevelSpecification'],
-    see: ['events'],
+    see: ['ownership', 'events'],
   },
   {
     id: 'serviceLevelObjective', api: 'TMF657', operations: ALL,
@@ -183,7 +183,7 @@ const TOPICS = [
     id: 'permissionSpecificationSet', title: 'Permission sets', api: 'TMF672', operations: ALL,
     text: [
       'Everything that one role may do. When a set is created, the Canvas creates a role with the same name in Keycloak, which can then be given to people.',
-      'Each permission in the set is a permission specification. It names a function, which is usually a type of resource, and an action, which is read, or read and write. Permissions on catalogs, categories, candidates and specifications also say which organizations’ catalogs they cover.',
+      'Each permission in the set is a permission specification. It names a function, which is usually a type of resource, and an action, which is read, or read and write. Permissions on catalogs and everything in them, including service levels, also say which organizations’ catalogs they cover.',
       'When permissions are applied, only the component’s administrator role can change these sets. Everyone else can see the sets of their own roles, unless they have been given permission to see them all. Someone with several roles has the permissions of all of them.',
     ],
     attributes: {
@@ -277,6 +277,7 @@ const TOPICS = [
     text: [
       'A catalog belongs to an organization. The owner is the related party with the role Owner and the referred type Organization.',
       'The categories, candidates and specifications in a catalog belong to the same organization. A specification can also name its own owner.',
+      'A service level specification belongs to the organizations whose service specifications refer to it, and so do its objectives. Until one does, it belongs to the organization of the role that created it.',
       'A role covers all organizations or only some of them. When the component applies permissions, it leaves out everything that belongs to an organization the role does not cover. If you expected to see something that is missing here, this is the likely reason.',
     ],
     see: ['permissionSpecificationSet', 'serviceCatalog'],

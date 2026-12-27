@@ -12,7 +12,7 @@ Set `MONGODB_HOST` and `MONGODB_PORT` to use another MongoDB. Each run uses its 
 
 They cover create, list, retrieve, patch and delete for every resource of the TMF633, TMF657 and TMF701 APIs, the full TMF633 `ServiceSpecification` schema, the filters, and the events, from the hub to the metrics.
 
-`authorization.test.js` covers role-based access: refused tokens, what each role sees and may change, which operations the entry point shows, and which events reach a listener. It signs its own tokens and stands in for Keycloak and the TMF672 API.
+`authorization.test.js` covers role-based access to the TMF633 and TMF657 APIs: refused tokens, what each role sees and may change, which operations the entry point shows, and which events reach a listener. It signs its own tokens and stands in for Keycloak and the TMF672 API.
 
 `roles-api.test.js` covers the TMF672 API: who may read and change the permission sets, reading those of your own roles, the entry point, the internal port, and what listeners are told.
 

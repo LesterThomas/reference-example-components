@@ -6,7 +6,9 @@ import { administer, call, clientRole, must, only } from '../keycloak.mjs';
 
 const data = JSON.parse(readFileSync(new URL('access-test-data.json', import.meta.url), 'utf8'));
 const CATALOG_TYPES = ['ServiceCatalog', 'ServiceCategory', 'ServiceCandidate', 'ServiceSpecification'];
-const PERMISSIONS_CACHE_MS = 15000; // the Service Catalog API keeps permissions for 10 seconds
+const LEVEL_TYPES = ['ServiceLevelSpecification', 'ServiceLevelObjective'];
+const TYPES = [...CATALOG_TYPES, ...LEVEL_TYPES];
+const PERMISSIONS_CACHE_MS = 15000; // the APIs keep permissions for 10 seconds
 
 function setting(name, fallback) {
   const value = process.env[name] || fallback;
@@ -25,6 +27,7 @@ if (!command) {
 const COMPONENT = setting('COMPONENT_NAME', 'r1-servicecatalogmanagement');
 const BASE = setting('BASE_URL', 'https://localhost');
 const CATALOG_URL = setting('CATALOG_URL', `${BASE}/${COMPONENT}/tmf-api/serviceCatalogManagement/v4`);
+const QUALITY_URL = setting('QUALITY_URL', `${BASE}/${COMPONENT}/tmf-api/serviceQualityManagement/v4`);
 const ROLES_URL = setting('ROLES_URL', `${BASE}/${COMPONENT}/rolesAndPermissionsManagement/v5`);
 const KEYCLOAK_URL = setting('KEYCLOAK_URL');
 const REALM = setting('KEYCLOAK_REALM', 'odari');
@@ -33,7 +36,7 @@ const CLIENT_ID = setting('AUTHORIZATION_CLIENT_ID', COMPONENT);
 const ADMINISTRATOR_ROLE = setting('ADMINISTRATOR_ROLE', 'permissionsAdministrator');
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-const collection = type => `${CATALOG_URL}/${type[0].toLowerCase()}${type.slice(1)}`;
+const collection = type => `${LEVEL_TYPES.includes(type) ? QUALITY_URL : CATALOG_URL}/${type[0].toLowerCase()}${type.slice(1)}`;
 const SETS = `${ROLES_URL}/permissionSpecificationSet`;
 
 // --- Keycloak -----------------------------------------------------------------------------
@@ -89,7 +92,10 @@ async function load() {
     if (!value || typeof value !== 'object') return value;
     const { $ref, ...rest } = value;
     const result = Object.fromEntries(Object.entries(rest).map(([key, item]) => [key, resolve(item)]));
-    return $ref ? { id: created[$ref].id, name: $ref, ...result } : result;
+    if (!$ref) return result;
+    // TMF657 has no name in a reference to an objective
+    const name = created[$ref].conformanceTarget ? {} : { name: $ref };
+    return { id: created[$ref].id, ...name, ...result };
   };
   for (const { type, body } of data.catalog) {
     created[body.name] = await must(201, 'POST', collection(type), { token, body: resolve(body) });
@@ -97,10 +103,12 @@ async function load() {
   console.log(`Created ${data.catalog.length} catalog resources`);
 }
 
-/** Waits until the Service Catalog API has read the new permission sets. */
+/** Waits until both APIs have read the new permission sets. */
 async function permitted(token) {
   const end = Date.now() + PERMISSIONS_CACHE_MS;
-  while ((await call('GET', collection('ServiceCatalog'), { token })).status === 403 && Date.now() < end) await sleep(1000);
+  for (const type of ['ServiceCatalog', 'ServiceLevelObjective']) {
+    while ((await call('GET', collection(type), { token })).status === 403 && Date.now() < end) await sleep(1000);
+  }
 }
 
 async function check() {
@@ -123,7 +131,7 @@ async function check() {
   await permitted(as('catalog-admin'));
 
   const byName = {};
-  for (const type of CATALOG_TYPES) {
+  for (const type of TYPES) {
     for (const item of named(await must(200, 'GET', collection(type), { token: as('catalog-admin') }), data.namePrefix)) {
       byName[item.name.slice(data.namePrefix.length)] = { ...item, url: `${collection(type)}/${item.id}` };
     }
@@ -135,7 +143,7 @@ async function check() {
 
   console.log('Requests without a valid access token');
   const idToken = await signIn(`${data.rolePrefix}catalog-admin`, 'id_token');
-  for (const [api, url] of [['catalog', collection('ServiceCatalog')], ['roles', SETS]]) {
+  for (const [api, url] of [['catalog', collection('ServiceCatalog')], ['quality', collection('ServiceLevelObjective')], ['roles', SETS]]) {
     await answers(`${api} API without a token`, 401, 'GET', url);
     await answers(`${api} API with an altered token`, 401, 'GET', url, { token: as('catalog-admin').replace(/\.[^.]+$/, '.AAAA') });
     await answers(`${api} API with an ID token`, 401, 'GET', url, { token: idToken });
@@ -148,12 +156,11 @@ async function check() {
     return list.status === 200 ? named(list.body, data.namePrefix).map(entry => entry.name).sort() : list.status;
   };
   for (const user of data.users) {
-    for (const type of CATALOG_TYPES) {
+    for (const type of TYPES) {
       same(`${user.username} lists ${type}`, await seenBy(tokens[user.username], type), user.sees[type]);
     }
     // Asking for one resource must give the same answer as the list
-    const type = 'ServiceSpecification';
-    for (const { body } of data.catalog.filter(entry => entry.type === type)) {
+    for (const { type, body } of data.catalog.filter(entry => ['ServiceSpecification', 'ServiceLevelObjective'].includes(entry.type))) {
       const sees = user.sees[type];
       const expected = typeof sees === 'number' ? sees : sees.includes(body.name) ? 200 : 404;
       await answers(`${user.username} gets ${body.name}`, expected, 'GET',
@@ -167,19 +174,26 @@ async function check() {
 
   console.log('Which operations the entry point shows each user');
   for (const user of data.users) {
-    const entry = await call('GET', `${CATALOG_URL}/`, { token: tokens[user.username] });
-    const shown = entry.status === 200 ? CATALOG_TYPES.filter(type => entry.body._links[`list${type}`]) : entry.status;
-    // A user with no role gets a 401 everywhere. Otherwise a list is shown if it answers.
-    const listed = CATALOG_TYPES.filter(type => typeof user.sees[type] !== 'number');
-    same(`${user.username} is shown the lists it can read`, shown, user.roles.length > 0 ? listed : 401);
+    for (const [api, url, types] of [['catalog', CATALOG_URL, CATALOG_TYPES], ['quality', QUALITY_URL, LEVEL_TYPES]]) {
+      const entry = await call('GET', `${url}/`, { token: tokens[user.username] });
+      const shown = entry.status === 200 ? types.filter(type => entry.body._links[`list${type}`]) : entry.status;
+      // A user with no role gets a 401 everywhere. Otherwise a list is shown if it answers.
+      const listed = types.filter(type => typeof user.sees[type] !== 'number');
+      same(`${user.username} is shown the lists of the ${api} API that it can read`, shown, user.roles.length > 0 ? listed : 401);
+    }
   }
-  const offers = async name => Object.entries((await call('GET', `${CATALOG_URL}/`, { token: as(name) })).body._links).filter(([key]) => key !== 'self');
+  const offers = async (name, url = CATALOG_URL) => Object.entries((await call('GET', `${url}/`, { token: as(name) })).body._links).filter(([key]) => key !== 'self');
   same('partner-viewer is shown only GET operations', (await offers('partner-viewer')).filter(([, link]) => link.method !== 'GET'), []);
   same('partner-editor is shown changes', (await offers('partner-editor')).some(([key]) => key === 'createServiceCatalog'), true);
+  same('partner-viewer is shown only GET operations on service levels',
+    (await offers('partner-viewer', QUALITY_URL)).filter(([, link]) => link.method !== 'GET'), []);
+  same('partner-editor is shown changes to service levels',
+    (await offers('partner-editor', QUALITY_URL)).some(([key]) => key === 'createServiceLevelObjective'), true);
 
   console.log('What each user may change in the catalogs');
+  // Writes a value that is already there. An objective has no description
   const change = async (name, target, expected) => answers(`${name} changes ${target}`, expected, 'PATCH', item(target).url,
-    { token: as(name), body: { description: item(target).description } });
+    { token: as(name), body: item(target).description ? { description: item(target).description } : { name: item(target).name } });
   await change('vodafone-editor', 'Vodafone Specification', 200);
   await change('vodafone-editor', 'Vodafone Catalog', 200);
   await change('vodafone-editor', 'Partner Specification', 404);
@@ -213,6 +227,37 @@ async function check() {
     await answers('partner-viewer gets the new Vodafone specification', 404, 'GET', url, { token: as('partner-viewer') });
     await answers('vodafone-viewer gets the new Vodafone specification', 200, 'GET', url, { token: as('vodafone-viewer') });
     await answers('vodafone-editor deletes it', 204, 'DELETE', url, { token: as('vodafone-editor') });
+  }
+
+  console.log('What each user may change in the service levels');
+  await change('vodafone-editor', 'Vodafone Service Level', 200);
+  await change('vodafone-editor', 'Vodafone Objective', 200);
+  await change('vodafone-editor', 'Partner Objective', 404);
+  await change('vodafone-editor', 'Shared Service Level', 403);
+  await change('vodafone-editor', 'Shared Objective', 403);
+  await change('vodafone-editor', 'Orphan Objective', 404);
+  await change('partner-editor', 'Partner Service Level', 200);
+  await change('partner-editor', 'Vodafone Service Level', 404);
+  await change('mixed', 'Vodafone Objective', 200);
+  await change('mixed', 'Partner Objective', 403);
+  await change('catalog-admin', 'Orphan Service Level', 200);
+  for (const name of ['vodafone-viewer', 'both-viewer', 'specification-viewer', 'no-limit', 'roles-admin']) {
+    await change(name, 'Vodafone Objective', 403);
+  }
+  await change('no-role', 'Vodafone Objective', 401);
+  await answers('vodafone-viewer deletes an objective', 403, 'DELETE', item('Vodafone Objective').url, { token: as('vodafone-viewer') });
+  await answers('vodafone-editor deletes the partner objective', 404, 'DELETE', item('Partner Objective').url, { token: as('vodafone-editor') });
+  await answers('vodafone-editor uses the partner objective', 400, 'POST', collection('ServiceLevelSpecification'),
+    { token: as('vodafone-editor'), body: { ...temporary, relatedServiceLevelObjective: [{ id: item('Partner Objective').id }] } });
+  await answers('vodafone-editor adds the partner service level to a specification', 400, 'PATCH', item('Vodafone Specification').url,
+    { token: as('vodafone-editor'), body: { serviceLevelSpecification: [{ id: item('Partner Service Level').id }] } });
+  const level = await answers('vodafone-editor creates a service level', 201, 'POST', collection('ServiceLevelSpecification'),
+    { token: as('vodafone-editor'), body: { ...temporary, relatedServiceLevelObjective: [{ id: item('Vodafone Objective').id }] } });
+  if (level?.id) {
+    const url = `${collection('ServiceLevelSpecification')}/${level.id}`;
+    await answers('partner-viewer gets the new Vodafone service level', 404, 'GET', url, { token: as('partner-viewer') });
+    await answers('vodafone-viewer gets the new Vodafone service level', 200, 'GET', url, { token: as('vodafone-viewer') });
+    await answers('vodafone-editor deletes the service level', 204, 'DELETE', url, { token: as('vodafone-editor') });
   }
 
   console.log('Who may read and change the roles');
@@ -283,7 +328,7 @@ async function cleanup() {
     await addUser(kc, client, `${data.rolePrefix}catalog-admin`, [`${data.rolePrefix}catalog-admin`]);
     const token = await signIn(`${data.rolePrefix}catalog-admin`);
     await permitted(token);
-    for (const type of CATALOG_TYPES) {
+    for (const type of TYPES) {
       for (const { id } of named(await must(200, 'GET', collection(type), { token }), data.namePrefix)) {
         await must(204, 'DELETE', `${collection(type)}/${id}`, { token });
       }
