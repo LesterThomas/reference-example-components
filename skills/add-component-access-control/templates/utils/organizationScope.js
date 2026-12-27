@@ -24,6 +24,7 @@ for (const type of RESOURCES) {
   if (!hasOwner(type) && parentsOf(type).length === 0) wrong('needs root, owner or parents');
   if (isRoot(type) && parentsOf(type).length > 0) wrong('cannot have both root and parents');
   Object.entries(referencesOf(type)).forEach(([attribute, target]) => {
+    if (attribute.split('.').length > 2) wrong('has the reference ' + attribute + ', which is nested more than one level');
     if (!OWNERSHIP[target]) wrong('refers in ' + attribute + ' to ' + target + ', which is not listed');
   });
   parentsOf(type).forEach(parent => {
@@ -38,6 +39,13 @@ for (const type of RESOURCES) {
 const asList = value => (value === undefined || value === null ? [] : [].concat(value));
 const idOf = reference => (reference !== null && typeof reference === 'object' ? reference.id : reference);
 const idsOf = references => asList(references).map(idOf).filter(id => id !== undefined && id !== null);
+// "productRelationship.product" is the "product" of each item in the list "productRelationship"
+const nameOf = attribute => attribute.split('.')[0];
+const referenceIn = (attribute, item) => {
+  const nested = attribute.split('.')[1];
+  return nested ? (item || {})[nested] : item;
+};
+const idsAt = (doc, attribute) => idsOf(asList(doc[nameOf(attribute)]).map(item => referenceIn(attribute, item)));
 const overlaps = (a, b) => a.some(value => b.includes(value));
 const flat = lists => [].concat(...lists);
 const exactly = text => new RegExp('^' + text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$', 'i');
@@ -102,7 +110,7 @@ async function resourcesOf(db, organizations) {
   }));
   const found = await walk(db, start, (type, docs) => flat(RESOURCES.map(child =>
     parentsOf(child).filter(parent => parent.type === type).map(parent => [child, parent.listedIn
-      ? { id: { $in: flat(docs.map(doc => idsOf(doc[parent.listedIn]))) } }
+      ? { id: { $in: flat(docs.map(doc => idsAt(doc, parent.listedIn))) } }
       : pointsTo(parent.refersTo, docs.map(doc => doc.id))]))));
   const visible = {};
   RESOURCES.forEach(type => { visible[type] = new Set(found[type].keys()); });
@@ -117,7 +125,7 @@ async function resourcesOf(db, organizations) {
 async function claimsOn(db, type, doc) {
   const containers = await walk(db, { [type]: [doc] }, (current, docs) => parentsOf(current).map(parent => [parent.type, parent.listedIn
     ? pointsTo(parent.listedIn, docs.map(d => d.id).filter(id => id !== undefined))
-    : { id: { $in: flat(docs.map(d => idsOf(d[parent.refersTo]))) } }]));
+    : { id: { $in: flat(docs.map(d => idsAt(d, parent.refersTo))) } }]));
   const claims = [];
   for (const current of RESOURCES) {
     for (const found of containers[current].values()) {
@@ -136,7 +144,7 @@ async function withoutHiddenReferences(db, type, docs, visible) {
   const hidden = {};
   const attributes = Object.entries(OWNERSHIP[type] ? referencesOf(type) : {});
   for (const [attribute, target] of attributes) {
-    const ids = flat(docs.map(doc => idsOf(doc[attribute]))).filter(id => !visible[target].has(id));
+    const ids = flat(docs.map(doc => idsAt(doc, attribute))).filter(id => !visible[target].has(id));
     // A reference to something that is not stored here hides nothing, so it stays
     const stored = ids.length > 0 ? await find(db, target, { id: { $in: ids } }, []) : [];
     hidden[attribute] = new Set(stored.map(doc => doc.id));
@@ -144,9 +152,11 @@ async function withoutHiddenReferences(db, type, docs, visible) {
   return docs.map(doc => {
     const clean = Object.assign({}, doc);
     for (const [attribute] of attributes) {
-      if (hidden[attribute].size === 0 || clean[attribute] === undefined) continue;
-      if (Array.isArray(clean[attribute])) clean[attribute] = clean[attribute].filter(ref => !hidden[attribute].has(idOf(ref)));
-      else if (hidden[attribute].has(idOf(clean[attribute]))) delete clean[attribute];
+      const name = nameOf(attribute);
+      if (hidden[attribute].size === 0 || clean[name] === undefined) continue;
+      const shown = item => !hidden[attribute].has(idOf(referenceIn(attribute, item)));
+      if (Array.isArray(clean[name])) clean[name] = clean[name].filter(shown);
+      else if (!shown(clean[name])) delete clean[name];
     }
     return clean;
   });
@@ -164,17 +174,19 @@ async function checkWrite(db, type, payload, old, organizations) {
   // A reference can bring another resource into the caller's data, or put this one into
   // someone else's. The answer is the same whether the target is hidden or does not exist.
   for (const [attribute, target] of Object.entries(referencesOf(type))) {
-    if (payload[attribute] === undefined) continue;
-    const before = old ? idsOf(old[attribute]) : [];
-    const refused = idsOf(payload[attribute]).filter(id => !visible[target].has(id) && !before.includes(id));
+    const name = nameOf(attribute);
+    if (payload[name] === undefined) continue;
+    const before = old ? idsAt(old, attribute) : [];
+    const refused = idsAt(payload, attribute).filter(id => !visible[target].has(id) && !before.includes(id));
     if (refused.length > 0) {
       throw new TError(TErrorEnum.INVALID_BODY_FIELD, `${attribute}: no ${target} with id ${refused.join(', ')} found`);
     }
     // The caller was not shown the hidden references, so replacing the list must not drop them
-    if (old && Array.isArray(old[attribute]) && Array.isArray(payload[attribute])) {
-      const shown = (await withoutHiddenReferences(db, type, [old], visible))[0][attribute];
-      const kept = old[attribute].filter(ref => !shown.includes(ref) && !idsOf(payload[attribute]).includes(idOf(ref)));
-      result[attribute] = payload[attribute].concat(kept);
+    if (old && Array.isArray(old[name]) && Array.isArray(payload[name])) {
+      const shown = (await withoutHiddenReferences(db, type, [old], visible))[0][name];
+      const sent = idsAt(payload, attribute);
+      const kept = old[name].filter(item => !shown.includes(item) && !sent.includes(idOf(referenceIn(attribute, item))));
+      result[name] = payload[name].concat(kept);
     }
   }
 

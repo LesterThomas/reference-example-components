@@ -96,7 +96,7 @@ that were the component's own, such as mandatory attributes that are checked in 
 ### 3. Test the APIs
 
 Copy `templates/tests/` to `source/<C>/tests/`, and fill in `access.test.config.json`: one entry per
-API, and per resource a body that the API accepts. Then, with a MongoDB on port 27017:
+API, and per resource a body that the API accepts, and `links` for its references. Then, with a MongoDB on port 27017:
 
 ```bash
 cd source/<C>/tests && node --test access.test.js

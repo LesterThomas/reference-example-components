@@ -17,9 +17,29 @@ spec:
   - port: 8080
     targetPort: {{.Release.Name}}-psapi
     name: http-{{.Release.Name}}-permissionspecapi
-  type: NodePort
+  type: {{ include "productinventory.serviceType" . }}
   selector:
     impl: {{.Release.Name}}-permissionspecapi
+{{- if ne (include "productinventory.authorizationMode" .) "off" }}
+---
+# Lets the component's own APIs read the permission sets without a token. It cannot change them,
+# and it is not one of the component's exposed APIs, so the gateway has no route to it.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{.Release.Name}}-permissionspecapi-internal
+  labels:
+    app: {{.Release.Name}}-{{.Values.component.name}}
+    oda.tmforum.org/componentName: {{.Release.Name}}-{{.Values.component.name}}
+spec:
+  ports:
+  - port: 8081
+    targetPort: internal
+    name: http-{{.Release.Name}}-permissionspecapi-internal
+  type: ClusterIP
+  selector:
+    impl: {{.Release.Name}}-permissionspecapi
+{{- end }}
 {{- else }}
 apiVersion: v1
 kind: Service
@@ -33,7 +53,7 @@ spec:
   - port: 8080
     targetPort: {{.Release.Name}}-prapi
     name: http-{{.Release.Name}}-partyroleapi
-  type: NodePort
+  type: {{ include "productinventory.serviceType" . }}
   selector:
     impl: {{.Release.Name}}-partyroleapi
 {{- end }}

@@ -17,6 +17,8 @@ const OWNER_ROLE = 'Owner';
 //               attribute: 'Type'. References that the caller may not see are left out of
 //               answers, and refused in requests. Every link in "parents" must be here too.
 //
+//               An attribute of the items in a list is 'list.attribute': 'Type'.
+//
 // Leave out resources that belong to nobody, such as import jobs: permissions on them take no
 // limit, and show every one.
 //

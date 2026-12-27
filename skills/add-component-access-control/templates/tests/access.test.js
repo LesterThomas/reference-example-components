@@ -7,6 +7,9 @@
 // For each resource: its type, its collection path, and bodies that the API accepts for create
 // and patch. The owner of a root resource is added here. Set "delete" to false if there is none.
 //
+// "links" gives, for each attribute in the "references" of ownership.js, a value with "$id" where
+// the id of the other resource goes. Both resources must be root ones.
+//
 // This covers what is the same for every API. The links between resources (what a container
 // shows, shared content, hidden references) differ, so write tests of those next to this one.
 
@@ -103,6 +106,10 @@ function role(name, action, organizations) {
       }]
     }))
   };
+}
+
+for (const service of config.services) for (const resource of service.resources) {
+  if (resource.links && !Array.isArray(Object.values(resource.links)[0])) throw new Error('"links" takes a list for each attribute');
 }
 
 const isRoot = (service, type) => Boolean(service.rules.OWNERSHIP[type].root);
@@ -235,6 +242,44 @@ for (const service of config.services) {
         assert.equal(res.status, done, res.text);
         assert.ok(!res.text.includes('"_'));
       }
+    });
+  }
+
+  for (const resource of service.resources) for (const [attribute, value] of Object.entries(resource.links || {})) {
+    const name = attribute.split('.')[0];
+
+    test(`${resource.type}: a reference in ${attribute} to another organization's resource is hidden and refused`, async () => {
+      const url = service.url + resource.path;
+      const target = service.resources.find(r => r.type === service.rules.OWNERSHIP[resource.type].references[attribute]);
+      const linkTo = (...targets) => [].concat(...targets.map(id => JSON.parse(JSON.stringify(value).replaceAll('$id', id))));
+      const made = {};
+      for (const org of ['a', 'b']) {
+        const res = await call('POST', service.url + target.path, { roles: ['administrator'], body: bodyFor(service, target, org) });
+        assert.equal(res.status, 201, res.text);
+        made[org] = res.body.id;
+      }
+      const both = await call('POST', url, { roles: ['administrator'], body: { ...bodyFor(service, resource, 'a'), [name]: linkTo(made.a, made.b) } });
+      assert.equal(both.status, 201, both.text);
+      const one = `${url}/${both.body.id}`;
+
+      for (const target of [one, `${one}?fields=${name}`, `${url}?id=${both.body.id}`]) {
+        const seen = await call('GET', target, { roles: ['a-viewer'] });
+        assert.equal(seen.status, 200, seen.text);
+        assert.ok(seen.text.includes(made.a) && !seen.text.includes(made.b), target);
+      }
+      // the caller was not shown the other reference, so replacing the list keeps it
+      const patched = await call('PATCH', one, { roles: ['a-editor'], body: { [name]: [] } });
+      assert.equal(patched.status, 200, patched.text);
+      assert.ok(!patched.text.includes(made.b));
+      const all = await call('GET', one, { roles: ['administrator'] });
+      assert.ok(all.text.includes(made.b) && !all.text.includes(made.a));
+
+      for (const id of [made.b, 'does-not-exist']) {
+        const refused = await call('POST', url, { roles: ['a-editor'], body: { ...bodyFor(service, resource, 'a'), [name]: linkTo(id) } });
+        assert.equal(refused.status, 400, refused.text);
+        assert.equal((await call('PATCH', `${url}/${made.a}`, { roles: ['a-editor'], body: { [name]: linkTo(id) } })).status, 400);
+      }
+      assert.equal((await call('POST', url, { roles: ['a-editor'], body: { ...bodyFor(service, resource, 'a'), [name]: linkTo(made.a) } })).status, 201);
     });
   }
 

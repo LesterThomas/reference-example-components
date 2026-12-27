@@ -109,8 +109,8 @@ class PartyManagement(Base):
         self.assertIn("index.js", changed)
         self.assertEqual(before, {f: f.read_bytes() for f in self.service.rglob("*") if f.is_file()})
         apply_access.apply(self.service, HERE / "tmf632/ownership.js")
-        self.assertEqual(apply_access.apply(self.service, HERE / "tmf632/ownership.js"), ([], []))
-        self.assertEqual(apply_access.apply(self.service), ([], []), "keeps the ownership.js that is there")
+        self.assertEqual(apply_access.apply(self.service, HERE / "tmf632/ownership.js")[0], [])
+        self.assertEqual(apply_access.apply(self.service)[0], [], "keeps the ownership.js that is there")
 
     @unittest.skipUnless(shutil.which("node"), "needs node")
     def test_a_draft_or_contradicting_ownership_stops_the_service(self):

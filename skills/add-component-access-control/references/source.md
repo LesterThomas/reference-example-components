@@ -29,8 +29,10 @@ const OWNERSHIP = {
   `function` of a permission.
 - `references` needs every attribute that points to a resource listed here, also the ones that give no
   ownership. A missing one lets a caller learn the id and name of another organization's resource.
-- An attribute can hold an id, a reference with an `id`, or a list of either. Nested attributes, such as
-  `orderItem.product`, are not supported. If one matters, extend `organizationScope.js` and test it.
+- An attribute can hold an id, a reference with an `id`, or a list of either. For a reference inside each item
+  of a list, write both names: `'productRelationship.product': 'Product'`. The whole item is then left out
+  when its reference is hidden. Deeper nesting is not supported. If it matters, extend `organizationScope.js`
+  and test it.
 - Two APIs that share a database need the same `ownership.js`, with the resources of both. The access
   test compares the copies.
 - The service refuses to start if a rule contradicts itself.
@@ -53,15 +55,19 @@ How the rules behave:
 | `utils/{accessToken,authorization,rolePermissions,organizationScope,writeResource}.js` | Added |
 | `utils/{listResource,retrieveResource,notificationUtils,entrypoint,errorUtils,mongoUtils}.js` | Replaced |
 | `utils/swaggerUtils.js` | `getResourceId` added, if missing |
-| `service/*Service.js` | create, patch and delete call `writeResource.js` |
+| `service/*Service.js` | create, patch and delete call `writeResource.js`. A list or retrieve that queries the database itself calls `listResource.js` or `retrieveResource.js` |
 | `index.js` | `/healthz`, `authorization.middleware` before the validation, `authorization.entrypoint` |
 | `package.json` | `jose` 4, which works with `require` |
 
 The order in `index.js` matters. The middleware runs after `swaggerMetadata`, which it needs to know the
 operation, and before `swaggerValidator`, so that a caller without access learns nothing.
 
-Every way to read or write the data must pass through these files. Search the service for
-`.collection(` outside `utils/`, and check each use.
+Every way to read or write the data must pass through these files. The script
+reports every service file that still has `.collection(`. A `/listener` operation is one to look for: it needs
+no token, so it must not store the event or publish it.
+
+`listResource.js` and `retrieveResource.js` also ask downstream APIs. If the component's own versions did not,
+take that part out again (`source/ProductInventory` is an example), or an upgrade adds calls that nobody asked for.
 
 ## Services the script refuses
 

@@ -22,7 +22,7 @@ In its **core function** it implements:
 In its **management function** it implements:
 * An open metrics endpoint that counts business events (ProductInstance create/update/delete). The Prometheus query to graph product instance creation events is:
   ```
-  rate(productinventory_api_counter{NotificationEvent="ProductCreationNotification"}[5m])
+  rate(productinventory_api_counter{NotificationEvent="ProductCreateEvent"}[5m])
   ```
 
 * Outbound Open Telemetry events. Configure in `values.yaml`:
@@ -41,6 +41,34 @@ In its **management function** it implements:
 In its **security function** it implements:
 * The *default* TMF672 User Roles and Permissions API (`permissionspec.enabled: true`) for dynamically managed roles.
 * The *alternative* TMF669 Party Role Management API (set `permissionspec.enabled: false`).
+
+### Role-based access
+
+The Product Inventory API and the TMF672 API can check the token of every caller, and limit each caller to the products of the organizations that their role covers. This is **off by default**, so existing installations keep working. It needs the TMF672 API (`permissionspec.enabled=true`).
+
+```
+helm upgrade <release name> oda-components/productinventory -n components \
+  --set security.authorization.mode=enforce \
+  --set security.authorization.issuer=https://<keycloak host>/realms/<realm> \
+  --set security.authorization.jwksUrl=http://<keycloak service>:<port>/realms/<realm>/protocol/openid-connect/certs
+```
+
+1. Give each product an owner: a `relatedParty` with the role `Owner` and the `@referredType` `Organization`. Until then, only a role for all organizations sees it.
+2. Create a permission set for each role in the component's TMF672 API, limited by `organizationId`. While the mode is not `enforce`, this needs no token. The [source README](../../source/ProductInventory/README.md#role-based-access) has the format and the rules, and [`accounts.mjs`](../../source/ProductInventory/tests/AccessControl/README.md) creates a sample set.
+3. If callers already use the API, install with `mode=log` first. The APIs then write what they would refuse to their logs, and refuse nothing.
+4. Change to `mode=enforce`.
+5. In Keycloak, give the role `permissionsAdministrator` on the component's client to whoever manages the permission sets. If the component was already installed, add the role to the client yourself first: the Canvas's component operator does not pass on roles that an upgrade adds.
+
+`issuer` must equal the `iss` claim of the tokens, which depends on the host name that clients use to reach Keycloak. `jwksUrl` can be a different, in-cluster address. The token's `aud` must contain the component's Keycloak client. Keycloak adds it when a user signs in through another client and has a role on this one.
+
+With `mode=enforce`, the chart also makes its Services `ClusterIP` instead of `NodePort`, because a NodePort lets callers go around the gateway. To turn the checks off again, set the mode to `off`, after deleting the permission set of the Canvas role: the job that creates it runs again.
+
+**What is not protected yet.** Do not rely on `enforce` alone where callers are not trusted:
+
+* The Product Inventory API reads all permission sets on an internal port that needs no token and cannot change them. The chart's NetworkPolicy lets only that API reach the port, but Kubernetes ignores the policy if the cluster's network does not support NetworkPolicies.
+* Anyone who can reach the TMF672 API can register a listener, because the Canvas does so without a token. Listeners learn which role changed, but not what it may do.
+* The metrics endpoint needs no token. It shows how many events there were, and nothing about the products.
+* MongoDB has no password, so anything inside the cluster can read it.
 
 ## Microservices
 
@@ -92,12 +120,18 @@ helm install r1 .\productinventory --set permissionspec.enabled=false -n compone
 |---|---|---|
 | `mongodb.port` | `27017` | Port for the MongoDB instance (host derived from release name) |
 | `mongodb.database` | `tmf` | Database name |
-| `api.image` | `lesterthomas/productinventoryapi:1.0.1` | Docker image for the Product Inventory API microservice |
+| `api.image` | `lesterthomas/productinventoryapi:1.0.2` | Docker image for the Product Inventory API microservice |
 | `api.otlp.console.enabled` | `false` | Log OpenTelemetry traces to console |
 | `api.otlp.protobuffCollector.enabled` | `true` | Send OpenTelemetry traces to the OTLP collector |
 | `api.otlp.protobuffCollector.url` | `http://observability-opentelemetry-collector...` | OTLP collector endpoint URL |
 | `metrics.image` | `tmforumodacanvas/productinventorymetrics:1.0.0` | Docker image for the open metrics microservice |
 | `permissionspec.enabled` | `true` | Use TMF672 PermissionSpecificationSet API (set `false` for TMF669 PartyRole) |
-| `permissionspec.image` | `tmforumodacanvas/permissionspecapi:1.0.0` | Docker image for the TMF672 role management microservice |
+| `permissionspec.image` | `lesterthomas/permissionspecapi:1.0.3` | Docker image for the TMF672 role management microservice |
+| `security.authorization.mode` | `off` | Role-based access: `off`, `log` or `enforce` |
+| `security.authorization.issuer` | empty | Accepted `iss` claim of the tokens. Separate several with commas |
+| `security.authorization.jwksUrl` | empty | URL of the issuer's public keys, as reached from the cluster |
+| `security.authorization.clientId` | `<release name>-<component name>` | Keycloak client whose roles apply |
+| `security.authorization.audience` | the client id | Value that the `aud` claim must contain |
+| `security.authorization.administratorRole` | `permissionsAdministrator` | The only role that may change the permission sets. It can always read them all |
 | `partyrole.image` | `tmforumodacanvas/partyroleapi:1.0.0` | Docker image for the TMF669 role management microservice |
 

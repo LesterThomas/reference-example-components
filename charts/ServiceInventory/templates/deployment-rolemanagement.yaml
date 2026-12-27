@@ -4,6 +4,7 @@ This template conditionally deploys either:
 - Permission Specification Set API (TMF672) when permissionspec.enabled=true
 - Party Role API (TMF669) when permissionspec.enabled=false (default for TMFC008)
 */}}
+{{- $mode := include "serviceinventory.authorizationMode" . }}
 {{- if .Values.permissionspec.enabled }}
 apiVersion: apps/v1
 kind: Deployment
@@ -39,14 +40,25 @@ spec:
           value: {{.Values.mongodb.database}}
         - name: NODE_ENV
           value: production
+        {{- if ne $mode "off" }}
+        {{- include "serviceinventory.authorizationEnv" . | nindent 8 }}
+        - name: AUTHORIZATION_ADMIN_ROLE
+          value: {{ .Values.security.authorization.administratorRole | quote }}
+        - name: INTERNAL_PORT
+          value: "8081"
+        {{- end }}
         imagePullPolicy: Always
         ports:
         - name: {{.Release.Name}}-psapi
           containerPort: 8080
+        {{- if ne $mode "off" }}
+        - name: internal
+          containerPort: 8081
+        {{- end }}
         startupProbe:
           httpGet:
             path: /{{.Release.Name}}-{{.Values.component.name}}/rolesAndPermissionsManagement/v5/permissionSpecificationSet
-            port: 8080
+            port: {{ if eq $mode "off" }}8080{{ else }}internal{{ end }}
           initialDelaySeconds: 10
           periodSeconds: 5
           failureThreshold: 30
