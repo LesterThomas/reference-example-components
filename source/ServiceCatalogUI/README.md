@@ -80,6 +80,8 @@ Sign-in is on when `OIDC_ISSUER` is set. The server then runs the OpenID Connect
 - each call that the component rejected, with the component's reason
 - each call that the interface stopped itself because the role does not allow it
 
+Each call shows the name of the component and the full address that the server called. On a Canvas on `localhost`, that is the gateway's address inside the cluster and not the one that a browser uses. A long name or address is shortened in the table, and shown in full when you point at it.
+
 Tokens are numbered, so that you can see which one a call used. The tokens themselves, sign-in codes and request bodies are not recorded.
 
 The interface normally renews a token 30 seconds before it expires, so the component never sees an expired one. To see the component reject a token:

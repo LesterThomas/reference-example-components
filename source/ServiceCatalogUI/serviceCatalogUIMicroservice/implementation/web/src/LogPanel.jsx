@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { AboutLink } from './About.jsx';
-import { reload, request, useAccess } from './api.js';
+import { reload, request, useAccess, useConfig } from './api.js';
 import { filterLog, mergeLog } from './log.js';
 import { NAVIGATION } from './resources.js';
 
 const POLL_MS = 1500;
 const OPEN = 'svcatui.log';
 const FILTERS = [['all', 'All'], ['keycloak', 'Keycloak'], ['component', 'Component'], ['rejected', 'Rejected']];
-const NAMES = { keycloak: 'Keycloak', component: 'Component' };
 // The resources whose API checks tokens.
 const CHECKED = NAVIGATION.filter(({ title }) => title !== 'Service levels').flatMap(({ types }) => types);
 
@@ -75,6 +74,7 @@ function TokenClock({ token, readAt }) {
 export default function LogPanel({ onClose }) {
   const { log, failed, setLetExpire } = useLog();
   const { canRead } = useAccess();
+  const names = { keycloak: 'Keycloak', component: useConfig().data?.component || 'Component' };
   const [filter, setFilter] = useState('all');
   const [cleared, setCleared] = useState(0);
   const list = useRef(null);
@@ -121,8 +121,8 @@ export default function LogPanel({ onClose }) {
               {shown.map((entry) => (
                 <tr key={entry.id} data-rejected={entry.rejected || undefined}>
                   <td><time dateTime={new Date(entry.time).toISOString()}>{TIME.format(entry.time)}</time></td>
-                  <td><span className="to" data-to={entry.to}>{NAMES[entry.to]}</span></td>
-                  <td><strong>{entry.method}</strong> <span title={entry.path}>{entry.path.split('/').slice(-2).join('/')}</span></td>
+                  <td><span className="to" data-to={entry.to} title={names[entry.to]}>{names[entry.to]}</span></td>
+                  <td><div className="call"><strong>{entry.method}</strong><span className="url" title={entry.url}><bdi dir="ltr">{entry.url}</bdi></span></div></td>
                   <td><strong>{entry.status || entry.result}</strong>{entry.ms !== undefined && <span className="ms"> {entry.ms} ms</span>}</td>
                   <td>{entry.text}</td>
                 </tr>

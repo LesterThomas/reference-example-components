@@ -24,6 +24,12 @@ export function reasonIn(text) {
   } catch { return ''; }
 }
 
+/** The address of a call as the log shows it: without a query, a user name or a password. */
+export function addressOf(url) {
+  const { origin, pathname } = new URL(url);
+  return origin + pathname;
+}
+
 export function createLog() {
   let entries = [];
   let lastId = 0;
@@ -34,6 +40,7 @@ export function createLog() {
     /**
      * @param {object} entry
      * @param {'keycloak'|'component'} entry.to
+     * @param {string} entry.url - where the call went, from addressOf
      * @param {number} [entry.status] - the HTTP status
      * @param {string} [entry.result] - shown instead, when there is no status
      * @param {number} [entry.started] - when the call was made, if it is over now
