@@ -22,7 +22,8 @@ const TOKEN_ERRORS = ['ERR_JWT_CLAIM_VALIDATION_FAILED', 'ERR_JWT_INVALID', 'ERR
  * @param {Object} config
  * @param {string[]} config.issuers - accepted values of the "iss" claim
  * @param {string} config.jwksUrl - where the issuer publishes its public keys
- * @param {string} config.audience - the value that the "aud" claim must contain
+ * @param {string} config.audience - the value that the "aud" claim must contain. The component's own
+ * service account needs none, because Keycloak leaves a client out of the audience of its own tokens
  * @param {string} config.clientId - the Keycloak client whose roles apply to this component
  */
 function createTokenValidator({ issuers, jwksUrl, audience, clientId }) {
@@ -37,7 +38,6 @@ function createTokenValidator({ issuers, jwksUrl, audience, clientId }) {
     try {
       ({ payload } = await jose.jwtVerify(match[1], keys, {
         issuer: issuers,
-        audience,
         algorithms: ALGORITHMS,
         clockTolerance: CLOCK_TOLERANCE_SECONDS,
         requiredClaims: ['exp', 'sub']
@@ -51,6 +51,12 @@ function createTokenValidator({ issuers, jwksUrl, audience, clientId }) {
       console.log('accessToken: could not check the token with the keys at ' + jwksUrl + ': ' + error.message);
       throw new TError(TErrorEnum.SERVICE_UNAVAILABLE, 'The access token could not be checked');
     }
+    // The component itself: its client signed in with its secret, and not a person through that client
+    const isComponent = payload.azp === clientId && payload.preferred_username === 'service-account-' + clientId.toLowerCase();
+    if (!isComponent && ![].concat(payload.aud || []).includes(audience)) {
+      console.log('accessToken: token refused: it is for another audience');
+      throw new TError(TErrorEnum.INVALID_CREDENTIALS, 'The access token is not valid for this component');
+    }
     // Keycloak signs ID tokens with the same keys, but they are not meant for calling APIs
     if (payload.typ === 'ID') throw new TError(TErrorEnum.INVALID_CREDENTIALS, 'An ID token is not an access token');
 
@@ -58,6 +64,7 @@ function createTokenValidator({ issuers, jwksUrl, audience, clientId }) {
     return {
       subject: payload.sub,
       client: payload.azp,
+      isComponent,
       roles: Array.isArray(access.roles) ? access.roles.filter(role => typeof role === 'string') : []
     };
   };

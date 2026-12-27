@@ -79,6 +79,16 @@ component:
 
 security:
   canvasSystemRole: canvasRole
+  # The Keycloak client that the Canvas creates for this component. The component signs in with it to
+  # call other components, which decide what its roles allow
+  componentClient:
+    # Keycloak's token endpoint, as the pods reach it, for example
+    # http://<keycloak service>:<port>/realms/odari/protocol/openid-connect/token.
+    # Without it, calls to other components have no token
+    tokenUrl: ""
+    # The Secret with client_id and client_secret, which the Canvas's credentials operator creates.
+    # Defaults to <release name>-<component name>-secret
+    secretName: ""
 
 mongodb:
   port: 27017
@@ -300,6 +310,7 @@ spec:
         impl: {{.Release.Name}}-{apishortname}api
         version: {{.Values.api.versionLabel}}
     spec:
+      {{- with include "{componentname}.componentClientVolume" . }}{{ . | trim | nindent 6 }}{{- end }}
       containers:
       - name: {{.Release.Name}}-{apishortname}api
         image: {{.Values.api.image}}
@@ -326,6 +337,8 @@ spec:
           value: "{{.Values.canvasinfo.host}}"
         - name: CANVAS_INFO_BASEPATH
           value: "{{.Values.canvasinfo.basepath}}"
+        {{- with include "{componentname}.componentClientEnv" . }}{{ . | trim | nindent 8 }}{{- end }}
+        {{- with include "{componentname}.componentClientMount" . }}{{ . | trim | nindent 8 }}{{- end }}
         imagePullPolicy: Always
         ports:
         - name: {{.Release.Name}}-{abbrapi}
@@ -338,6 +351,8 @@ spec:
           periodSeconds: 5
           failureThreshold: 30
 ```
+
+The three `componentClient` lines let the API call other components as itself. Copy `templates/charts/templates/_component-client.tpl` into the chart, and replace `@@CHART@@` with the chart's name.
 
 For the `startupProbe` path, use the first/primary resource from the API spec (e.g. `catalog` for ProductCatalog, `product` for ProductInventory).
 

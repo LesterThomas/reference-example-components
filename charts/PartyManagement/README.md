@@ -42,6 +42,16 @@ In its **security function** it implements:
 * The *default* TMF672 User Roles and Permissions API (`permissionspec.enabled: true`) for dynamically managed roles.
 * The *alternative* TMF669 Party Role Management API (set `permissionspec.enabled: false`).
 
+### Calling other components
+
+The component calls the APIs that it depends on as itself, and not as the person whose request it is handling. The Canvas creates a Keycloak client for every component, and its [credentials operator](https://github.com/tmforum-oda/oda-canvas/tree/main/source/operators/TMFOP004-Credentials-Management) writes that client's id and secret to the Secret `<release name>-<component name>-secret`. The component signs in with them, and adds the token to its calls.
+
+1. Install the credentials operator. It has its own Helm chart.
+2. Set `security.componentClient.tokenUrl` to Keycloak's token endpoint, as the pods reach it: `http://<keycloak service>:<port>/realms/<realm>/protocol/openid-connect/token`. Use the same address as the `jwksUrl` of the component that it calls, because Keycloak names that address as the issuer of the token.
+3. In Keycloak, give the service account of this component's client a role on the client of the component that it calls. That role needs a permission set in the other component. With the Canvas's Keycloak-based dependency operator, giving the role also connects the two components.
+
+The other component decides what this component may do, and does not see who the person is, so this component must check what the person may ask for. Without a token endpoint or the Secret, calls have no token, and a component that checks tokens refuses them. The Secret can be created later: the pods do not need a restart.
+
 ## Microservices
 
 The implementation consists of 5 microservices:
@@ -92,7 +102,7 @@ helm install r1 .\partymanagement --set permissionspec.enabled=false -n componen
 |---|---|---|
 | `mongodb.port` | `27017` | Port for the MongoDB instance (host derived from release name) |
 | `mongodb.database` | `tmf` | Database name |
-| `api.image` | `tmforumodacanvas/partymanagementapi:1.0.0` | Docker image for the Party Management API microservice |
+| `api.image` | `lesterthomas/partymanagementapi:1.0.1` | Docker image for the Party Management API microservice |
 | `api.otlp.console.enabled` | `false` | Log OpenTelemetry traces to console |
 | `api.otlp.protobuffCollector.enabled` | `true` | Send OpenTelemetry traces to the OTLP collector |
 | `api.otlp.protobuffCollector.url` | `http://observability-opentelemetry-collector...` | OTLP collector endpoint URL |
@@ -100,3 +110,5 @@ helm install r1 .\partymanagement --set permissionspec.enabled=false -n componen
 | `permissionspec.enabled` | `true` | Use TMF672 PermissionSpecificationSet API (set `false` for TMF669 PartyRole) |
 | `permissionspec.image` | `tmforumodacanvas/permissionspecapi:1.0.0` | Docker image for the TMF672 role management microservice |
 | `partyrole.image` | `tmforumodacanvas/partyroleapi:1.0.0` | Docker image for the TMF669 role management microservice |
+| `security.componentClient.tokenUrl` | empty | Keycloak's token endpoint, as the pods reach it. Without it, calls to other components have no token |
+| `security.componentClient.secretName` | `<release name>-<component name>-secret` | Secret with `client_id` and `client_secret` of the component's own Keycloak client |

@@ -1,5 +1,8 @@
 'use strict';
 
+const authorization = require('../utils/authorization');
+const {patchResource, deleteResource} = require('../utils/writeResource');
+
 //Minimal Service with filtering (equality match only) and attribute selection
 //Error Handing Need to define a global error hqndler
 //Paging and Range based Iterator to be added
@@ -37,10 +40,74 @@ const {TError, TErrorEnum, sendError} = require('../utils/errorUtils');
 const MongoClient = require('mongodb').MongoClient;
 const assert = require('assert');
 
-exports.createProductOrder = function(req, res, next) {
+/**
+ * Checks that the product offerings of the order exist in the Product Catalog, and completes the
+ * references with their name and href.
+ * This component asks with its own Keycloak client, and not as the caller.
+ */
+async function checkOfferings(orderItems) {
+  const invalidOfferings = [];
+  for (const item of orderItems) {
+    if (!item.productOffering || !item.productOffering.id) continue;
+    const offeringId = item.productOffering.id;
+    console.log('createProductOrder :: validating productOffering ' + offeringId + ' against Product Catalog');
+    const offering = await retrieveFromDownstreamAPI('downstreamproductcatalog', 'productOffering', offeringId);
+    if (!offering) {
+      invalidOfferings.push(offeringId);
+    } else {
+      if (offering.href) item.productOffering.href = offering.href;
+      if (offering.name) item.productOffering.name = offering.name;
+    }
+  }
+  if (invalidOfferings.length > 0) {
+    throw new TError(TErrorEnum.UNPROCESSABLE_ENTITY,
+      'The following product offering(s) were not found in the Product Catalog: ' + invalidOfferings.join(', '));
+  }
+}
+
+/**
+ * Creates a product in the Product Inventory for each order item that adds one, and refers to it in
+ * the item. The product has the related parties of the order, so it belongs to the same organization.
+ */
+async function createProducts(order) {
+  for (const item of order.productOrderItem || []) {
+    if (item.action !== 'add' || !item.productOffering) continue;
+    const product = {
+      name: item.productOffering.name || 'Product from order ' + order.id,
+      status: 'created',
+      isBundle: false,
+      isCustomerVisible: true,
+      orderDate: order.orderDate,
+      startDate: new Date().toISOString(),
+      productOffering: {
+        id: item.productOffering.id,
+        href: item.productOffering.href,
+        name: item.productOffering.name
+      },
+      productOrderItem: [{
+        orderItemId: item.id,
+        productOrderId: order.id,
+        productOrderHref: order.href,
+        orderItemAction: item.action
+      }],
+      productCharacteristic: (item.product && item.product.productCharacteristic) || [],
+      relatedParty: order.relatedParty || []
+    };
+
+    console.log('createProductOrder :: creating product in Product Inventory for orderItem ' + item.id);
+    const created = await createInDownstreamAPI('downstreamproductinventory', 'product', product);
+    if (created) {
+      console.log('createProductOrder :: product created in inventory with id ' + created.id);
+      item.product = Object.assign({}, item.product, { id: created.id, href: created.href, name: created.name || product.name });
+    } else {
+      console.log('createProductOrder :: warning - no product created in inventory for orderItem ' + item.id);
+    }
+  }
+}
+
+exports.createProductOrder = async function(req, res, next) {
   /**
    * Creates a ProductOrder
-   * This operation creates a ProductOrder entity.
    * Validates that all referenced product offerings exist in the Product Catalog,
    * then creates corresponding products in the Product Inventory.
    *
@@ -50,158 +117,37 @@ exports.createProductOrder = function(req, res, next) {
 
   console.log('createProductOrder :: ' + req.method + ' ' + req.url + ' ' + req.headers.host);
 
-  /* matching isRestfulCreate - argument productOrder */
-  
   const resourceType = getResponseType(req);
-  const requestSchema = getPayloadSchema(req);
+  try {
+    let order = await swaggerUtils.getPayload(req);
+    await validateRequest(req, 'createProductOrder', order);
+    order = await traverse(req, getPayloadSchema(req), order, [], getPayloadType(req));
+    order = await processCommonAttributes(req, resourceType, order);
+    order = await processAssignmentRules('createProductOrder', order);
 
-  swaggerUtils.getPayload(req)
-    .then(payload => validateRequest(req, 'createProductOrder', payload))
-    .then(payload => traverse(req, requestSchema, payload,[],getPayloadType(req)))
-    .then(payload => processCommonAttributes(req, resourceType, payload))
-    .then(payload => processAssignmentRules('createProductOrder', payload))
-    .then(async payload => {
+    // Before any call to another component, which would act for this one and not for the caller
+    const db = await mongoUtils.connect();
+    order = await authorization.checkPayload(req, db, resourceType, order);
+    await checkOfferings(order.productOrderItem || []);
 
-      const internalError = new TError(TErrorEnum.INTERNAL_SERVER_ERROR, "Internal database error");
+    order.state = 'acknowledged';
+    order.orderDate = new Date().toISOString();
+    await db.collection(resourceType).insertOne(order);
 
-      payload = swaggerUtils.updatePayloadServiceType(payload, req,'');
+    await createProducts(order);
+    // Only the items: the order processor may have changed the state in the meantime
+    await db.collection(resourceType).updateOne({ id: order.id }, { $set: { productOrderItem: order.productOrderItem } });
 
-      // --- Business Logic: Validate product offerings against the Product Catalog ---
-      const orderItems = payload.productOrderItem || [];
-      const invalidOfferings = [];
-
-      for (const item of orderItems) {
-        if (item.productOffering && item.productOffering.id) {
-          const offeringId = item.productOffering.id;
-          console.log('createProductOrder :: validating productOffering ' + offeringId + ' against Product Catalog');
-          
-          const offering = await retrieveFromDownstreamAPI('downstreamproductcatalog', 'productOffering', offeringId);
-          if (!offering) {
-            invalidOfferings.push(offeringId);
-          } else {
-            // Enrich the productOffering reference with href and name from the catalog
-            if (offering.href) item.productOffering.href = offering.href;
-            if (offering.name) item.productOffering.name = offering.name;
-          }
-        }
-      }
-
-      if (invalidOfferings.length > 0) {
-        const errorMsg = 'The following product offering(s) were not found in the Product Catalog: ' + invalidOfferings.join(', ');
-        console.log('createProductOrder :: validation failed - ' + errorMsg);
-        sendError(res, new TError(TErrorEnum.UNPROCESSABLE_ENTITY, errorMsg));
-        return;
-      }
-
-      // Set initial order state
-      payload.state = 'acknowledged';
-      payload.orderDate = new Date().toISOString();
-
-      // Persist the order to MongoDB
-      try {
-        const db = await mongoUtils.connect();
-        await db.collection(resourceType).insertOne(payload);
-
-        // --- Business Logic: Create products in Product Inventory for each order item ---
-        for (const item of orderItems) {
-          if (item.action === 'add' && item.productOffering) {
-            const productPayload = {
-              name: item.productOffering.name || 'Product from order ' + payload.id,
-              status: 'created',
-              isBundle: false,
-              isCustomerVisible: true,
-              orderDate: payload.orderDate,
-              startDate: new Date().toISOString(),
-              productOffering: {
-                id: item.productOffering.id,
-                href: item.productOffering.href,
-                name: item.productOffering.name
-              },
-              productOrderItem: [{
-                orderItemId: item.id,
-                productOrderId: payload.id,
-                productOrderHref: payload.href,
-                orderItemAction: item.action
-              }],
-              productCharacteristic: (item.product && item.product.productCharacteristic) || [],
-              relatedParty: payload.relatedParty || []
-            };
-
-            console.log('createProductOrder :: creating product in Product Inventory for orderItem ' + item.id);
-            try {
-              const createdProduct = await createInDownstreamAPI('downstreamproductinventory', 'product', productPayload);
-              if (createdProduct) {
-                console.log('createProductOrder :: product created in inventory with id ' + createdProduct.id);
-                // Store reference back to the created product on the order item
-                item.product = item.product || {};
-                item.product.id = createdProduct.id;
-                item.product.href = createdProduct.href;
-                item.product.name = createdProduct.name || productPayload.name;
-              }
-            } catch (inventoryError) {
-              console.log('createProductOrder :: warning - failed to create product in inventory for orderItem ' + item.id);
-              console.log(inventoryError.message || inventoryError);
-            }
-          }
-        }
-
-        // Update the order with product references after inventory creation
-        await db.collection(resourceType).updateOne({id: payload.id}, {$set: payload});
-
-        payload = cleanPayloadServiceType(payload);
-        sendDoc(res, 201, payload);
-        notificationUtils.publish(req, payload);
-      } catch (error) {
-        console.log("createProductOrder: error=" + error);
-        sendError(res, internalError);
-      }
-    })
-    .catch( error => {
-      console.log("createProductOrder: error=" + error.toString());
-      sendError(res, error);
-    });
-
+    sendDoc(res, 201, mongoUtils.withoutInternalAttributes(order));
+    notificationUtils.publish(req, order);
+  } catch (error) {
+    console.log('createProductOrder: error=' + error);
+    sendError(res, error instanceof TError ? error : new TError(TErrorEnum.INTERNAL_SERVER_ERROR, 'Internal database error'));
+  }
 };
 
 exports.deleteProductOrder = function(req, res, next) {
-  /**
-   * Deletes a ProductOrder
-   * This operation deletes a ProductOrder entity.
-   *
-   * id String Identifier of the ProductOrder
-   * no response value expected for this operation
-   **/
-
-  console.log('deleteProductOrder :: ' + req.method + ' ' + req.url + ' ' + req.headers.host);
-
-  /* matching isRestfulDestroy */
-
-  const id = String(req.swagger.params.id.value);
-
-  var query = {
-    id: id
-  };
-
-  query = swaggerUtils.updateQueryServiceType(query, req,'id');
-
-  const resourceType = getResponseType(req); 
-
-  const internalError =  new TError(TErrorEnum.INTERNAL_SERVER_ERROR, "Internal database error");
-
-  mongoUtils.connect().then(db => {
-    db.collection(resourceType)
-      .deleteOne(query)
-      .then(doc => {
-        if (doc.result.n == 1) {
-           sendDoc(res, 204, {});
-           notificationUtils.publish(req,doc);
-        } else { 
-           sendError(res, new TError(TErrorEnum.RESOURCE_NOT_FOUND,"No resource with given id found"));
-        }
-      }).catch(error => sendError(res, internalError))
-  })
-  .catch(error => sendError(res, internalError));
-
+  deleteResource(req, res, 'deleteProductOrder');
 };
 
 exports.listProductOrder = function(req, res, next) {
@@ -221,75 +167,7 @@ exports.listProductOrder = function(req, res, next) {
 };
 
 exports.patchProductOrder = function(req, res, next) {
-  /**
-   * Updates partially a ProductOrder
-   * This operation updates partially a ProductOrder entity.
-   *
-   * id String Identifier of the ProductOrder
-   * productOrder ProductOrder_Update The ProductOrder to be updated
-   * returns ProductOrder
-   **/
-
-  console.log('patchProductOrder :: ' + req.method + ' ' + req.url + ' ' + req.headers.host);
-
-  /* matching isRestfulPatch */
-
-  const internalError =  new TError(TErrorEnum.INTERNAL_SERVER_ERROR, "Unable to update resource");
-
-  const resourceType = getResponseType(req);
-  const requestSchema = getPayloadSchema(req);
-
-  const id = String(req.swagger.params.id.value);
-  var query = {
-   id: id
-  };
-
-  query = swaggerUtils.updateQueryServiceType(query, req, 'id');
-
-  swaggerUtils.getPayload(req)
-    .then(payload => validateRequest(req,'patchProductOrder',payload))
-    .then(payload => traverse(req, requestSchema, payload,[],getPayloadType(req)))
-    .then(payload => {
-
-      payload = swaggerUtils.updatePayloadServiceType(payload, req,'');
-
-      mongoUtils.connect().then(db => {
-        db.collection(resourceType)
-          .updateOne(query, {$set: payload})
-          .then(resp => {
-
-            if(resp.result!=undefined && resp.result.n==1) {
-              db.collection(resourceType).findOne(query)
-                .then((doc) => {
-
-                  doc = cleanPayloadServiceType(doc);
-
-                  sendDoc(res, 200, doc);
-                  notificationUtils.publish(req,doc);
-                })
-                .catch((error) => {
-                  console.log("patchProductOrder error=" + error);
-                  sendError(res, internalError);
-                });
-            } else {
-              sendError(res, new TError(TErrorEnum.RESOURCE_NOT_FOUND,"No resource with given id"));
-            }
-          })
-          .catch((error) => {
-            console.log("patchProductOrder error=" + error);
-            sendError(res, internalError);
-          })
-      })
-      .catch((error) => {
-        console.log("patchProductOrder error=" + error);
-        sendError(res, internalError);
-      })    
-    })
-    .catch(error => {
-      console.log("patchProductOrder error=" + error);
-      sendError(res, error);
-    });
-
+  patchResource(req, res, 'patchProductOrder');
 };
 
 exports.retrieveProductOrder = function(req, res, next) {

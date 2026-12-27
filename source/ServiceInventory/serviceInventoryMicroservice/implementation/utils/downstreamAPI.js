@@ -2,6 +2,7 @@
 // Import the JSONPath library
 const axios = require('axios');
 const https = require('https');
+const componentClient = require('./componentClient');
 const CANVAS_INFO_HOST_PORT = process.env.CANVAS_INFO_HOST_PORT;
 const CANVAS_INFO_BASEPATH = process.env.CANVAS_INFO_BASEPATH;
 const DEPENDENT_APIS_REJECT_UNAUTHORIZED_CERTIFICATES = process.env.DEPENDENT_APIS_REJECT_UNAUTHORIZED_CERTIFICATES === 'true';
@@ -103,7 +104,9 @@ async function listFromDownstreamAPI(resourceType) {
         console.log('utils/downstreamAPI/listFromDownstreamAPI :: getting data from downstream API at ' + downstreamAPIList[downstreamAPI] + resourceType);
         
         try {
-            const apiResponse = await axios.get(downstreamAPIList[downstreamAPI] + resourceType, {
+            const apiResponse = await componentClient.request({
+                method: 'get',
+                url: downstreamAPIList[downstreamAPI] + resourceType,
                 timeout: 1000, // Timeout in milliseconds
                 httpsAgent: new (https.Agent)({ rejectUnauthorized: DEPENDENT_APIS_REJECT_UNAUTHORIZED_CERTIFICATES }) // Allow self-signed certificates
             })
@@ -123,7 +126,9 @@ async function retrieveFromDownstreamAPI(resourceType, id) {
     for (const downstreamAPI in downstreamAPIList) {
         console.log('utils/downstreamAPI/retrieveFromDownstreamAPI :: getting data from downstream API at ' + downstreamAPIList[downstreamAPI] + resourceType + '/' + id);
         try {
-            const apiResponse = await axios.get(downstreamAPIList[downstreamAPI] + resourceType + '/' + id, {
+            const apiResponse = await componentClient.request({
+                method: 'get',
+                url: downstreamAPIList[downstreamAPI] + resourceType + '/' + id,
                 timeout: 1000, // Timeout in milliseconds
                 httpsAgent: new (https.Agent)({ rejectUnauthorized: DEPENDENT_APIS_REJECT_UNAUTHORIZED_CERTIFICATES }) // Allow self-signed certificates
             })
@@ -134,7 +139,7 @@ async function retrieveFromDownstreamAPI(resourceType, id) {
         }
         catch (AxiosError) {
             console.log('utils/downstreamAPI/retrieveFromDownstreamAPI :: error getting data from downstream API at ' + downstreamAPIList[downstreamAPI] + resourceType + '/' + id);
-            console.log(AxiosError);
+            console.log(AxiosError.message);
         }
     }
     return null

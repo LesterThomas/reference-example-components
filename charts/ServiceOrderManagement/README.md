@@ -43,6 +43,16 @@ api:
 
 The component conditionally deploys either TMF672 PermissionSpecificationSet API (`permissionspec.enabled: true`, default) or TMF669 PartyRole API (`permissionspec.enabled: false`).
 
+### Calling other components
+
+The component calls the APIs that it depends on as itself, and not as the person whose request it is handling. The Canvas creates a Keycloak client for every component, and its [credentials operator](https://github.com/tmforum-oda/oda-canvas/tree/main/source/operators/TMFOP004-Credentials-Management) writes that client's id and secret to the Secret `<release name>-<component name>-secret`. The component signs in with them, and adds the token to its calls.
+
+1. Install the credentials operator. It has its own Helm chart.
+2. Set `security.componentClient.tokenUrl` to Keycloak's token endpoint, as the pods reach it: `http://<keycloak service>:<port>/realms/<realm>/protocol/openid-connect/token`. Use the same address as the `jwksUrl` of the component that it calls, because Keycloak names that address as the issuer of the token.
+3. In Keycloak, give the service account of this component's client a role on the client of the component that it calls. That role needs a permission set in the other component. With the Canvas's Keycloak-based dependency operator, giving the role also connects the two components.
+
+The other component decides what this component may do, and does not see who the person is, so this component must check what the person may ask for. Without a token endpoint or the Secret, calls have no token, and a component that checks tokens refuses them. The Secret can be created later: the pods do not need a restart.
+
 ## Microservices
 
 - **serviceOrderManagementMicroservice** — Node.js implementation of TMF641 Service Ordering Management API; stores service orders in MongoDB and publishes events to registered listeners
@@ -74,7 +84,7 @@ r1-serviceordermanagement        Component   Complete
 |---|---|---|
 | `mongodb.port` | `27017` | MongoDB port |
 | `mongodb.database` | `tmf` | MongoDB database name |
-| `api.image` | `lesterthomas/serviceorderapi:1.0.1` | Docker image for the TMF641 API microservice |
+| `api.image` | `lesterthomas/serviceorderapi:1.0.2` | Docker image for the TMF641 API microservice |
 | `api.otlp.console.enabled` | `false` | Enable OTLP console exporter for tracing |
 | `api.otlp.protobuffCollector.enabled` | `true` | Enable OTLP protobuf collector for tracing |
 | `api.otlp.protobuffCollector.url` | `http://...` | URL of the OTLP protobuf collector |
@@ -82,3 +92,5 @@ r1-serviceordermanagement        Component   Complete
 | `permissionspec.enabled` | `true` | Use TMF672 PermissionSpecificationSet API (true) or TMF669 PartyRole API (false) |
 | `component.MCPServer.enabled` | `false` | Deploy the MCP server for AI agent access |
 | `component.dependentAPIs.enabled` | `false` | Enable dependent API declarations in the Component CRD |
+| `security.componentClient.tokenUrl` | empty | Keycloak's token endpoint, as the pods reach it. Without it, calls to other components have no token |
+| `security.componentClient.secretName` | `<release name>-<component name>-secret` | Secret with `client_id` and `client_secret` of the component's own Keycloak client |

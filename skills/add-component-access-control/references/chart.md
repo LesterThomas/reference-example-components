@@ -8,16 +8,18 @@ the API on which the initialization Job registers the metrics listener.
 | `values.yaml` | `security.authorization`: `mode` (`off`), `issuer`, `jwksUrl`, `clientId`, `audience`, `administratorRole` |
 | `_authorization.tpl` | Checks those values, and gives the environment variables |
 | API deployments | `AUTHORIZATION_*`, `INTERNAL_LISTENER_URL` on the first, and a probe on `/healthz` |
-| TMF672 deployment and Service | `INTERNAL_PORT` 8081, and a `-permissionspecapi-internal` Service for it |
-| NetworkPolicy | Only the named APIs can reach port 8081 |
+| `_component-client.tpl`, `security.componentClient` | The credentials of the component's own Keycloak client, mounted in the named APIs and in others that call other components |
+| TMF672 deployment | `AUTHORIZATION_*`, and a probe on `/healthz`. The named APIs call its normal port, 8080, with the caller's token |
 | Services | `NodePort` becomes `ClusterIP` with `enforce`, because a NodePort goes around the gateway |
 | Initialization Jobs | Left out with `enforce`, because they send no token. The Component declares their roles in `componentRole` |
 
 ## By hand, after the script
 
-- **TMF672 image.** `permissionspec.image` must be a build that checks tokens: `lesterthomas/permissionspecapi:1.0.3`,
+- **TMF672 image.** `permissionspec.image` must be a build that checks tokens: `lesterthomas/permissionspecapi:1.0.4`,
   or a build of the same source or later from the organization that the chart uses. An older image
-  ignores the settings: it has no internal port, so the pod does not start in `log` or `enforce`.
+  has no `/healthz`, so the pod does not start.
+- **Credentials operator.** The Canvas's TMFOP004 operator, which has its own chart, writes the Secret
+  `<release name>-<component name>-secret`. Without it registered listeners receive no events.
 - **Images and versions.** Raise the version of each changed API image in `dockerbuild-config.yaml`, in
   `image` and in `versionLabel`, and the version in `Chart.yaml`. The API images must be published before
   the chart is installed, because the older ones have no `/healthz`.
@@ -47,9 +49,7 @@ must fail.
 
 Tell the user, and write it in the README. `enforce` alone is not enough where callers inside the cluster are not trusted:
 
-- Port 8081 needs no token. It can only read permission sets. The NetworkPolicy guards it only if the
-  cluster's network applies NetworkPolicies, and Docker Desktop's does not.
-- MongoDB has no password, so anything in the cluster can read it.
+- MongoDB has no password, so anything in the cluster can read it, the permission sets included.
 - Anyone who can reach the TMF672 API can register a listener, because the Canvas does so without a
   token. Listeners learn which role changed, and not what it may do.
 - Every API of the component that was not named.

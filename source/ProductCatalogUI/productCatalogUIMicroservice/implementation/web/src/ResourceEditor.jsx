@@ -3,7 +3,7 @@ import { load, reload, specOf, useList, useSpec } from './api.js';
 import { SchemaFields } from './fields.jsx';
 import { RESOURCES, label, titleOf } from './resources.js';
 import { navigate, paths } from './router.js';
-import { addTypes, bodySchema, buildPatch, fixedFields, prune, validate, withUpdateTime } from './schema.js';
+import { addTypes, bodySchema, buildPatch, fixedFields, prune, validate, withRequired, withUpdateTime } from './schema.js';
 import { Empty, Heading, Loading, Problem } from './ui.jsx';
 import { focusFirstError, useSave } from './useSave.js';
 
@@ -51,9 +51,10 @@ function Form({ type, id, spec, original: loaded, onDone }) {
   function submit(event) {
     event.preventDefault();
     setSubmitted(true);
-    const body = change.patch;
+    let body = change.patch;
     if (Object.keys(found).length) return focusFirstError(form.current);
     if (id && !Object.keys(body).length) return navigate(paths.item(type, id));
+    if (id) body = withRequired(updateSchema, original, body);
     return save(addTypes(spec, spec.bodies[id ? `patch /${path}/{id}` : `post /${path}`], withUpdateTime(schema, body)), titleOf(type, value));
   }
 

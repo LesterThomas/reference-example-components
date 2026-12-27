@@ -7,6 +7,7 @@ const { createRequire } = require('node:module');
 const http = require('node:http');
 const net = require('node:net');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 
 // Role-based access to the Service Catalog and Service Quality Management APIs, with a stand-in for
@@ -18,6 +19,8 @@ const jose = serviceRequire('jose');
 
 const COMPONENT = 'test-servicecatalogmanagement';
 const ISSUER = 'http://keycloak.test/realms/odari';
+const CLIENT_SECRET = 'the-secret-of-the-component';
+const temporary = [];
 const mongoHost = process.env.MONGODB_HOST || '127.0.0.1';
 const mongoPort = process.env.MONGODB_PORT || '27017';
 const database = 'svcat_authz_test_' + process.pid;
@@ -57,7 +60,8 @@ async function start(name, env, cwd = service, api = 'serviceCatalogManagement')
       PORT: String(port), COMPONENT_NAME: COMPONENT, NODE_ENV: 'production', NO_PROXY: '127.0.0.1',
       MONGODB_HOST: mongoHost, MONGODB_PORT: mongoPort, MONGODB_DATABASE: database,
       AUTHORIZATION_ISSUER: ISSUER, AUTHORIZATION_JWKS_URL: supportUrl + '/certs',
-      AUTHORIZATION_PERMISSIONS_URL: supportUrl + '/permissionSpecificationSet'
+      AUTHORIZATION_PERMISSIONS_URL: supportUrl + '/permissionSpecificationSet',
+      COMPONENT_CLIENT_TOKEN_URL: supportUrl + '/token', COMPONENT_CLIENT_DIR: credentials(CLIENT_SECRET)
     }, env)
   });
   outputs[name] = '';
@@ -101,6 +105,35 @@ function role(name, action, organizations, functions = [...CATALOG_CONTENT, ...S
       }]
     }))
   };
+}
+
+// The files of the Secret that the Canvas's credentials operator writes
+function credentials(secret) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'component-client-'));
+  temporary.push(dir);
+  if (secret) for (const [name, value] of Object.entries({ client_id: COMPONENT, client_secret: secret })) fs.writeFileSync(path.join(dir, name), value);
+  return dir;
+}
+
+// Like Keycloak: a token for the component itself, which does not have the component in its audience
+async function signIn(form) {
+  const given = Object.fromEntries(new URLSearchParams(form));
+  if (given.grant_type !== 'client_credentials' || given.client_id !== COMPONENT || given.client_secret !== CLIENT_SECRET) return [401, {}];
+  const access_token = await token([], { audience: 'account', claims: { azp: COMPONENT, preferred_username: 'service-account-' + COMPONENT } });
+  return [200, { access_token, expires_in: 300 }];
+}
+
+// Like the TMF672 API: only with a token, and only the sets of its own roles, except for the component itself
+async function readPermissions(req) {
+  const [, bearer] = /^Bearer (.+)$/.exec(req.headers.authorization || '') || [];
+  try {
+    const { payload } = await jose.jwtVerify(bearer, keys.publicKey, { issuer: ISSUER });
+    const { roles } = payload.resource_access[COMPONENT];
+    const isComponent = payload.preferred_username === 'service-account-' + COMPONENT;
+    return [permissionsStatus, permissionSets.filter(set => roles.includes(set.name) || isComponent)];
+  } catch (error) {
+    return [401, {}];
+  }
 }
 
 const owner = id => [{ id, role: 'Owner', '@referredType': 'Organization' }];
@@ -148,9 +181,9 @@ before(async () => {
     req.on('end', () => {
       res.setHeader('Content-Type', 'application/json');
       if (req.url === '/certs') return res.end(JSON.stringify({ keys: [jwk] }));
-      if (req.url === '/permissionSpecificationSet') {
-        res.statusCode = permissionsStatus;
-        return res.end(JSON.stringify(permissionSets));
+      if (req.url === '/token') return signIn(data).then(([status, body]) => { res.statusCode = status; res.end(JSON.stringify(body)); });
+      if (req.url.split('?')[0] === '/permissionSpecificationSet') {
+        return readPermissions(req).then(([status, sets]) => { res.statusCode = status; res.end(JSON.stringify(sets)); });
       }
       events.push({ listener: req.url, ...JSON.parse(data) });
       res.statusCode = 204;
@@ -184,6 +217,7 @@ before(async () => {
 
 after(async () => {
   children.forEach(child => child.kill());
+  temporary.forEach(dir => fs.rmSync(dir, { recursive: true }));
   if (support) support.close();
   if (mongoClient) {
     await db.dropDatabase();
@@ -425,13 +459,56 @@ test('A listener gets only the events that its role may read', async () => {
   assert.equal((await call('DELETE', `${hub}/${b.body.id}`, { roles: ['b-viewer'] })).status, 204);
 });
 
+test('A listener gets no events after its role lost the permission, or when the component cannot sign in', async () => {
+  const sets = permissionSets;
+  permissionSets = [...sets, role('leaver', 'Read', ['a'])];
+  const announce = async (url, listener) => {
+    const res = await call('POST', url + '/serviceSpecification', { roles: ['a-editor'], body: { name: 'Announced' } });
+    const about = () => events.filter(e => e.eventType === 'ServiceSpecificationCreateEvent' && e.event.serviceSpecification.id === res.body.id);
+    await until('the event', () => about().some(e => e.listener === '/metrics'));
+    await sleep(300);
+    return about().some(e => e.listener === listener);
+  };
+  const hub = await call('POST', enforced + '/hub', { roles: ['leaver'], body: { callback: supportUrl + '/leaver' } });
+  assert.equal(hub.status, 201, hub.text);
+  assert.equal(await announce(enforced, '/leaver'), true);
+
+  // Another instance on the same database, whose secret is wrong or missing. Requests still work.
+  for (const secret of ['wrong', '']) {
+    const name = 'secret-' + (secret || 'missing');
+    const unable = await start(name, { AUTHORIZATION_MODE: 'enforce', INTERNAL_LISTENER_URL: supportUrl + '/metrics', COMPONENT_CLIENT_DIR: credentials(secret) });
+    assert.equal(await announce(unable, '/leaver'), false, name);
+    assert.match(outputs[name], /no event sent to listener/);
+  }
+
+  permissionSets = [...sets, role('leaver', 'Read', ['b'])];
+  await until('the end of the events', async () => !await announce(enforced, '/leaver'));
+  await until('the listener to be removed', async () => (await call('DELETE', `${enforced}/hub/${hub.body.id}`, { roles: ['leaver'] })).status === 204);
+  permissionSets = sets;
+  for (const output of Object.values(outputs)) assert.ok(!output.includes(CLIENT_SECRET));
+});
+
+test('Callers with different roles never share what was looked up, and a token that TMF672 refuses gets a 401', async () => {
+  const list = roles => call('GET', enforced + '/serviceCatalog', { roles });
+  const [a, b, nobody] = await Promise.all([list(['a-viewer']), list(['b-viewer']), list(['unknown'])]);
+  assert.deepEqual([ids(a), ids(b), nobody.status], [['a-catalog'], ['b-catalog'], 403]);
+  permissionsStatus = 401;
+  try {
+    const res = await list(['a-viewer', 'not-looked-up-yet']);
+    assert.equal(res.status, 401);
+    assert.match(res.headers.get('www-authenticate'), /invalid_token/);
+  } finally {
+    permissionsStatus = 200;
+  }
+});
+
 // --- Service Quality Management ----------------------------------------------------------------
 
 const objective = { name: 'New', conformanceComparator: '>=', conformanceTarget: '99', serviceLevelObjectiveParameter: { name: 'Availability' } };
 
 test('Both APIs have the same access rules', () => {
   // The images are built from separate folders, so each has its own copy of these files
-  for (const file of ['accessToken', 'authorization', 'rolePermissions', 'organizationScope', 'listResource', 'retrieveResource', 'writeResource', 'notificationUtils', 'entrypoint']) {
+  for (const file of ['accessToken', 'authorization', 'componentClient', 'rolePermissions', 'organizationScope', 'listResource', 'retrieveResource', 'writeResource', 'notificationUtils', 'entrypoint']) {
     const [catalog, copy] = [service, qualityService].map(dir => fs.readFileSync(path.join(dir, 'utils', file + '.js'), 'utf8'));
     assert.equal(copy, catalog, `utils/${file}.js differs. Copy the changed one to the other service`);
   }

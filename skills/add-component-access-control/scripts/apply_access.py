@@ -9,9 +9,10 @@ The service is one that create-oda-component writes (swagger-tools, utils/, serv
 1. copies templates/utils into utils/. Files of the same name are replaced;
 2. writes utils/ownership.js from --ownership. Without it, and if the service has none, it
    writes a draft that lists the API's resources and stops the service until it is filled in;
-3. points create, patch and delete in service/*Service.js at utils/writeResource.js;
+3. points create, patch and delete in service/*Service.js at utils/writeResource.js, and any list
+   and retrieve that read the database themselves at utils/listResource.js and retrieveResource.js;
 4. adds /healthz, the access middleware and the limited entry point to index.js, getResourceId
-   to utils/swaggerUtils.js, and jose to package.json.
+   to utils/swaggerUtils.js, and jose and axios to package.json.
 
 If a place for an edit is missing, it says which and changes nothing. Run it again on a service
 that has the checks and it changes nothing, except for a new --ownership.
@@ -26,7 +27,8 @@ import yaml
 
 TEMPLATES = Path(__file__).resolve().parent.parent / "templates"
 WRITE_REQUIRE = "const {createResource, patchResource, deleteResource} = require('../utils/writeResource');\n"
-JOSE = "^4.15.9"
+READ_REQUIRES = {op: f"const {{{op}Resource}} = require('../utils/{op}Resource');\n" for op in ("list", "retrieve")}
+NEEDS = {"jose": "^4.15.9", "axios": "^1.7.3"}
 
 
 class CannotApply(Exception):
@@ -76,7 +78,7 @@ def edit_swagger_utils(s):
 def edit_service(s, name):
     """Returns the text and the operations whose own code was replaced."""
     replaced = []
-    for op in ("create", "patch", "delete", "update"):
+    for op in ("create", "patch", "delete", "update", "list", "retrieve"):
         for m in list(re.finditer(r"exports\.(" + op + r"[A-Z]\w*) = (?:async )?function\s*\(req, res, next\) \{\n", s)):
             operation = m.group(1)
             start = s.index(m.group(0)) + len(m.group(0))
@@ -85,20 +87,29 @@ def edit_service(s, name):
                 raise CannotApply(f"service/{name}: the end of exports.{operation}")
             if f"{op}Resource(req, res" in s[start:end]:
                 continue
+            # one that calls listResource or retrieveResource is limited already
+            if op in READ_REQUIRES and (f"{op}Resource(req, res" in s[start:end] or ".collection(" not in s[start:end]):
+                continue
             if op == "update":
                 raise CannotApply(f"service/{name}: exports.{operation} is a PUT, which writeResource.js does not have. Add the checks to it by hand")
-            s = s[:start] + f"  {op}Resource(req, res, '{operation}');" + s[end:]
+            call = f"{op}Resource(req, res);" if op in READ_REQUIRES else f"{op}Resource(req, res, '{operation}');"
+            s = s[:start] + "  " + call + s[end:]
             replaced.append(operation)
-    if replaced and "utils/writeResource" not in s:
-        s = insert(s, r"'use strict';[^\n]*\n", "\n" + WRITE_REQUIRE, f"service/{name}: 'use strict'")
+    requires = "".join(line for op, line in READ_REQUIRES.items()
+                       if any(r.startswith(op) for r in replaced) and f"utils/{op}Resource'" not in s)
+    if any(not r.startswith(tuple(READ_REQUIRES)) for r in replaced) and "utils/writeResource" not in s:
+        requires = WRITE_REQUIRE + requires
+    if requires:
+        s = insert(s, r"'use strict';[^\n]*\n", "\n" + requires, f"service/{name}: 'use strict'")
     return s, replaced
 
 
 def edit_package(s):
     pkg = json.loads(s)
-    if "jose" in pkg.get("dependencies", {}):
+    missing = {name: version for name, version in NEEDS.items() if name not in pkg.get("dependencies", {})}
+    if not missing:
         return s
-    pkg["dependencies"] = dict(sorted({**pkg.get("dependencies", {}), "jose": JOSE}.items()))
+    pkg["dependencies"] = dict(sorted({**pkg.get("dependencies", {}), **missing}.items()))
     return json.dumps(pkg, indent=2) + "\n"
 
 
@@ -152,6 +163,8 @@ def apply(service: Path, ownership: Path | None = None, dry_run=False):
         text, replaced = edit_service(f.read_text(encoding="utf-8"), f.name)
         change(f"service/{f.name}", text)
         notes += [f"replaced the code of {op} in service/{f.name}" for op in replaced]
+        if ".collection(" in text:
+            notes.append(f"service/{f.name} STILL READS OR WRITES THE DATABASE ITSELF, without the access checks. Change it by hand")
 
     if not dry_run:
         for rel, text in changes.items():
