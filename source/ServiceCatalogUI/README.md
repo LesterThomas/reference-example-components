@@ -58,7 +58,11 @@ When editing, each characteristic has a control that follows from its definition
 
 **Help**, at the top of the menu, opens a page that describes the component, each of its TM Forum Open APIs and each resource in them. It appears on top of the current page, so a form that is being filled in is kept. The **?** next to a title or a field opens the same page at the topic that explains it.
 
-The text is in `web/src/aboutTopics.js`. The tests compare it with the API descriptions of the component's services, and fail if a resource is missing or if the page names an operation or attribute that the API does not have. They need the rest of this repository for that. The component diagram, `web/public/component-diagram.svg`, is a copy of the one in the component's chart. Copy it again when that one changes, or the tests fail. `ATTRIBUTE_TOPICS` in `aboutTopics.js` says which fields get a **?**.
+The text is in `web/src/aboutTopics.js`. The tests compare it with the API descriptions of the component's services, and fail if a resource is missing or if the page names an operation or attribute that the API does not have. They need the rest of this repository for that. The component diagram, `web/public/component-diagram.svg`, is a copy of the one in the component's chart. Copy it again when that one changes, or the tests fail.
+
+The **Authentication** topics follow a sign-in and a call from the browser to the component. Their steps have the same numbers as the ones in `web/public/authentication-diagram.svg`, so change the two together. That file uses attributes instead of CSS, because the server's content security policy blocks styles inside an SVG that is opened on its own.
+
+`ATTRIBUTE_TOPICS` in `aboutTopics.js` says which fields get a **?**.
 
 ## Sign-in
 

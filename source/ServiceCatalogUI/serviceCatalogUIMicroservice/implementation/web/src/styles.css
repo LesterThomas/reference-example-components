@@ -227,6 +227,9 @@ dialog.about { width: min(72rem, calc(100vw - 2rem)); max-width: none; height: m
 .about-body dt { color: inherit; font-weight: 550; }
 .about-body dt code { display: block; color: var(--soft-ink); font-weight: 400; overflow-wrap: anywhere; }
 .about-body code { font-family: ui-monospace, Consolas, monospace; font-size: .8125rem; }
+.about-steps { margin: 0 0 1rem; padding-left: 2rem; }
+.about-steps li { padding: .25rem 0 .25rem .25rem; }
+.about-steps li::marker { color: var(--soft-ink); font-weight: 600; }
 .about-body figure { margin: 1.25rem 0; }
 .about-body figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); }
 .about-body figcaption { margin-top: .5rem; color: var(--soft-ink); font-size: .875rem; }

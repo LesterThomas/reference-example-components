@@ -1,4 +1,5 @@
-// The text of the About page. "code" marks a name from the API.
+// The text of the About page. "code" marks a name from the API. In paragraphs and steps, `backticks` mark code
+// and **asterisks** the name of a button. The steps have the numbers of public/authentication-diagram.svg.
 // Resource topics have the same id as the resource in resources.js, where there is one.
 import { RESOURCES } from './resources.js';
 
@@ -19,7 +20,7 @@ const TOPICS = [
     ],
     after: ['This interface is a separate application. It stores nothing itself, and reads and changes everything through the component’s APIs.'],
     diagram: {
-      src: './component-diagram.svg',
+      src: './component-diagram.svg', width: 1423, height: 706,
       alt: 'Component diagram. The component’s microservices are in the middle, the APIs it depends on are on the left, and the APIs it exposes are on the right: TMF633, TMF657, TMF701, the MCP server, metrics and TMF672.',
       caption: 'The component with its optional parts switched on. It uses the APIs on the left and exposes the ones on the right.',
     },
@@ -177,7 +178,7 @@ const TOPICS = [
       'The component applies these permissions only when it is installed with `security.authorization.mode` set to `enforce`. Otherwise anyone who can reach its APIs can use them.',
     ],
     resources: ['permissionSpecificationSet'],
-    see: ['ownership', 'events'],
+    see: ['authentication', 'ownership', 'events'],
   },
   {
     id: 'permissionSpecificationSet', title: 'Permission sets', api: 'TMF672', operations: ALL,
@@ -247,6 +248,99 @@ const TOPICS = [
   },
 
   {
+    id: 'authentication', group: 'Authentication', title: 'How authentication works',
+    text: [
+      'Authentication is how the component knows who is calling it. You prove who you are to Keycloak, which gives this interface an access token for you. The component checks that token on every call and returns only what your roles allow. Both sign-in and the checks have to be switched on.',
+      'The access token never reaches your browser. Four parties take part:',
+    ],
+    points: [
+      ['Your browser', 'Shows the pages. It holds a cookie that identifies your session, and nothing that the component would accept.'],
+      ['This interface', 'Its server signs you in, keeps your tokens in memory, and adds your access token to each call to the component.'],
+      ['Keycloak', 'The identity system. It holds the accounts and the roles that each person has, checks passwords and issues tokens.'],
+      ['The component', 'Checks each token itself, without relying on this interface. It then looks up what the roles in the token may do.'],
+    ],
+    diagram: {
+      src: './authentication-diagram.svg', width: 736, height: 1022,
+      alt: 'Sequence diagram in three parts, between your browser, this interface, Keycloak and the component. The numbered steps under Signing in, How each call is checked and Staying signed in describe it in words.',
+      caption: 'The steps have the same numbers in the topics below. Dashed lines are answers.',
+    },
+    see: ['authenticationSetup'],
+  },
+  {
+    id: 'signingIn', group: 'Authentication', title: 'Signing in',
+    text: ['The interface uses the OpenID Connect authorization code flow with PKCE, so your password goes only to Keycloak.'],
+    steps: {
+      first: 1,
+      list: [
+        'You select **Sign in**.',
+        'The interface sends your browser to Keycloak, which asks for your password unless you are already signed in there. The interface keeps a random secret and sends along only its hash.',
+        'Keycloak sends your browser back with a code that works once and only for a short time.',
+        'Your browser passes the code on to the interface.',
+        'The interface sends the code to Keycloak, with the secret from step 2. This proves that it started the sign-in, so a stolen code is useless.',
+        'Keycloak returns an access token for calling the component, a refresh token for getting new ones, and an ID token that says who you are. The interface keeps all three.',
+        'Your browser gets a cookie with a random session ID. Scripts on the page cannot read it.',
+      ],
+    },
+    after: ['The interface can also require a role before it lets you in. That role opens the interface only, and gives no access to the catalog.'],
+  },
+  {
+    id: 'tokenChecks', group: 'Authentication', title: 'How each call is checked',
+    text: ['These steps happen each time that a page reads or changes something:'],
+    steps: {
+      first: 8,
+      list: [
+        'Your browser sends the request to the interface, with the cookie.',
+        'The interface finds your session and passes the request to the component with your access token.',
+        'The component needs Keycloak’s public keys to check tokens. It fetches them when it does not have them, and keeps them for a while.',
+        'It checks that Keycloak signed the token, that the token is meant for this component and that it has not expired. It then looks up the permission sets of your roles, and which organizations they cover.',
+        'It answers with only the resources that your roles cover.',
+        'The interface passes the answer to your browser.',
+      ],
+    },
+    after: [
+      'The interface also asks each API what your token allows, and hides the menus and buttons that would not work. It stops a call that your role does not allow before sending it.',
+      'When the component refuses a call, the status says why:',
+    ],
+    outcomes: [
+      ['401', 'There is no token, or it is not valid or has expired.'],
+      ['403', 'The token is good, but none of your roles allows this.'],
+      ['404', 'The resource does not exist, or it belongs to an organization that your roles do not cover.'],
+      ['503', 'The component could not read the keys or the permission sets, so it refuses the call.'],
+    ],
+    see: ['permissionSpecificationSet', 'ownership', 'log'],
+  },
+  {
+    id: 'stayingSignedIn', group: 'Authentication', title: 'Staying signed in',
+    text: ['An access token lasts for a short time, often a few minutes, so that a leaked one is soon useless. The interface replaces it without asking you to sign in again:'],
+    steps: {
+      first: 14,
+      list: [
+        'When you make a call with less than 30 seconds left on the access token, the interface first sends the refresh token to Keycloak. It does the same if the component refuses an expired token, and then repeats the call.',
+        'Keycloak returns new tokens, with any change to your roles.',
+      ],
+    },
+    after: [
+      'If Keycloak refuses, for example because you have been away for longer than the refresh token lasts, your session ends and you sign in again.',
+      '**Sign out** deletes the tokens from the interface and ends your session in Keycloak.',
+      'The API log shows these steps as they happen. Turn on **Let tokens expire** there to see the component refuse an old token.',
+    ],
+    see: ['log'],
+  },
+  {
+    id: 'authenticationSetup', group: 'Authentication', title: 'What has to be switched on',
+    text: ['The component and this interface are installed separately, and each has its own setting. Use them together:'],
+    points: [
+      ['Token checks', 'The component refuses calls without a good token only when it is installed with `security.authorization.mode` set to `enforce`. With `log` it writes down what it would refuse. With `off`, the default, it checks nothing.'],
+      ['Sign-in', 'On an ODA Canvas that supports the `ExposedUI` resource, the Canvas sets up sign-in for the interface and registers it in Keycloak. Elsewhere, sign-in is on when `signIn.issuer` is set. Without it nobody signs in, and there is no API log.'],
+    ],
+    after: [
+      'Other systems call the component’s APIs in the same way, with an access token of their own from Keycloak. The MCP server passes on the token of the AI agent that calls it.',
+      'The optional Process Flow API does not check tokens. Anyone can subscribe to the events of the User Roles and Permissions API without one, because the Canvas does so.',
+    ],
+    see: ['TMF672'],
+  },
+
+  {
     id: 'characteristics', group: 'Ideas used throughout', title: 'Characteristics',
     text: ['A characteristic is one thing that can be configured in a service, such as its download speed. The specification defines the characteristic, and each service created from it has its own value.'],
     points: [
@@ -280,7 +374,7 @@ const TOPICS = [
       'A service level specification belongs to the organizations whose service specifications refer to it, and so do its objectives. Until one does, it belongs to the organization of the role that created it.',
       'A role covers all organizations or only some of them. When the component applies permissions, it leaves out everything that belongs to an organization the role does not cover. If you expected to see something that is missing here, this is the likely reason.',
     ],
-    see: ['permissionSpecificationSet', 'serviceCatalog'],
+    see: ['authentication', 'permissionSpecificationSet', 'serviceCatalog'],
   },
   {
     id: 'events', group: 'Ideas used throughout', title: 'Events',
@@ -304,7 +398,7 @@ const TOPICS = [
       'Lists the calls that this interface makes for you to the component and to Keycloak, with the result of each. It shows how your sign-in token is issued, used, renewed and rejected. Point at the time left on the token to see what the token says about you.',
       'It is available when the interface is set up with sign-in. Open it from the menu, under your name.',
     ],
-    see: ['ownership'],
+    see: ['authentication', 'ownership'],
   },
 ];
 

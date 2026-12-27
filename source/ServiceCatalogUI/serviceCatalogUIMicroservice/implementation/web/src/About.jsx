@@ -88,7 +88,7 @@ function About({ topic: first, onClose }) {
 }
 
 function Topic({ topic, goTo, onClose }) {
-  const { id, title, code, api, text, points, after = [], chain, resources, operations, attributes, diagram, link, see } = topic;
+  const { id, title, code, api, text, points, steps, after = [], outcomes, chain, resources, operations, attributes, diagram, link, see } = topic;
   const config = useConfig().data;
   const signedOut = !config || (config.signIn && !config.user);
   const { canRead } = useAccess();
@@ -107,7 +107,9 @@ function Topic({ topic, goTo, onClose }) {
         </ol>
       )}
       {points && <Pairs list={points} />}
+      {steps && <ol className="about-steps" start={steps.first}>{steps.list.map((step) => <li key={step}><Marked>{step}</Marked></li>)}</ol>}
       {after.map((paragraph) => <Text key={paragraph}>{paragraph}</Text>)}
+      {outcomes && <Pairs list={outcomes} />}
       {resources && (
         <>
           <h4>Resources</h4>
@@ -125,7 +127,7 @@ function Topic({ topic, goTo, onClose }) {
       {operations && <p><strong>What the API allows:</strong> {operations.join(', ').toLowerCase()}</p>}
       {diagram && (
         <figure>
-          <a href={diagram.src} target="_blank" rel="noreferrer"><img src={diagram.src} alt={diagram.alt} width="1423" height="706" /></a>
+          <a href={diagram.src} target="_blank" rel="noreferrer"><img src={diagram.src} alt={diagram.alt} width={diagram.width} height={diagram.height} /></a>
           <figcaption>{diagram.caption} <a href={diagram.src} target="_blank" rel="noreferrer">Open the diagram in a new tab</a></figcaption>
         </figure>
       )}
@@ -140,11 +142,14 @@ const TopicLink = ({ id, goTo }) => <button type="button" className="link" onCli
 
 const Pairs = ({ list }) => (
   <dl>{list.map(([term, meaning, name]) => (
-    <div key={term}><dt>{term}{name && <code>{name}</code>}</dt><dd>{meaning}</dd></div>
+    <div key={term}><dt>{term}{name && <code>{name}</code>}</dt><dd><Marked>{meaning}</Marked></dd></div>
   ))}</dl>
 );
 
-/** A paragraph in which `backticks` mark code. */
-const Text = ({ children }) => (
-  <p>{children.split('`').map((part, i) => (i % 2 ? <code key={part}>{part}</code> : part))}</p>
-);
+/** Text in which `backticks` mark code and **asterisks** mark the name of a button. */
+const Marked = ({ children }) => children.split(/(`[^`]+`|\*\*[^*]+\*\*)/).map((part, i) => {
+  if (part.startsWith('`')) return <code key={i}>{part.slice(1, -1)}</code>;
+  return part.startsWith('**') ? <strong key={i}>{part.slice(2, -2)}</strong> : part;
+});
+
+const Text = ({ children }) => <p><Marked>{children}</Marked></p>;

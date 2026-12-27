@@ -58,6 +58,18 @@ test('the component diagram is the one in the component’s chart', () => {
     .toBe(read('../charts/ServiceCatalogManagement/ServiceCatalogManagement-architecture.svg'));
 });
 
+test('the authentication topics come before the ideas used throughout, and have the steps of the diagram', () => {
+  const groups = [...new Set(ABOUT.map(({ group }) => group))];
+  expect(groups[groups.indexOf('Authentication') + 1]).toBe('Ideas used throughout');
+
+  const steps = ABOUT.flatMap((topic) => topic.steps?.list.map((_, i) => String(topic.steps.first + i)) || []);
+  const svg = fs.readFileSync(new URL('../web/public/authentication-diagram.svg', import.meta.url), 'utf8');
+  expect(steps).toEqual([...svg.matchAll(/>(\d+)<\/text>/g)].map(([, number]) => number));
+  const { width, height } = topicOf('authentication').diagram;
+  expect(svg).toContain(`viewBox="0 0 ${width} ${height}"`);
+  expect(svg).not.toMatch(/<style|style=/); // the content security policy would block it
+});
+
 test('every link leads to a topic', () => {
   const ids = ABOUT.map(({ id }) => id);
   expect(new Set(ids).size).toBe(ids.length);
