@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
     "name": "ProductCatalog - Retail and Wholesale Test Data",
-    "description": "Creates sample Vodafone RedBrand (Mobile + Broadband) and MVNO Wholesale test data in a Product Catalog Management v4 instance. Requests must be run in order. IDs are passed between requests using collection variables.",
+    "description": "Creates sample Vodafone RedBrand (Mobile + Broadband) and MVNO Wholesale test data in a Product Catalog Management v4 instance. Requests must be run in order. To load it into a component that checks tokens, select an environment with the passwords first, as the README describes. IDs are passed between requests using collection variables.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -15,9 +15,280 @@
       "key": "permBaseUrl",
       "value": "https://localhost/pc1-productcatalogmanagement/rolesAndPermissionsManagement/v5",
       "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "keycloakToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "clientId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "clientUrl",
+      "value": "",
+      "type": "string"
     }
   ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
   "item": [
+    {
+      "name": "0. Get a token",
+      "description": "Signs in to Keycloak with the passwords in the environment. Without an administratorPassword, these requests are skipped and the others have no usable token, which is fine for a component that does not check tokens. A client for the sign-in exists only while this folder runs. The token lasts five minutes with Keycloak's default settings.",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get('administratorPassword')) {",
+              "    console.log('No administratorPassword is set, so no token is requested');",
+              "    pm.collectionVariables.set('accessToken', '');",
+              "    pm.execution.skipRequest();",
+              "}",
+              "if (!pm.variables.get('keycloakAdminPassword')) throw new Error('Fill in keycloakAdminPassword in the environment too');"
+            ]
+          }
+        }
+      ],
+      "item": [
+        {
+          "name": "Token for the Keycloak administrator",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Keycloak gives its administrator a token', function() { pm.response.to.have.status(200); });",
+                  "pm.collectionVariables.set('keycloakToken', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "admin-cli",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "{{keycloakAdmin}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{keycloakAdminPassword}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{keycloakUrl}}/realms/master/protocol/openid-connect/token",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "realms",
+                "master",
+                "protocol",
+                "openid-connect",
+                "token"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Add a client for the sign-in",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('clientId', 'product-catalog-postman-' + pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Client added', function() { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set('clientUrl', pm.response.headers.get('Location'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{keycloakToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clientId\": \"{{clientId}}\",\n  \"publicClient\": true,\n  \"directAccessGrantsEnabled\": true,\n  \"standardFlowEnabled\": false\n}"
+            },
+            "url": {
+              "raw": "{{keycloakUrl}}/admin/realms/{{realm}}/clients",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "admin",
+                "realms",
+                "{{realm}}",
+                "clients"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Token for the catalog administrator",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Keycloak gives the catalog administrator a token', function() { pm.response.to.have.status(200); });",
+                  "var token = pm.response.json().access_token;",
+                  "pm.collectionVariables.set('accessToken', token);",
+                  "",
+                  "// The component accepts only tokens that name it, which Keycloak does if the user has a role on it",
+                  "var claims = JSON.parse(require('buffer').Buffer.from(token.split('.')[1], 'base64').toString());",
+                  "var component = pm.variables.replaceIn('{{baseUrl}}').match(/([^/]+)\\/tmf-api\\//)[1];",
+                  "pm.test('The token is meant for ' + component, function() { pm.expect([].concat(claims.aud)).to.include(component); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{clientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "{{administratorUser}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{administratorPassword}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{keycloakUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "realms",
+                "{{realm}}",
+                "protocol",
+                "openid-connect",
+                "token"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Remove the client",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Client removed', function() { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{keycloakToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{clientUrl}}",
+              "host": [
+                "{{clientUrl}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
     {
       "name": "1. Catalogs",
       "item": [
@@ -42,7 +313,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"RedBrand\",\n  \"description\": \"Vodafone RedBrand consumer catalog for Mobile and Broadband services\",\n  \"catalogType\": \"ProductCatalog\",\n  \"lifecycleStatus\": \"Active\",\n  \"version\": \"1.0\"\n}",
+              "raw": "{\n  \"name\": \"RedBrand\",\n  \"description\": \"Vodafone RedBrand consumer catalog for Mobile and Broadband services\",\n  \"catalogType\": \"ProductCatalog\",\n  \"lifecycleStatus\": \"Active\",\n  \"version\": \"1.0\",\n  \"relatedParty\": [{ \"id\": \"vodafone\", \"name\": \"Vodafone\", \"role\": \"Owner\", \"@referredType\": \"Organization\" }]\n}",
               "options": { "raw": { "language": "json" } }
             },
             "url": {
@@ -73,7 +344,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"MVNO\",\n  \"description\": \"Wholesale MVNO services catalog\",\n  \"catalogType\": \"ProductCatalog\",\n  \"lifecycleStatus\": \"Active\",\n  \"version\": \"1.0\"\n}",
+              "raw": "{\n  \"name\": \"MVNO\",\n  \"description\": \"Wholesale MVNO services catalog\",\n  \"catalogType\": \"ProductCatalog\",\n  \"lifecycleStatus\": \"Active\",\n  \"version\": \"1.0\",\n  \"relatedParty\": [{ \"id\": \"example-mvno\", \"name\": \"Example MVNO Ltd\", \"role\": \"Owner\", \"@referredType\": \"Organization\" }]\n}",
               "options": { "raw": { "language": "json" } }
             },
             "url": {
@@ -1020,7 +1291,7 @@
               "listen": "test",
               "script": {
                 "exec": [
-                  "pm.test('RedBrand catalog updated', function() { pm.response.to.have.status(201); });"
+                  "pm.test('RedBrand catalog updated', function() { pm.response.to.have.status(200); });"
                 ],
                 "type": "text/javascript"
               }
@@ -1048,7 +1319,7 @@
               "listen": "test",
               "script": {
                 "exec": [
-                  "pm.test('MVNO catalog updated', function() { pm.response.to.have.status(201); });"
+                  "pm.test('MVNO catalog updated', function() { pm.response.to.have.status(200); });"
                 ],
                 "type": "text/javascript"
               }
@@ -1094,7 +1365,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"@type\": \"PermissionSpecificationSet\",\n  \"@baseType\": \"PermissionSpecificationSet\",\n  \"name\": \"RedBrand\",\n  \"involvementRole\": \"RedBrand\",\n  \"description\": \"RedBrand consumer catalog permissions for retail Mobile and Broadband users\",\n  \"permissionSpecification\": [\n    {\n      \"@type\": \"PermissionSpecification\",\n      \"name\": \"RedBrand:read\",\n      \"description\": \"Read access to RedBrand catalog resources\",\n      \"function\": \"productCatalog\",\n      \"action\": \"Read\"\n    },\n    {\n      \"@type\": \"PermissionSpecification\",\n      \"name\": \"RedBrand:write\",\n      \"description\": \"Write access to RedBrand catalog resources\",\n      \"function\": \"productCatalog\",\n      \"action\": \"ReadWrite\"\n    }\n  ]\n}",
+              "raw": "{\n  \"@type\": \"PermissionSpecificationSet\",\n  \"@baseType\": \"PermissionSpecificationSet\",\n  \"name\": \"RedBrand\",\n  \"involvementRole\": \"RedBrand\",\n  \"description\": \"RedBrand consumer catalog permissions for retail Mobile and Broadband users\",\n  \"permissionSpecification\": [\n    {\n      \"@type\": \"PermissionSpecification\",\n      \"name\": \"RedBrand:Catalog\",\n      \"description\": \"Read and change each Catalog that belongs to vodafone\",\n      \"function\": \"Catalog\",\n      \"action\": \"ReadWrite\",\n      \"specificationCharacteristic\": [{\n        \"@type\": \"CharacteristicSpecification\",\n        \"name\": \"organizationId\",\n        \"valueType\": \"string\",\n        \"characteristicValueSpecification\": [{ \"@type\": \"StringCharacteristicValueSpecification\", \"valueType\": \"string\", \"value\": \"vodafone\" }]\n      }]\n    },\n    {\n      \"@type\": \"PermissionSpecification\",\n      \"name\": \"RedBrand:Category\",\n      \"description\": \"Read and change each Category that belongs to vodafone\",\n      \"function\": \"Category\",\n      \"action\": \"ReadWrite\",\n      \"specificationCharacteristic\": [{\n        \"@type\": \"CharacteristicSpecification\",\n        \"name\": \"organizationId\",\n        \"valueType\": \"string\",\n        \"characteristicValueSpecification\": [{ \"@type\": \"StringCharacteristicValueSpecification\", \"valueType\": \"string\", \"value\": \"vodafone\" }]\n      }]\n    },\n    {\n      \"@type\": \"PermissionSpecification\",\n      \"name\": \"RedBrand:ProductOffering\",\n      \"description\": \"Read and change each ProductOffering that belongs to vodafone\",\n      \"function\": \"ProductOffering\",\n      \"action\": \"ReadWrite\",\n      \"specificationCharacteristic\": [{\n        \"@type\": \"CharacteristicSpecification\",\n        \"name\": \"organizationId\",\n        \"valueType\": \"string\",\n        \"characteristicValueSpecification\": [{ \"@type\": \"StringCharacteristicValueSpecification\", \"valueType\": \"string\", \"value\": \"vodafone\" }]\n      }]\n    },\n    {\n      \"@type\": \"PermissionSpecification\",\n      \"name\": \"RedBrand:ProductSpecification\",\n      \"description\": \"Read and change each ProductSpecification that belongs to vodafone\",\n      \"function\": \"ProductSpecification\",\n      \"action\": \"ReadWrite\",\n      \"specificationCharacteristic\": [{\n        \"@type\": \"CharacteristicSpecification\",\n        \"name\": \"organizationId\",\n        \"valueType\": \"string\",\n        \"characteristicValueSpecification\": [{ \"@type\": \"StringCharacteristicValueSpecification\", \"valueType\": \"string\", \"value\": \"vodafone\" }]\n      }]\n    },\n    {\n      \"@type\": \"PermissionSpecification\",\n      \"name\": \"RedBrand:ProductOfferingPrice\",\n      \"description\": \"Read and change each ProductOfferingPrice that belongs to vodafone\",\n      \"function\": \"ProductOfferingPrice\",\n      \"action\": \"ReadWrite\",\n      \"specificationCharacteristic\": [{\n        \"@type\": \"CharacteristicSpecification\",\n        \"name\": \"organizationId\",\n        \"valueType\": \"string\",\n        \"characteristicValueSpecification\": [{ \"@type\": \"StringCharacteristicValueSpecification\", \"valueType\": \"string\", \"value\": \"vodafone\" }]\n      }]\n    }\n  ]\n}",
               "options": { "raw": { "language": "json" } }
             },
             "url": {
@@ -1124,7 +1395,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"@type\": \"PermissionSpecificationSet\",\n  \"@baseType\": \"PermissionSpecificationSet\",\n  \"name\": \"MVNO\",\n  \"involvementRole\": \"MVNO\",\n  \"description\": \"MVNO wholesale catalog permissions for partner network operators\",\n  \"permissionSpecification\": [\n    {\n      \"@type\": \"PermissionSpecification\",\n      \"name\": \"MVNO:read\",\n      \"description\": \"Read access to MVNO wholesale catalog resources\",\n      \"function\": \"productCatalog\",\n      \"action\": \"Read\"\n    },\n    {\n      \"@type\": \"PermissionSpecification\",\n      \"name\": \"MVNO:write\",\n      \"description\": \"Write access to MVNO wholesale catalog resources\",\n      \"function\": \"productCatalog\",\n      \"action\": \"ReadWrite\"\n    }\n  ]\n}",
+              "raw": "{\n  \"@type\": \"PermissionSpecificationSet\",\n  \"@baseType\": \"PermissionSpecificationSet\",\n  \"name\": \"MVNO\",\n  \"involvementRole\": \"MVNO\",\n  \"description\": \"MVNO wholesale catalog permissions for partner network operators\",\n  \"permissionSpecification\": [\n    {\n      \"@type\": \"PermissionSpecification\",\n      \"name\": \"MVNO:Catalog\",\n      \"description\": \"Read and change each Catalog that belongs to example-mvno\",\n      \"function\": \"Catalog\",\n      \"action\": \"ReadWrite\",\n      \"specificationCharacteristic\": [{\n        \"@type\": \"CharacteristicSpecification\",\n        \"name\": \"organizationId\",\n        \"valueType\": \"string\",\n        \"characteristicValueSpecification\": [{ \"@type\": \"StringCharacteristicValueSpecification\", \"valueType\": \"string\", \"value\": \"example-mvno\" }]\n      }]\n    },\n    {\n      \"@type\": \"PermissionSpecification\",\n      \"name\": \"MVNO:Category\",\n      \"description\": \"Read and change each Category that belongs to example-mvno\",\n      \"function\": \"Category\",\n      \"action\": \"ReadWrite\",\n      \"specificationCharacteristic\": [{\n        \"@type\": \"CharacteristicSpecification\",\n        \"name\": \"organizationId\",\n        \"valueType\": \"string\",\n        \"characteristicValueSpecification\": [{ \"@type\": \"StringCharacteristicValueSpecification\", \"valueType\": \"string\", \"value\": \"example-mvno\" }]\n      }]\n    },\n    {\n      \"@type\": \"PermissionSpecification\",\n      \"name\": \"MVNO:ProductOffering\",\n      \"description\": \"Read and change each ProductOffering that belongs to example-mvno\",\n      \"function\": \"ProductOffering\",\n      \"action\": \"ReadWrite\",\n      \"specificationCharacteristic\": [{\n        \"@type\": \"CharacteristicSpecification\",\n        \"name\": \"organizationId\",\n        \"valueType\": \"string\",\n        \"characteristicValueSpecification\": [{ \"@type\": \"StringCharacteristicValueSpecification\", \"valueType\": \"string\", \"value\": \"example-mvno\" }]\n      }]\n    },\n    {\n      \"@type\": \"PermissionSpecification\",\n      \"name\": \"MVNO:ProductSpecification\",\n      \"description\": \"Read and change each ProductSpecification that belongs to example-mvno\",\n      \"function\": \"ProductSpecification\",\n      \"action\": \"ReadWrite\",\n      \"specificationCharacteristic\": [{\n        \"@type\": \"CharacteristicSpecification\",\n        \"name\": \"organizationId\",\n        \"valueType\": \"string\",\n        \"characteristicValueSpecification\": [{ \"@type\": \"StringCharacteristicValueSpecification\", \"valueType\": \"string\", \"value\": \"example-mvno\" }]\n      }]\n    },\n    {\n      \"@type\": \"PermissionSpecification\",\n      \"name\": \"MVNO:ProductOfferingPrice\",\n      \"description\": \"Read and change each ProductOfferingPrice that belongs to example-mvno\",\n      \"function\": \"ProductOfferingPrice\",\n      \"action\": \"ReadWrite\",\n      \"specificationCharacteristic\": [{\n        \"@type\": \"CharacteristicSpecification\",\n        \"name\": \"organizationId\",\n        \"valueType\": \"string\",\n        \"characteristicValueSpecification\": [{ \"@type\": \"StringCharacteristicValueSpecification\", \"valueType\": \"string\", \"value\": \"example-mvno\" }]\n      }]\n    }\n  ]\n}",
               "options": { "raw": { "language": "json" } }
             },
             "url": {
