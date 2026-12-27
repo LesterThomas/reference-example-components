@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { AboutLink } from './About.jsx';
 import { reload, request, useAccess, useConfig } from './api.js';
-import { filterLog, mergeLog } from './log.js';
+import { claimText, filterLog, mergeLog } from './log.js';
 import { NAVIGATION } from './resources.js';
 
 const POLL_MS = 1500;
+const HOVER_MS = 300;
 const OPEN = 'svcatui.log';
 const FILTERS = [['all', 'All'], ['keycloak', 'Keycloak'], ['component', 'Component'], ['rejected', 'Rejected']];
 // The resources whose API checks tokens.
@@ -55,7 +56,14 @@ function useLog() {
   return { log, failed, setLetExpire };
 }
 
+/** How long the current token lasts. Pointing at it, or moving to it with the keyboard, shows what it says. */
 function TokenClock({ token, readAt }) {
+  const [open, setOpen] = useState(false);
+  const closing = useRef(null);
+  const show = (value) => { clearTimeout(closing.current); setOpen(value); };
+  // The pointer may leave for a moment on its way from the clock into the details.
+  const hideSoon = () => { clearTimeout(closing.current); closing.current = setTimeout(() => setOpen(false), HOVER_MS); };
+  useEffect(() => () => clearTimeout(closing.current), []);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -63,10 +71,31 @@ function TokenClock({ token, readAt }) {
   }, []);
   const seconds = Math.round((token.left - Math.max(0, now - readAt)) / 1000);
   const clock = `${Math.floor(Math.abs(seconds) / 60)}:${String(Math.abs(seconds) % 60).padStart(2, '0')}`;
+  const text = `Token ${token.number} ${seconds > 0 ? `expires in ${clock}` : `expired ${clock} ago`}`;
   return (
-    <span className="token" data-expired={seconds <= 0 || undefined}>
-      Token {token.number} {seconds > 0 ? `expires in ${clock}` : `expired ${clock} ago`}
-    </span>
+    <div className="token" data-expired={seconds <= 0 || undefined}
+      onMouseEnter={() => show(true)} onMouseLeave={hideSoon}
+      onFocus={() => show(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) show(false); }}
+      onKeyDown={(e) => { if (e.key === 'Escape') show(false); }}>
+      {token.decoded ? <button type="button" aria-expanded={open} onClick={() => show(true)}>{text}</button> : text}
+      {open && token.decoded && <TokenDetails number={token.number} decoded={token.decoded} />}
+    </div>
+  );
+}
+
+function TokenDetails({ number, decoded }) {
+  return (
+    <div className="token-details" role="region" aria-label={`Token ${number}, decoded`} tabIndex={0}>
+      {[['Header', decoded.header], ['Claims', decoded.claims]].map(([title, part]) => (
+        <section key={title}>
+          <h3>{title}</h3>
+          <dl>
+            {Object.entries(part).map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{claimText(name, value)}</dd></div>)}
+          </dl>
+        </section>
+      ))}
+      <p>The signature is left out, so this cannot be used to call the component.</p>
+    </div>
   );
 }
 

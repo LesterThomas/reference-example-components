@@ -301,7 +301,7 @@ const TOPICS = [
   {
     id: 'log', group: 'This interface', title: 'API log',
     text: [
-      'Lists the calls that this interface makes for you to the component and to Keycloak, with the result of each. It shows how your sign-in token is issued, used, renewed and rejected.',
+      'Lists the calls that this interface makes for you to the component and to Keycloak, with the result of each. It shows how your sign-in token is issued, used, renewed and rejected. Point at the time left on the token to see what the token says about you.',
       'It is available when the interface is set up with sign-in. Open it from the menu, under your name.',
     ],
     see: ['ownership'],

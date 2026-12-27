@@ -44,7 +44,8 @@ const listen = (handler) => new Promise((resolve) => {
     resolve(`http://127.0.0.1:${server.address().port}`);
   });
 });
-const jwt = (claims) => `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.x`;
+const encoded = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
+const jwt = (claims) => `${encoded({ alg: 'RS256' })}.${encoded(claims)}.signature`;
 
 beforeAll(async () => {
   keycloak = await listen(async (req, res) => {
@@ -137,7 +138,7 @@ test('signs in with PKCE and keeps the tokens on the server', async () => {
   const config = await (await get('/config.json', session)).json();
   expect(config).toEqual({ component: COMPONENT, signIn: 'https://ui.test/ui/auth/login', user: { name: 'Ann', access: { serviceCatalog: 'Read', permissionSpecificationSet: 'Read' } } });
   await get('/api/catalog/serviceCatalog', session, { headers: { Authorization: 'Bearer other' } });
-  expect(state.calls).toEqual([{ method: 'GET', authorization: expect.stringMatching(/^Bearer x\./) }]);
+  expect(state.calls).toEqual([{ method: 'GET', authorization: expect.stringMatching(/^Bearer eyJ.*\.signature$/) }]);
 });
 
 test('turns away people without the role to use the interface', async () => {
@@ -258,8 +259,8 @@ test('logs sign-in and calls, without any secret', async () => {
   ]);
   expect(log.entries[1].text).toMatch(/exchanged the sign-in code for a token. Token 1 is valid for (5 min|4 min 59 s|4 min 60 s)/);
   expect(log.entries[3]).toMatchObject({ method: 'GET', url: `${keycloak}/catalog/serviceCatalog`, text: expect.stringMatching(/^Sent with token 1, valid/) });
-  expect(log.token.number).toBe(1);
-  expect(JSON.stringify(log)).not.toMatch(/x\.ey|"refresh"|code_verifier|code=/);
+  expect(log.token).toMatchObject({ number: 1, decoded: { header: { alg: 'RS256' }, claims: { n: 1 } } });
+  expect(JSON.stringify(log)).not.toMatch(/eyJ|signature|"refresh"|code_verifier|code=/);
   expect((await readLog(session, log.entries.at(-1).id)).entries).toEqual([]);
 });
 

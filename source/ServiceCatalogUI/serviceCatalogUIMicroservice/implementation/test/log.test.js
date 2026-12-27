@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { addressOf, createLog, span } from '../server/log.js';
-import { filterLog, mergeLog } from '../web/src/log.js';
+import { claimText, filterLog, mergeLog } from '../web/src/log.js';
 
 test.each([[0, '0 s'], [-5, '0 s'], [59400, '59 s'], [60000, '1 min'], [252000, '4 min 12 s'], [3600000, '1 h'], [9000000, '2 h 30 min']])('%i ms is %s', (ms, text) => {
   expect(span(ms)).toBe(text);
@@ -22,4 +22,11 @@ test('merges overlapping reads, and filters', () => {
 
 test('an address has no query, user name or password', () => {
   expect(addressOf('https://user:pass@host:8443/a/v5/b?code=1#c')).toBe('https://host:8443/a/v5/b');
+});
+
+test('a claim shows its value, and a time also as a date', () => {
+  expect(claimText('exp', 1798392000)).toMatch(/^1798392000 \(.*2026.*\)$/);
+  expect(claimText('n', 1798392000)).toBe('1798392000');
+  expect(claimText('email_verified', true)).toBe('true');
+  expect(claimText('aud', ['a'])).toBe('[\n  "a"\n]');
 });

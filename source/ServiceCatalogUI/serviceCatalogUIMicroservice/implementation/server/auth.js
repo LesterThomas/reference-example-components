@@ -55,6 +55,14 @@ function getText(url, options) {
   });
 }
 
+/** What a token says, for the log panel. The signature is left out, so that this cannot be used as a token. */
+function decoded(token) {
+  try {
+    const [header, claims] = token.split('.', 2).map((part) => JSON.parse(Buffer.from(part, 'base64url').toString()));
+    return { header, claims };
+  } catch { return undefined; } // the component decides whether a token is good, and the panel can do without this
+}
+
 function claimsOf(token) {
   const claims = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
   if (!claims || typeof claims !== 'object') throw new Error('the token has no claims');
@@ -332,7 +340,7 @@ export function createAuth({
     const body = session ? {
       entries: session.log.after(Number(query.get('after')) || 0),
       letExpire: Boolean(session.letExpire),
-      ...(live && { token: { number: session.token, left: session.accessExpires - Date.now() } }),
+      ...(live && { token: { number: session.token, left: session.accessExpires - Date.now(), decoded: decoded(session.accessToken) } }),
     } : { entries: [] };
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(body));

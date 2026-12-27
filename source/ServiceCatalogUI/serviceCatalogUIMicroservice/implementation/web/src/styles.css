@@ -270,7 +270,15 @@ dialog.about { width: min(72rem, calc(100vw - 2rem)); max-width: none; height: m
 .log .filters span { font-weight: 400; font-variant-numeric: tabular-nums; }
 .log label { display: flex; align-items: center; gap: .375rem; }
 .log input { width: 1.125rem; height: 1.125rem; accent-color: var(--action); }
-.token { font-variant-numeric: tabular-nums; }
+.token { position: relative; font-variant-numeric: tabular-nums; }
+.log .token > button { padding: .25rem 0; border: 0; background: none; color: inherit; font-weight: inherit; text-decoration: underline dotted; text-underline-offset: .25em; }
+/* Touches the button, so that the pointer can move into it. */
+.token-details { position: absolute; right: 0; bottom: 100%; width: min(38rem, calc(100vw - 2rem)); max-height: calc(100vh - var(--log) - 1rem); overflow: auto; padding: 1rem; border: 1px solid var(--ink); border-radius: 6px 6px 0 6px; background: var(--surface); color: var(--ink); font-weight: 400; box-shadow: 0 .25rem 1.25rem rgb(22 38 61 / .25); }
+.token-details section + section { margin-top: 1rem; }
+.token-details h3 { margin: 0 0 .25rem; font-size: 1rem; font-weight: 600; }
+.token-details dl > div { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: .75rem; padding: .25rem 0; border-bottom: 1px solid var(--line); }
+.token-details dd { white-space: pre-wrap; font-family: ui-monospace, Consolas, monospace; font-size: .8125rem; }
+.token-details p { margin-top: .75rem; color: var(--soft-ink); }
 .token[data-expired] { color: var(--danger); font-weight: 600; }
 .log .error { padding: .25rem 1rem; }
 .log-rows { flex: 1; min-height: 0; overflow: auto; }
