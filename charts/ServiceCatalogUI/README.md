@@ -83,6 +83,10 @@ The usual Node.js process metrics are included. No label names a person or a res
 
 Each request from a browser starts a trace, which continues into Keycloak and the Service Catalog Management component with B3 headers. Traces go to the OpenTelemetry collector at `tracing.url`, and hold no tokens, ids or names. Set `tracing.enabled=false` on a Canvas without a collector.
 
+## Uninstalling
+
+The Canvas deletes the component's Keycloak client with it, along with the role `catalogUIUser` and the role that connects its dependent APIs. After installing it again, assign both once more. An upgrade keeps them.
+
 ## Without an ODA Canvas
 
 ```
