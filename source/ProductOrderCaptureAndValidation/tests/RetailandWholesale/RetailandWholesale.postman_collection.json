@@ -402,6 +402,58 @@
               "query": [{ "key": "name", "value": "Pay As You Go Starter" }]
             }
           }
+        },
+        {
+          "name": "Look Up Offering - Fibre 100 Broadband",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "pm.test('Fibre 100 Broadband found', function() { pm.expect(json).to.be.an('array').with.lengthOf.above(0); });",
+                  "pm.collectionVariables.set('offeringId_fibre100', json[0].id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{pc1BaseUrl}}/productOffering?name=Fibre 100 Broadband",
+              "host": ["{{pc1BaseUrl}}"],
+              "path": ["productOffering"],
+              "query": [{ "key": "name", "value": "Fibre 100 Broadband" }]
+            }
+          }
+        },
+        {
+          "name": "Look Up Offering - Home Broadband + Mobile Bundle",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "pm.test('Home Broadband + Mobile Bundle found', function() { pm.expect(json).to.be.an('array').with.lengthOf.above(0); });",
+                  "pm.collectionVariables.set('offeringId_homeBundle', json[0].id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{pc1BaseUrl}}/productOffering?name=Home Broadband %2B Mobile Bundle",
+              "host": ["{{pc1BaseUrl}}"],
+              "path": ["productOffering"],
+              "query": [{ "key": "name", "value": "Home Broadband %2B Mobile Bundle" }]
+            }
+          }
         }
       ]
     },
@@ -428,7 +480,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"@type\": \"ProductOrder\",\n  \"description\": \"RedBrand customer order for Unlimited Max SIM Only 24-month plan\",\n  \"priority\": \"1\",\n  \"requestedStartDate\": \"2026-04-01T00:00:00.000Z\",\n  \"requestedCompletionDate\": \"2026-04-03T00:00:00.000Z\",\n  \"relatedParty\": [{ \"id\": \"vodafone\", \"name\": \"Vodafone\", \"role\": \"Owner\", \"@referredType\": \"Organization\" }],\n  \"productOrderItem\": [\n    {\n      \"@type\": \"ProductOrderItem\",\n      \"id\": \"1\",\n      \"quantity\": 1,\n      \"action\": \"add\",\n      \"productOffering\": {\n        \"@type\": \"ProductOfferingRef\",\n        \"id\": \"{{offeringId_unlimitedMax24}}\",\n        \"name\": \"Unlimited Max SIM Only 24-month\"\n      }\n    }\n  ]\n}",
+              "raw": "{\n  \"@type\": \"ProductOrder\",\n  \"description\": \"RedBrand customer order for Unlimited Max SIM Only 24-month plan\",\n  \"priority\": \"1\",\n  \"requestedStartDate\": \"2026-04-01T00:00:00.000Z\",\n  \"requestedCompletionDate\": \"2026-04-03T00:00:00.000Z\",\n  \"relatedParty\": [\n    { \"id\": \"vodafone\", \"name\": \"Vodafone\", \"role\": \"Owner\", \"@referredType\": \"Organization\" }\n  ],\n  \"productOrderItem\": [\n    {\n      \"@type\": \"ProductOrderItem\",\n      \"id\": \"1\",\n      \"quantity\": 1,\n      \"action\": \"add\",\n      \"productOffering\": {\n        \"@type\": \"ProductOfferingRef\",\n        \"id\": \"{{offeringId_unlimitedMax24}}\",\n        \"name\": \"Unlimited Max SIM Only 24-month\"\n      },\n      \"itemTerm\": [\n        {\n          \"name\": \"24-month contract\",\n          \"duration\": { \"amount\": 24, \"units\": \"month\" }\n        }\n      ],\n      \"product\": {\n        \"@type\": \"Product\",\n        \"productCharacteristic\": [\n          { \"name\": \"dataAllowance\", \"valueType\": \"string\", \"value\": \"Unlimited\" },\n          { \"name\": \"maxDownloadSpeed\", \"valueType\": \"integer\", \"value\": 1000 },\n          { \"name\": \"simType\", \"valueType\": \"string\", \"value\": \"eSIM\" },\n          { \"name\": \"eid\", \"valueType\": \"string\", \"value\": \"89049032000000000000000000001234\" },\n          { \"name\": \"phoneNumberOption\", \"valueType\": \"string\", \"value\": \"Keep existing number\" },\n          { \"name\": \"phoneNumber\", \"valueType\": \"string\", \"value\": \"+447700900123\" },\n          { \"name\": \"internationalRoaming\", \"valueType\": \"boolean\", \"value\": true }\n        ]\n      }\n    }\n  ]\n}",
               "options": { "raw": { "language": "json" } }
             },
             "url": {
@@ -439,7 +491,7 @@
           }
         },
         {
-          "name": "Create Order - Fibre 900 Pro + Unlimited Lite Bundle",
+          "name": "Create Order - Fibre 900 Pro and Unlimited Lite",
           "event": [
             {
               "listen": "test",
@@ -458,7 +510,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"@type\": \"ProductOrder\",\n  \"description\": \"RedBrand customer order for broadband and mobile bundle\",\n  \"priority\": \"2\",\n  \"requestedStartDate\": \"2026-04-01T00:00:00.000Z\",\n  \"requestedCompletionDate\": \"2026-04-05T00:00:00.000Z\",\n  \"relatedParty\": [{ \"id\": \"vodafone\", \"name\": \"Vodafone\", \"role\": \"Owner\", \"@referredType\": \"Organization\" }],\n  \"productOrderItem\": [\n    {\n      \"@type\": \"ProductOrderItem\",\n      \"id\": \"1\",\n      \"quantity\": 1,\n      \"action\": \"add\",\n      \"productOffering\": {\n        \"@type\": \"ProductOfferingRef\",\n        \"id\": \"{{offeringId_fibre900Pro}}\",\n        \"name\": \"Fibre 900 Pro Broadband\"\n      }\n    },\n    {\n      \"@type\": \"ProductOrderItem\",\n      \"id\": \"2\",\n      \"quantity\": 1,\n      \"action\": \"add\",\n      \"productOffering\": {\n        \"@type\": \"ProductOfferingRef\",\n        \"id\": \"{{offeringId_unlimitedLite12}}\",\n        \"name\": \"Unlimited Lite SIM Only 12-month\"\n      }\n    }\n  ]\n}",
+              "raw": "{\n  \"@type\": \"ProductOrder\",\n  \"description\": \"RedBrand customer order for broadband and mobile as two separate products\",\n  \"priority\": \"2\",\n  \"requestedStartDate\": \"2026-04-01T00:00:00.000Z\",\n  \"requestedCompletionDate\": \"2026-04-05T00:00:00.000Z\",\n  \"relatedParty\": [\n    { \"id\": \"vodafone\", \"name\": \"Vodafone\", \"role\": \"Owner\", \"@referredType\": \"Organization\" }\n  ],\n  \"productOrderItem\": [\n    {\n      \"@type\": \"ProductOrderItem\",\n      \"id\": \"1\",\n      \"quantity\": 1,\n      \"action\": \"add\",\n      \"productOffering\": {\n        \"@type\": \"ProductOfferingRef\",\n        \"id\": \"{{offeringId_fibre900Pro}}\",\n        \"name\": \"Fibre 900 Pro Broadband\"\n      },\n      \"itemTerm\": [\n        {\n          \"name\": \"24-month contract\",\n          \"duration\": { \"amount\": 24, \"units\": \"month\" }\n        }\n      ],\n      \"product\": {\n        \"@type\": \"Product\",\n        \"productCharacteristic\": [\n          { \"name\": \"downloadSpeed\", \"valueType\": \"integer\", \"value\": 900 },\n          { \"name\": \"uploadSpeed\", \"valueType\": \"integer\", \"value\": 100 },\n          { \"name\": \"installationAddressId\", \"valueType\": \"string\", \"value\": \"address-1001\" },\n          { \"name\": \"installationDate\", \"valueType\": \"date\", \"value\": \"2026-04-03\" },\n          { \"name\": \"staticIpAddress\", \"valueType\": \"boolean\", \"value\": true },\n          { \"name\": \"wifiExtenders\", \"valueType\": \"integer\", \"value\": 2 }\n        ]\n      }\n    },\n    {\n      \"@type\": \"ProductOrderItem\",\n      \"id\": \"2\",\n      \"quantity\": 1,\n      \"action\": \"add\",\n      \"productOffering\": {\n        \"@type\": \"ProductOfferingRef\",\n        \"id\": \"{{offeringId_unlimitedLite12}}\",\n        \"name\": \"Unlimited Lite SIM Only 12-month\"\n      },\n      \"itemTerm\": [\n        {\n          \"name\": \"12-month contract\",\n          \"duration\": { \"amount\": 12, \"units\": \"month\" }\n        }\n      ],\n      \"product\": {\n        \"@type\": \"Product\",\n        \"productCharacteristic\": [\n          { \"name\": \"dataAllowance\", \"valueType\": \"string\", \"value\": \"25GB\" },\n          { \"name\": \"maxDownloadSpeed\", \"valueType\": \"integer\", \"value\": 100 },\n          { \"name\": \"simType\", \"valueType\": \"string\", \"value\": \"Physical SIM\" },\n          { \"name\": \"phoneNumberOption\", \"valueType\": \"string\", \"value\": \"New number\" },\n          { \"name\": \"internationalRoaming\", \"valueType\": \"boolean\", \"value\": false }\n        ]\n      }\n    }\n  ]\n}",
               "options": { "raw": { "language": "json" } }
             },
             "url": {
@@ -488,7 +540,37 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"@type\": \"ProductOrder\",\n  \"description\": \"RedBrand customer order for Pay As You Go SIM\",\n  \"priority\": \"3\",\n  \"requestedStartDate\": \"2026-04-02T00:00:00.000Z\",\n  \"requestedCompletionDate\": \"2026-04-02T00:00:00.000Z\",\n  \"relatedParty\": [{ \"id\": \"vodafone\", \"name\": \"Vodafone\", \"role\": \"Owner\", \"@referredType\": \"Organization\" }],\n  \"productOrderItem\": [\n    {\n      \"@type\": \"ProductOrderItem\",\n      \"id\": \"1\",\n      \"quantity\": 3,\n      \"action\": \"add\",\n      \"productOffering\": {\n        \"@type\": \"ProductOfferingRef\",\n        \"id\": \"{{offeringId_paygStarter}}\",\n        \"name\": \"Pay As You Go Starter\"\n      }\n    }\n  ]\n}",
+              "raw": "{\n  \"@type\": \"ProductOrder\",\n  \"description\": \"RedBrand customer order for Pay As You Go SIM\",\n  \"priority\": \"3\",\n  \"requestedStartDate\": \"2026-04-02T00:00:00.000Z\",\n  \"requestedCompletionDate\": \"2026-04-02T00:00:00.000Z\",\n  \"relatedParty\": [\n    { \"id\": \"vodafone\", \"name\": \"Vodafone\", \"role\": \"Owner\", \"@referredType\": \"Organization\" }\n  ],\n  \"productOrderItem\": [\n    {\n      \"@type\": \"ProductOrderItem\",\n      \"id\": \"1\",\n      \"quantity\": 3,\n      \"action\": \"add\",\n      \"productOffering\": {\n        \"@type\": \"ProductOfferingRef\",\n        \"id\": \"{{offeringId_paygStarter}}\",\n        \"name\": \"Pay As You Go Starter\"\n      },\n      \"product\": {\n        \"@type\": \"Product\",\n        \"productCharacteristic\": [\n          { \"name\": \"simType\", \"valueType\": \"string\", \"value\": \"Physical SIM\" },\n          { \"name\": \"phoneNumberOption\", \"valueType\": \"string\", \"value\": \"New number\" },\n          { \"name\": \"internationalRoaming\", \"valueType\": \"boolean\", \"value\": false },\n          { \"name\": \"autoTopUp\", \"valueType\": \"boolean\", \"value\": true },\n          { \"name\": \"autoTopUpAmount\", \"valueType\": \"integer\", \"value\": 10 }\n        ]\n      }\n    }\n  ]\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/productOrder",
+              "host": ["{{baseUrl}}"],
+              "path": ["productOrder"]
+            }
+          }
+        },
+        {
+          "name": "Create Order - Home Broadband + Mobile Bundle",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "pm.collectionVariables.set('orderId4', json.id);",
+                  "pm.test('Product order 4 created', function() { pm.response.to.have.status(201); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"@type\": \"ProductOrder\",\n  \"description\": \"RedBrand customer order for the broadband and mobile bundle\",\n  \"priority\": \"2\",\n  \"requestedStartDate\": \"2026-04-07T00:00:00.000Z\",\n  \"requestedCompletionDate\": \"2026-04-10T00:00:00.000Z\",\n  \"relatedParty\": [\n    { \"id\": \"vodafone\", \"name\": \"Vodafone\", \"role\": \"Owner\", \"@referredType\": \"Organization\" }\n  ],\n  \"productOrderItem\": [\n    {\n      \"@type\": \"ProductOrderItem\",\n      \"id\": \"1\",\n      \"quantity\": 1,\n      \"action\": \"add\",\n      \"productOffering\": {\n        \"@type\": \"ProductOfferingRef\",\n        \"id\": \"{{offeringId_homeBundle}}\",\n        \"name\": \"Home Broadband + Mobile Bundle\"\n      },\n      \"itemTerm\": [\n        {\n          \"name\": \"12-month contract\",\n          \"duration\": { \"amount\": 12, \"units\": \"month\" }\n        }\n      ],\n      \"productOrderItemRelationship\": [\n        { \"id\": \"2\", \"relationshipType\": \"bundles\" },\n        { \"id\": \"3\", \"relationshipType\": \"bundles\" }\n      ],\n      \"product\": {\n        \"@type\": \"Product\",\n        \"productCharacteristic\": [\n          { \"name\": \"activationMode\", \"valueType\": \"string\", \"value\": \"Together\" },\n          { \"name\": \"mobileBackup\", \"valueType\": \"boolean\", \"value\": true }\n        ]\n      }\n    },\n    {\n      \"@type\": \"ProductOrderItem\",\n      \"id\": \"2\",\n      \"quantity\": 1,\n      \"action\": \"add\",\n      \"productOffering\": {\n        \"@type\": \"ProductOfferingRef\",\n        \"id\": \"{{offeringId_fibre100}}\",\n        \"name\": \"Fibre 100 Broadband\"\n      },\n      \"itemTerm\": [\n        {\n          \"name\": \"12-month contract\",\n          \"duration\": { \"amount\": 12, \"units\": \"month\" }\n        }\n      ],\n      \"product\": {\n        \"@type\": \"Product\",\n        \"productCharacteristic\": [\n          { \"name\": \"downloadSpeed\", \"valueType\": \"integer\", \"value\": 100 },\n          { \"name\": \"uploadSpeed\", \"valueType\": \"integer\", \"value\": 20 },\n          { \"name\": \"installationAddressId\", \"valueType\": \"string\", \"value\": \"address-1002\" },\n          { \"name\": \"installationDate\", \"valueType\": \"date\", \"value\": \"2026-04-10\" },\n          { \"name\": \"staticIpAddress\", \"valueType\": \"boolean\", \"value\": false },\n          { \"name\": \"wifiExtenders\", \"valueType\": \"integer\", \"value\": 0 }\n        ]\n      }\n    },\n    {\n      \"@type\": \"ProductOrderItem\",\n      \"id\": \"3\",\n      \"quantity\": 1,\n      \"action\": \"add\",\n      \"productOffering\": {\n        \"@type\": \"ProductOfferingRef\",\n        \"id\": \"{{offeringId_unlimitedLite12}}\",\n        \"name\": \"Unlimited Lite SIM Only 12-month\"\n      },\n      \"itemTerm\": [\n        {\n          \"name\": \"12-month contract\",\n          \"duration\": { \"amount\": 12, \"units\": \"month\" }\n        }\n      ],\n      \"product\": {\n        \"@type\": \"Product\",\n        \"productCharacteristic\": [\n          { \"name\": \"dataAllowance\", \"valueType\": \"string\", \"value\": \"25GB\" },\n          { \"name\": \"maxDownloadSpeed\", \"valueType\": \"integer\", \"value\": 100 },\n          { \"name\": \"simType\", \"valueType\": \"string\", \"value\": \"eSIM\" },\n          { \"name\": \"eid\", \"valueType\": \"string\", \"value\": \"89049032000000000000000000005678\" },\n          { \"name\": \"phoneNumberOption\", \"valueType\": \"string\", \"value\": \"Keep existing number\" },\n          { \"name\": \"phoneNumber\", \"valueType\": \"string\", \"value\": \"+447700900456\" },\n          { \"name\": \"internationalRoaming\", \"valueType\": \"boolean\", \"value\": false }\n        ]\n      }\n    }\n  ]\n}",
               "options": { "raw": { "language": "json" } }
             },
             "url": {

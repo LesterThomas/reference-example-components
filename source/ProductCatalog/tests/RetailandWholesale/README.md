@@ -34,6 +34,8 @@ Owned by `Vodafone` (`relatedParty.id` = `vodafone`).
 | Fibre 900 Pro Broadband | £38/month |
 | Home Broadband + Mobile Bundle | £40/month |
 
+The bundle consists of Fibre 100 Broadband and Unlimited Lite SIM Only 12-month (`bundledProductOffering`).
+
 ### MVNO Catalog
 Owned by `Example MVNO Ltd` (`relatedParty.id` = `example-mvno`), a fictional company.
 
@@ -44,6 +46,27 @@ Owned by `Example MVNO Ltd` (`relatedParty.id` = `example-mvno`), a fictional co
 | MVNO Voice Access - National | £0.005/minute |
 | Full MVNE Managed Service | £2000/month |
 | MVNO IoT Connectivity Pack | £2/SIM/month |
+
+### Product Specifications
+
+`productSpecCharacteristic` lists what a customer can choose. A characteristic with `minCardinality` 1 is required, and one with `configurable` false follows from another. An offering that fixes a value, such as the speed of Fibre 900 Pro Broadband, says so in `prodSpecCharValueUse`. The contract length is in the `productOfferingTerm` of the offering.
+
+`serviceSpecification` lists the services that deliver the product. They are in the Vodafone catalog of the [Service Catalog test data](../../../ServiceCatalogManagement/tests/VodafoneAndPartner/README.md).
+
+| Product specification | Offerings | Characteristics (optional ones in brackets) | Service specifications |
+|---|---|---|---|
+| SIM Only Mobile Plan | Unlimited Max, Unlimited Lite | `dataAllowance`, `maxDownloadSpeed`, `simType`, (`eid`), `phoneNumberOption`, (`phoneNumber`), `internationalRoaming` | Vodafone Mobile Voice, Vodafone 5G Mobile Data, Vodafone SMS Messaging, Vodafone eSIM Profile |
+| Pay As You Go Mobile | Pay As You Go Starter | `simType`, (`eid`), `phoneNumberOption`, (`phoneNumber`), `internationalRoaming`, `autoTopUp`, (`autoTopUpAmount`) | The same |
+| Fibre Broadband | Fibre 100, Fibre 900 Pro | `downloadSpeed`, `uploadSpeed`, `installationAddressId`, (`installationDate`), `staticIpAddress`, `wifiExtenders` | Vodafone Fibre Access, Vodafone Managed Home Wi-Fi |
+| Home Broadband and Mobile Bundle, a bundle of Fibre Broadband and SIM Only Mobile Plan | Home Broadband + Mobile Bundle | `activationMode`, `mobileBackup` | Vodafone Home and Mobile Bundle |
+| MVNO Data Access | MVNO Data Access - Standard | `pooledDataAllowance`, `networkAccess`, `apn`, `overLimitAction` | None |
+| MVNO Voice Access | MVNO Voice Access - National | `coverage`, `voiceOverLte`, `wifiCalling`, `concurrentCalls` | None |
+| MVNE Managed Service | Full MVNE Managed Service | `simLogistics`, `roamingManagement`, `billingIntegration`, `supportHours` | None |
+| MVNO IoT Connectivity | MVNO IoT Connectivity Pack | `radioTechnology`, `dataLimit`, `simType`, `multiImsi`, `ipAddressing` | Vodafone IoT SIM Connectivity |
+
+- The Vodafone eSIM Profile service is only needed when `simType` is `eSIM`.
+- Three wholesale products have no service, because the Service Catalog test data has no wholesale services.
+- The links are references only. No component creates a service order from them.
 
 ## Permission Specification Sets
 
@@ -59,21 +82,29 @@ The limit is the organization and not the catalog, so `RedBrand` also covers any
 ## Prerequisites
 
 - A running `pc1` ProductCatalog component instance (see `charts/ProductCatalog`)
+- For the links to services, a running Service Catalog Management component (`sc1`) with its [test data](../../../ServiceCatalogManagement/tests/VodafoneAndPartner/README.md) loaded first. See [Links to the Service Catalog](#links-to-the-service-catalog)
 - [Postman](https://www.postman.com/) desktop app or [Newman](https://github.com/postmanlabs/newman) CLI, version 6 or later
 
 ## Configuration
 
-Both collections use these collection variables. Update them to point to your instance before running:
+Both collections use `baseUrl` and `permBaseUrl`, and the one that loads the data also uses `sc1BaseUrl`. Update them to point to your instance before running:
 
 | Variable | Description | Default |
 |----------|-------------|--------|
 | `baseUrl` | Product Catalog Management v4 base URL | `https://localhost/pc1-productcatalogmanagement/tmf-api/productCatalogManagement/v4` |
 | `permBaseUrl` | Roles and Permissions Management v5 base URL | `https://localhost/pc1-productcatalogmanagement/rolesAndPermissionsManagement/v5` |
+| `sc1BaseUrl` | Service Catalog Management v4 base URL (used to look up the service specifications) | `https://localhost/sc1-servicecatalogmanagement/tmf-api/serviceCatalogManagement/v4` |
 
 If the component does not check tokens, you can also use its NodePorts. Find them with:
 ```bash
 kubectl get svc pc1-prodcatapiv4 pc1-permissionspecapi -n components
 ```
+
+### Links to the Service Catalog
+
+The Service Catalog assigns the ids of its specifications, so **Look Up Service Specifications** finds them by name before the products are created. If the Service Catalog does not answer, or a service is missing, the tests of that request fail. The rest of the data still loads, without those links. To leave the links out on purpose, set `sc1BaseUrl` to an empty value.
+
+The ids change when the Service Catalog data is loaded again. Clean up and load this data again afterwards, or the links point to nothing.
 
 ### When the component checks tokens
 
@@ -92,6 +123,8 @@ On the component's Keycloak client, that user needs:
 
 - A role whose permission set has `ReadWrite` on `Catalog`, `Category`, `ProductOffering`, `ProductSpecification` and `ProductOfferingPrice` for all organizations (`*`).
 - The role `permissionsAdministrator`, to create and delete the permission sets.
+
+If the Service Catalog checks tokens too, the user also needs a role on that component's Keycloak client, whose permission set has at least `Read` on `ServiceSpecification` for `vodafone` or all organizations.
 
 The token lasts five minutes with Keycloak's default settings. To send single requests after that, send folder 0 again first.
 
@@ -112,8 +145,10 @@ npm install -g newman
 
 ### Load test data
 
+Loading twice creates a second copy. Clean up first if an earlier version of this data is loaded.
+
 ```bash
-newman run RetailandWholesale.postman_collection.json --env-var baseUrl=https://localhost/pc1-productcatalogmanagement/tmf-api/productCatalogManagement/v4 --env-var permBaseUrl=https://localhost/pc1-productcatalogmanagement/rolesAndPermissionsManagement/v5 --insecure
+newman run RetailandWholesale.postman_collection.json --env-var baseUrl=https://localhost/pc1-productcatalogmanagement/tmf-api/productCatalogManagement/v4 --env-var permBaseUrl=https://localhost/pc1-productcatalogmanagement/rolesAndPermissionsManagement/v5 --env-var sc1BaseUrl=https://localhost/sc1-servicecatalogmanagement/tmf-api/serviceCatalogManagement/v4 --insecure
 ```
 
 ### Clean up
