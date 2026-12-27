@@ -10,7 +10,7 @@ Sample data for a **Service Catalog Management** component, and accounts to look
 
 ## Data created
 
-Each service below is one `ServiceCandidate` and one `ServiceSpecification` (the same name with "Specification" added). The two catalogs share no resources.
+Each service below is one `ServiceCandidate` and one `ServiceSpecification` (the same name with "Specification" added). The two catalogs share no resources. The Vodafone catalog is valid from 2026, and the partner catalog from 2026 to the end of 2028.
 
 ### Vodafone Service Catalog
 
@@ -21,13 +21,14 @@ Owned by `Vodafone` (`relatedParty.id` = `vodafone`).
 | Vodafone Mobile Services | Vodafone Mobile Voice | Active |
 | Vodafone Mobile Services | Vodafone 5G Mobile Data | Active |
 | Vodafone Mobile Services | Vodafone SMS Messaging | Active |
-| Vodafone Mobile Services | Vodafone eSIM Activation | Active |
+| Vodafone Mobile Services | Vodafone eSIM Profile | Active |
 | Vodafone Mobile Services | Vodafone 3G Mobile Data | Retired |
 | Vodafone IoT Services (under Vodafone Mobile Services) | Vodafone IoT SIM Connectivity | Active |
-| Vodafone Broadband Services | Vodafone Fibre 100 Access | Active |
-| Vodafone Broadband Services | Vodafone Fibre 900 Access | Active |
+| Vodafone Broadband Services | Vodafone Fibre Access | Active |
 | Vodafone Broadband Services | Vodafone Managed Home Wi-Fi | Active |
 | Vodafone Broadband Services | Vodafone Home and Mobile Bundle (bundle) | Active |
+
+Two more specifications, Vodafone Mobile Subscription and Vodafone Fibre Line, are in no category and have no candidate, because customers do not order them. They are the resource-facing services that the ones above run on.
 
 ### Partner Service Catalog
 
@@ -43,14 +44,47 @@ Owned by `Example Partner Ltd` (`relatedParty.id` = `example-partner`).
 | Partner Entertainment Services | Partner Entertainment Bundle (bundle) | Active |
 | Partner Device Care Services | Partner Screen Repair | Active |
 
+## What the specifications contain
+
+`specCharacteristic` lists the parameters that configure the service. A parameter with `minCardinality` 1 is required, and one with `configurable` false is a fixed property of the service or follows from another parameter. Where they apply, a parameter has its allowed values or range, default, unit, and a `regex` for its format.
+
+| Specification | Required | Optional | Not configurable |
+|---|---|---|---|
+| Vodafone Mobile Subscription | `simType`, `iccid`, `msisdn` | - | - |
+| Vodafone Fibre Line | `installationAddressId`, `ontSerialNumber`, `vlanId` | - | `accessTechnology` |
+| Vodafone Mobile Voice | `wifiCalling`, `voicemail`, `callBarring`, `roaming` | `callForwardingNumber` | - |
+| Vodafone 5G Mobile Data | `dataAllowance`, `maxDownloadSpeed`, `apn`, `overLimitAction`, `roaming` | - | - |
+| Vodafone SMS Messaging | `internationalSms`, `premiumSms`, `deliveryReports` | - | - |
+| Vodafone eSIM Profile | `eid`, `deliveryMethod` | `confirmationCode` | - |
+| Vodafone 3G Mobile Data | `dataAllowance`, `apn`, `roaming` | - | - |
+| Vodafone IoT SIM Connectivity | `iccid`, `radioTechnology`, `apn`, `dataLimit`, `ipAddressing` | `allowedImei` | - |
+| Vodafone Fibre Access | `installationAddressId`, `downloadSpeed`, `staticIpAddress` | `installationDate` | `uploadSpeed` |
+| Vodafone Managed Home Wi-Fi | `installationAddressId`, `ssid`, `securityMode`, `extenderCount`, `guestNetwork` | - | - |
+| Vodafone Home and Mobile Bundle | `activationMode`, `mobileBackup` | - | - |
+| Partner Endpoint Protection | `accountEmail`, `deviceCount`, `operatingSystem`, `webFilterLevel` | - | - |
+| Partner Cloud Backup | `accountEmail`, `storageSize`, `backupFrequency`, `retentionPeriod`, `dataRegion` | - | `encryption` |
+| Partner Identity Monitoring | `monitoredEmail`, `alertChannel` | `monitoredPhoneNumber` | - |
+| Partner Video Streaming | `accountEmail`, `videoQuality`, `simultaneousStreams`, `maturityRating` | - | - |
+| Partner Music Streaming | `accountEmail`, `planType`, `audioQuality`, `offlineDevices`, `explicitContent` | - | - |
+| Partner Entertainment Bundle | `accountEmail` | - | - |
+| Partner Screen Repair | `deviceImei`, `deviceModel`, `repairAddressId`, `contactNumber`, `serviceLevel` | `appointmentDate` | - |
+
+The other attributes that link or classify a specification are:
+
+| Attribute | Use |
+|---|---|
+| `@type` | `CustomerFacingServiceSpecification` or `ResourceFacingServiceSpecification` |
+| `serviceSpecRelationship` | `aggregation` from a bundle to each of its parts, `dependency` on a resource-facing service, and `substitution` from the retired 3G service to the 5G one |
+| `resourceSpecification` | The resources that the service needs, such as a SIM or a router. Their ids are made up, because resource specifications belong to a Resource Catalog (TMF634), which this data does not include |
+
+A bundle has only the parameters that concern it as a whole. Those of its parts are in their own specifications.
+
 ## Telling the catalogs apart
 
 - Every name starts with `Vodafone` or `Partner`.
-- The component accepts `relatedParty` only on `ServiceCatalog`, so only the two catalogs carry an owner. The owner of any other resource comes from its links: catalog to category, category to candidate, candidate to specification.
+- Both catalogs carry an owner in `relatedParty`. So do the two resource-facing specifications, because no catalog contains them. The owner of any other resource comes from its links: catalog to category, category to candidate, candidate to specification.
 
-The links run downwards only. A candidate has no `category` and a sub-category has no `parentId`, because adding those needs a PATCH, which does not work in `servicecatalogapi:1.0.0` (see below).
-
-Speeds, sizes and other service details are in `description`, because `servicecatalogapi:1.0.0` does not accept the TMF633 `specCharacteristic` field on `ServiceSpecification`.
+A catalog lists only its top-level categories. Vodafone IoT Services names its parent in `parentId`, and the parent lists it in `category`. A candidate does not repeat which category lists it.
 
 The owner is what [role-based access](../../README.md#role-based-access) uses. A role limited to the organization `example-partner` sees the partner catalog and everything in it, and nothing of Vodafone's.
 
@@ -68,13 +102,13 @@ newman run VodafoneAndPartner_Cleanup.postman_collection.json --env-var baseUrl=
 
 Change `r1` in `baseUrl` to your Helm release name. `--insecure` is only needed for a self-signed certificate, such as on `localhost`.
 
-### Cleanup needs `servicecatalogapi:1.0.1` or later
+### Needs `servicecatalogapi:1.0.1` or later
 
-The cleanup needs DELETE, which returns 500 in `servicecatalogapi:1.0.0`. PATCH fails there too, and also stops the API process. Both work from `servicecatalogapi:1.0.1`, which chart 1.0.5 uses. With the older image, the only way to remove the data is directly in MongoDB.
+`servicecatalogapi:1.0.0` refuses `specCharacteristic` and some other attributes in this data. DELETE returns 500 there, and PATCH stops the API process. All of it works from `servicecatalogapi:1.0.1`, which chart 1.0.5 uses. With the older image, the only way to remove the data is directly in MongoDB.
 
 ### Loading again
 
-Loading twice creates a second copy, because the component assigns the ids. Run the cleanup first.
+Loading twice creates a second copy, because the component assigns the ids. Run the cleanup first. It also removes what earlier versions of this data created under names that are no longer used, such as Vodafone Fibre 100 Access.
 
 In Postman, import the collection, set its `baseUrl` variable and run every request in order with the Collection Runner.
 
