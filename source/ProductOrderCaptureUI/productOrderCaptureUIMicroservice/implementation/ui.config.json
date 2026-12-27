@@ -1,0 +1,121 @@
+{
+  "name": "ProductOrderCaptureUI",
+  "component": "productordercaptureui",
+  "id": "SOL-ProductOrderCaptureUI",
+  "title": "Product ordering",
+  "description": "A web interface for viewing, placing and cancelling product orders.",
+  "about": [
+    "Shows the product orders that customers have placed, and what each one asks for. You can place an order, change it, follow it until it is completed, and ask for it to be cancelled."
+  ],
+  "functionalBlock": "CoreCommerce",
+  "maintainer": {
+    "name": "Lester Thomas",
+    "email": "lester.thomas@vodafone.com"
+  },
+  "role": "productOrderCaptureUIUser",
+  "components": [
+    {
+      "key": "productordercaptureandvalidation",
+      "code": "TMFC002",
+      "title": "Product Order Capture and Validation",
+      "about": "Takes orders for products, checks them, and keeps track of their state. It also records requests to cancel an order.",
+      "accessControl": true,
+      "apis": [
+        {
+          "key": "tmf622",
+          "id": "TMF622",
+          "title": "Product Ordering API",
+          "about": "Lists, creates, changes and deletes product orders, and records requests to cancel them.",
+          "segment": "coreFunction",
+          "dependencyName": "productorderingmanagement",
+          "specification": "https://raw.githubusercontent.com/tmforum-apis/TMF622_ProductOrdering/master/TMF622-ProductOrdering-v4.0.0.swagger.json",
+          "service": "productorderingapi",
+          "port": 8080,
+          "path": "/tmf-api/productOrderingManagement/v4",
+          "docs": "/api-docs",
+          "entryPoint": true,
+          "resources": [
+            {
+              "type": "productOrder",
+              "path": "productOrder",
+              "definition": "ProductOrder",
+              "operations": [
+                "GET",
+                "POST",
+                "PATCH",
+                "DELETE"
+              ],
+              "one": "product order",
+              "many": "Product orders",
+              "about": "A request to add, change or end products for a customer, with one item for each product.",
+              "titleField": "description",
+              "columns": [
+                "description",
+                "externalId",
+                "state",
+                "orderDate",
+                "productOrderItem"
+              ],
+              "attributes": {
+                "productOrderItem": "What is ordered, with at least one item. Each item needs an id, such as 1, and an action: add, modify, delete or noChange. Its product offering is the offering in the product catalog that is ordered.",
+                "state": "Where the order is, such as acknowledged, inProgress or completed. The component sets it to acknowledged when the order is placed.",
+                "externalId": "The customer's own number for the order.",
+                "priority": "From 0, the highest, to 4, the lowest.",
+                "relatedParty": "The people and organizations involved. The one with the role Owner and the referred type Organization decides which roles can see the order."
+              },
+              "help": "When the component is connected to a product catalog, it refuses an order for an offering that is not in that catalog. When it is connected to a product inventory, it adds a product there for each item with the action add. Where access checks are on, an order without an owner is only visible to an administrator. Add the owner under Related parties when you place it."
+            },
+            {
+              "type": "cancelProductOrder",
+              "path": "cancelProductOrder",
+              "definition": "CancelProductOrder",
+              "operations": [
+                "GET",
+                "POST"
+              ],
+              "one": "cancellation request",
+              "many": "Cancellation requests",
+              "about": "A request to cancel a product order that was placed earlier.",
+              "titleField": "cancellationReason",
+              "columns": [
+                "cancellationReason",
+                "productOrder",
+                "requestedCancellationDate"
+              ],
+              "attributes": {
+                "productOrder": "The order to cancel.",
+                "cancellationReason": "Why the order should be cancelled.",
+                "requestedCancellationDate": "When the order should be cancelled."
+              },
+              "help": "A request cannot be changed or deleted after it is sent. The component records the request, and does not change the state of the order. Where access checks are on, a request belongs to the owner of its order."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "navigation": [
+    {
+      "title": "Product ordering",
+      "about": "tmf622",
+      "types": [
+        "productOrder",
+        "cancelProductOrder"
+      ]
+    }
+  ],
+  "map": [
+    "productOrder",
+    "cancelProductOrder"
+  ],
+  "labels": {
+    "productOrderItem": "Order items",
+    "externalId": "Customer's order number",
+    "orderTotalPrice": "Total price",
+    "requestedStartDate": "Requested start",
+    "requestedCompletionDate": "Requested completion",
+    "expectedCompletionDate": "Expected completion"
+  },
+  "topics": [],
+  "attributeTopics": {}
+}

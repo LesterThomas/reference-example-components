@@ -5,7 +5,7 @@ import { useList } from './api.js';
 import { isCharacteristic } from './characteristics.js';
 import { CharacteristicsField } from './CharacteristicsEditor.jsx';
 import { LIFECYCLE, RESOURCES, label, plainName, relationshipTarget, titleOf } from './resources.js';
-import { fieldsOf, formatAny, parseAny } from './schema.js';
+import { fieldsOf, formatAny, isBlank, parseAny, prune } from './schema.js';
 
 /** A labelled control. "render" receives the ids that tie the control to its label and messages. */
 export function Labelled({ title, required, help, error, about, render }) {
@@ -31,6 +31,12 @@ export function SchemaFields({ spec, schema, value = {}, onChange, errors, neste
   ));
 }
 
+/** Optional fields inside an entry, closed until they are needed: an order item has more than 40 of them. */
+function Optional({ title, filled, children }) {
+  const [open] = useState(filled);
+  return <details className="group" open={open}><summary>{title}</summary>{children}</details>;
+}
+
 function Field({ spec, field, value, onChange, errors, path, self, type, pointsTo, onPick }) {
   const title = label(field.name);
   const error = errors[path];
@@ -38,13 +44,17 @@ function Field({ spec, field, value, onChange, errors, path, self, type, pointsT
   const about = path === field.name ? attributeTopic(field.name, spec.api) : undefined;
 
   if (field.kind === 'object') {
+    const inner = (
+      <div className="inline">
+        <SchemaFields spec={spec} schema={field.schema} value={value} onChange={onChange} errors={errors} nested path={path} definitionName={field.definitionName} />
+      </div>
+    );
+    if (path !== field.name && !field.required) return <Optional title={title} filled={!isBlank(prune(value))}>{inner}</Optional>;
     return (
       <fieldset className="group">
         <legend>{title}{field.required && <span className="required"> (required)</span>}</legend>
         {error && <p className="error">{error}</p>}
-        <div className="inline">
-          <SchemaFields spec={spec} schema={field.schema} value={value} onChange={onChange} errors={errors} nested path={path} definitionName={field.definitionName} />
-        </div>
+        {inner}
       </fieldset>
     );
   }
