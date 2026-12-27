@@ -1,16 +1,16 @@
 // Permission specification sets (TMF672), as edited in the access table.
 //
 // "function" is a resource's class name, "action" is Read or ReadWrite, and permissions on
-// catalog content carry an "organizationId" characteristic with the ids of the organizations
-// whose catalogs they cover, or "*" for all of them. The component enforces this format.
+// catalog content and service levels carry an "organizationId" characteristic with the ids of the
+// organizations whose catalogs they cover, or "*" for all of them. The component enforces this format.
 import { RESOURCES } from './resources.js';
 
-const CATALOG_CONTENT = ['serviceCatalog', 'serviceCategory', 'serviceCandidate', 'serviceSpecification'];
+const OWNED = ['serviceCatalog', 'serviceCategory', 'serviceCandidate', 'serviceSpecification', 'serviceLevelObjective', 'serviceLevelSpecification'];
 
 /** The resources in the table. "scoped" ones are limited to the organizations chosen for the role. */
 export const GRID = Object.keys(RESOURCES)
   .filter((type) => type !== 'permissionSpecificationSet')
-  .map((type) => ({ function: RESOURCES[type].definition, title: RESOURCES[type].many, scoped: CATALOG_CONTENT.includes(type) }));
+  .map((type) => ({ function: RESOURCES[type].definition, title: RESOURCES[type].many, scoped: OWNED.includes(type) }));
 
 export const LEVELS = [
   { value: '', title: 'No access' },

@@ -11,6 +11,11 @@
       "type": "string"
     },
     {
+      "key": "qualityUrl",
+      "value": "",
+      "type": "string"
+    },
+    {
       "key": "accessToken",
       "value": "",
       "type": "string"
@@ -160,6 +165,78 @@
           ]
         }
       }
+    },
+    {
+      "name": "Delete test data from serviceLevelSpecification",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "var names = [\"Vodafone Mobile Service Level\", \"Vodafone Fibre Service Level\", \"Partner Digital Service Level\", \"Partner Repair Service Level\"];",
+              "var qualityUrl = pm.variables.get('qualityUrl');",
+              "var token = pm.variables.get('accessToken');",
+              "var header = token ? { Authorization: 'Bearer ' + token } : {};",
+              "pm.test('List serviceLevelSpecification', function() { pm.response.to.have.status(200); });",
+              "pm.response.json().filter(function(item) { return names.includes(item.name); }).forEach(function(item) {",
+              "    pm.sendRequest({ url: qualityUrl + '/serviceLevelSpecification/' + item.id, method: 'DELETE', header: header }, function(err, res) {",
+              "        pm.test('Delete ' + item.name, function() { pm.expect(err).to.equal(null); pm.expect(res.code).to.equal(204); });",
+              "    });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{qualityUrl}}/serviceLevelSpecification",
+          "host": [
+            "{{qualityUrl}}"
+          ],
+          "path": [
+            "serviceLevelSpecification"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Delete test data from serviceLevelObjective",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "var names = [\"Vodafone Mobile Data Availability\", \"Vodafone Mobile Call Setup Success\", \"Vodafone Fibre Availability\", \"Vodafone Fibre Fault Repair Time\", \"Partner Platform Availability\", \"Partner Support Response Time\", \"Partner Screen Repair Turnaround\"];",
+              "var qualityUrl = pm.variables.get('qualityUrl');",
+              "var token = pm.variables.get('accessToken');",
+              "var header = token ? { Authorization: 'Bearer ' + token } : {};",
+              "pm.test('List serviceLevelObjective', function() { pm.response.to.have.status(200); });",
+              "pm.response.json().filter(function(item) { return names.includes(item.name); }).forEach(function(item) {",
+              "    pm.sendRequest({ url: qualityUrl + '/serviceLevelObjective/' + item.id, method: 'DELETE', header: header }, function(err, res) {",
+              "        pm.test('Delete ' + item.name, function() { pm.expect(err).to.equal(null); pm.expect(res.code).to.equal(204); });",
+              "    });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{qualityUrl}}/serviceLevelObjective",
+          "host": [
+            "{{qualityUrl}}"
+          ],
+          "path": [
+            "serviceLevelObjective"
+          ]
+        }
+      }
     }
   ],
   "event": [
@@ -168,6 +245,8 @@
       "script": {
         "type": "text/javascript",
         "exec": [
+          "// The service level API has the same address, apart from its name",
+          "if (!pm.variables.get('qualityUrl')) { pm.variables.set('qualityUrl', pm.variables.get('baseUrl').replace('serviceCatalogManagement', 'serviceQualityManagement')); }",
           "var token = pm.variables.get('accessToken');",
           "if (token) { pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + token }); }"
         ]

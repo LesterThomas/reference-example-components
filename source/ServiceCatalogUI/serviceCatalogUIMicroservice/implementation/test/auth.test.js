@@ -3,29 +3,11 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
-import { accessInLinks, accessInSets } from '../server/access.js';
+import { accessInLinks } from '../server/access.js';
 import { createAuth } from '../server/auth.js';
 import { RESOURCES, createHandler } from '../server/handler.js';
 
 const COMPONENT = 'r1-servicecatalogmanagement';
-const permission = (fn, action, ...organizations) => ({
-  function: fn, action,
-  specificationCharacteristic: organizations.length
-    ? [{ name: 'organizationId', characteristicValueSpecification: organizations.map((value) => ({ value })) }] : undefined,
-});
-const SETS = [
-  { name: 'levels', permissionSpecification: [permission('ServiceLevelObjective', 'Read'), permission('ServiceLevelSpecification', 'Read', 'vodafone')] },
-  { name: 'set', involvementRole: 'editor', permissionSpecification: [
-    permission('ServiceCatalog', 'ReadWrite', '*'), permission('ServiceLevelObjective', 'ReadWrite'), permission('ServiceLevelSpecification', 'Read', '*')] },
-];
-
-test('service levels follow the permission sets of the roles', () => {
-  const access = (...roles) => accessInSets(SETS, RESOURCES.quality, roles);
-  expect(access()).toEqual({});
-  expect(access('levels')).toEqual({ serviceLevelObjective: 'Read' }); // service levels cannot be limited to an organization
-  expect(access('set')).toEqual({}); // the role is the involvementRole
-  expect(access('levels', 'editor')).toEqual({ serviceLevelObjective: 'ReadWrite', serviceLevelSpecification: 'Read' });
-});
 
 // The entry point of an API that offers these operations.
 const offers = (operations) => ({ _links: { self: { href: '/base/v4/' }, ...Object.fromEntries(operations.map((operation) => {
@@ -33,7 +15,7 @@ const offers = (operations) => ({ _links: { self: { href: '/base/v4/' }, ...Obje
   return [operation, { method, href: `/base/v4/${path}` }];
 })) } });
 
-test('other resources follow the operations in the entry point', () => {
+test('access follows the operations in the entry point', () => {
   const access = (...operations) => accessInLinks(offers(operations)._links, RESOURCES.catalog);
   expect(access()).toEqual({});
   expect(access('GET serviceCatalog', 'GET serviceCatalog/{id}', 'GET importJob', 'POST importJob', 'DELETE importJob/{id}', 'POST hub', 'GET hub'))
@@ -42,7 +24,9 @@ test('other resources follow the operations in the entry point', () => {
 
 const OFFERS = {
   viewer: { catalog: ['GET serviceCatalog', 'GET serviceCatalog/{id}'] },
-  editor: { catalog: ['GET serviceCatalog', 'POST serviceCatalog', 'GET importJob', 'POST importJob'] },
+  editor: { catalog: ['GET serviceCatalog', 'POST serviceCatalog', 'GET importJob', 'POST importJob'],
+    quality: ['GET serviceLevelObjective', 'POST serviceLevelObjective', 'GET serviceLevelSpecification'] },
+  levels: { quality: ['GET serviceLevelObjective'] },
   boss: { permissions: ['POST permissionSpecificationSet'] },
 };
 
@@ -66,15 +50,14 @@ beforeAll(async () => {
     let body = '';
     for await (const chunk of req) body += chunk;
     const [, service, rest] = req.url.split('/');
-    if (['catalog', 'permissions'].includes(service) && (rest === '' || (rest === 'permissionSpecificationSet' && req.method === 'GET'))) {
+    if (['catalog', 'quality', 'permissions'].includes(service) && rest === '') {
       // Like the component, this answers for the roles in the token
       const token = req.headers.authorization;
       state.accessReads.push([req.url, token]);
       if (!token || state.rejects?.(token)) { res.writeHead(401); return res.end('{"message":"The access token has expired"}'); }
       const { roles } = JSON.parse(Buffer.from(token.split('.')[1], 'base64url')).resource_access[COMPONENT];
       res.writeHead(state.accessStatus);
-      return res.end(JSON.stringify(rest ? SETS.filter((set) => roles.includes(set.involvementRole || set.name))
-        : offers(['GET permissionSpecificationSet'].filter(() => service === 'permissions')
+      return res.end(JSON.stringify(offers(['GET permissionSpecificationSet'].filter(() => service === 'permissions')
           .concat(roles.flatMap((role) => OFFERS[role]?.[service] || [])))));
     }
     if (['catalog', 'quality', 'permissions'].includes(service)) {
@@ -293,12 +276,15 @@ test('goes back to early renewal when the component accepts an expired token', a
   expect(log.entries.filter(({ text }) => text.includes('not checking tokens'))).toHaveLength(1);
 });
 
-test('never sends an expired token to the service level API, which would not notice', async () => {
+test('lets the service quality API reject an expired token too', async () => {
   state.roles = ['levels'];
   state.expiresIn = 0;
   const { session } = await signIn();
   await setLetExpire(session, true);
+  state.expiresIn = 300;
+  state.rejects = isToken(1);
   expect((await get('/api/quality/serviceLevelObjective', session)).status).toBe(200);
+  expect(state.accessReads.map(([url]) => url)).toEqual(['/quality/', '/quality/']); // rejected, then repeated with the new token
   expect(state.tokenRequests.at(-1).grant_type).toBe('refresh_token');
 });
 

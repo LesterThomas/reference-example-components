@@ -12,6 +12,10 @@ group('toPayload', () => {
     expect(limitsOf(catalog)).toEqual([['organizationId', ['c1', 'c2']]]);
     expect(limitsOf(job)).toBeUndefined();
   });
+  test('limits service levels to the same organizations', () => {
+    const { permissionSpecification } = toPayload(setLevel(filled(['c1']), 'ServiceLevelObjective', 'Read'));
+    expect(limitsOf(permissionSpecification.find((p) => p.function === 'ServiceLevelObjective'))).toEqual([['organizationId', ['c1']]]);
+  });
   test('writes the characteristic in the form the TMF672 service accepts', () => {
     expect(toPayload(filled()).permissionSpecification[0].specificationCharacteristic).toEqual([{
       '@type': 'CharacteristicSpecification', name: 'organizationId', valueType: 'string',
@@ -59,6 +63,12 @@ group('editing a stored set', () => {
     const set = { ...stored, permissionSpecification: [...stored.permissionSpecification, ...others] };
     expect(toForm(set).others).toEqual(others);
     expect(toPatch(toForm(set), set)).toEqual({ '@type': 'PermissionSpecificationSet' });
+  });
+  test('keeps a service level permission from before they had a limit apart', () => {
+    const old = { '@type': 'PermissionSpecification', name: 'viewer:ServiceLevelObjective:Read', function: 'ServiceLevelObjective', action: 'Read' };
+    const form = toForm({ ...stored, permissionSpecification: [...stored.permissionSpecification, old] });
+    expect(form.others).toEqual([old]);
+    expect(form.organizations).toEqual(['c1']);
   });
   test('does not turn a missing limit into all organizations', () => {
     const { specificationCharacteristic, ...unlimited } = stored.permissionSpecification[0];

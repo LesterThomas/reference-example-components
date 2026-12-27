@@ -58,7 +58,7 @@ In its **security function** it implements:
 
 ### Role-based access
 
-The Service Catalog API, its MCP server and the TMF672 API can limit each caller to the catalogs of the organizations that their role covers. This is **off by default**, so existing installations keep working. It needs the TMF672 API (`permissionspec.enabled=true`).
+The Service Catalog API, its MCP server, the Service Quality Management API and the TMF672 API can limit each caller to the catalogs of the organizations that their role covers. This is **off by default**, so existing installations keep working. It needs the TMF672 API (`permissionspec.enabled=true`).
 
 ```
 helm upgrade <release name> oda-components/servicecatalogmanagement -n components \
@@ -69,9 +69,11 @@ helm upgrade <release name> oda-components/servicecatalogmanagement -n component
 
 1. Give each catalog an owner: a `relatedParty` with the role `Owner` and the `@referredType` `Organization`.
 2. Create a permission set for each role in the component's TMF672 API, limited by `organizationId`. Until step 4 this needs no token. The [source README](../../source/ServiceCatalogManagement/README.md#role-based-access) has the format and the rules.
-3. Install with `mode=log`. The API then writes what it would allow or refuse to its log, and refuses nothing.
+3. Install with `mode=log`. The APIs then write what they would allow or refuse to their logs, and refuse nothing.
 4. Change to `mode=enforce`.
 5. In Keycloak, give the role `permissionsAdministrator` on the component's client to whoever manages the permission sets. From now on, only they can change them, and everyone else can read only the sets of their own roles, unless a role has a permission on `PermissionSpecificationSet`. If the component was already installed, add the role to the client yourself first: the Component declares it, but the Canvas's component operator does not pass on roles that an upgrade adds.
+
+**Upgrading from chart 1.0.11 or earlier with `enforce` on.** The Service Quality Management API did not check tokens before chart 1.0.12. It now needs a token, and a role needs permissions on `ServiceLevelObjective` and `ServiceLevelSpecification` that are limited by `organizationId`. Add them to the permission sets of the roles that use service levels, because a permission without that limit grants nothing. For the sample accounts, run [`accounts.mjs`](../../source/ServiceCatalogManagement/tests/VodafoneAndPartner/README.md#accounts-for-the-user-interface) again.
 
 To try this out with ready-made roles, users and catalogs, use the [access control test data](../../source/ServiceCatalogManagement/tests/AccessControl/README.md).
 
@@ -81,9 +83,9 @@ With `mode=enforce`, the chart also makes its Services `ClusterIP` instead of `N
 
 **What is not protected yet.** Do not rely on `enforce` alone where callers are not trusted:
 
-* The Service Catalog API reads all permission sets on an internal port that needs no token and cannot change them. The chart's NetworkPolicy lets only that API reach the port, but Kubernetes ignores the policy if the cluster's network does not support NetworkPolicies. Anything inside such a cluster can then read the sets.
+* The Service Catalog and Service Quality Management APIs read all permission sets on an internal port that needs no token and cannot change them. The chart's NetworkPolicy lets only those two reach the port, but Kubernetes ignores the policy if the cluster's network does not support NetworkPolicies. Anything inside such a cluster can then read the sets.
 * Anyone who can reach the TMF672 API can register a listener, because the Canvas does so without a token. Listeners learn which role changed, but not what it may do.
-* The TMF657 Service Quality Management and TMF701 Process Flow Management APIs do not check tokens.
+* The TMF701 Process Flow Management API, which is off by default, does not check tokens.
 * MongoDB has no password, so anything inside the cluster can read it.
 
 ## Microservices
@@ -139,11 +141,11 @@ helm install r1 .\servicecatalogmanagement --set permissionspec.enabled=false -n
 |---|---|---|
 | `mongodb.port` | `27017` | Port for the MongoDB instance (host derived from release name) |
 | `mongodb.database` | `tmf` | Database name |
-| `svcatapi.image` | `lesterthomas/servicecatalogapi:1.0.3` | Docker image for the Service Catalog API microservice |
+| `svcatapi.image` | `lesterthomas/servicecatalogapi:1.0.4` | Docker image for the Service Catalog API microservice |
 | `svcatapi.otlp.console.enabled` | `false` | Log OpenTelemetry traces to console |
 | `svcatapi.otlp.protobuffCollector.enabled` | `true` | Send OpenTelemetry traces to the OTLP collector |
 | `svcatapi.otlp.protobuffCollector.url` | `http://observability-opentelemetry-collector...` | OTLP collector endpoint URL |
-| `svcqualapi.image` | `lesterthomas/servicequalityapi:1.0.1` | Docker image for the Service Quality Management API microservice |
+| `svcqualapi.image` | `lesterthomas/servicequalityapi:1.0.2` | Docker image for the Service Quality Management API microservice |
 | `processflow.enabled` | `false` | Deploy the TMF701 Process Flow Management API microservice |
 | `processflow.image` | `lesterthomas/processflowapi:1.0.1` | Docker image for the Process Flow API microservice |
 | `component.MCPServer.enabled` | `true` | Deploy the MCP server for AI agent access to the Service Catalog API |

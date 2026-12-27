@@ -4,7 +4,7 @@ Sample data for a **Service Catalog Management** component, and accounts to look
 
 | File | Purpose |
 |------|---------|
-| `VodafoneAndPartner.postman_collection.json` | Creates both catalogs with their categories, candidates and specifications |
+| `VodafoneAndPartner.postman_collection.json` | Creates both catalogs with their categories, candidates, specifications and service levels |
 | `VodafoneAndPartner_Cleanup.postman_collection.json` | Deletes that data, matched by name, and leaves everything else |
 | `accounts.mjs` | Creates an administrator, two Vodafone accounts and a partner account for the user interface |
 
@@ -44,6 +44,17 @@ Owned by `Example Partner Ltd` (`relatedParty.id` = `example-partner`).
 | Partner Entertainment Services | Partner Entertainment Bundle (bundle) | Active |
 | Partner Device Care Services | Partner Screen Repair | Active |
 
+### Service levels
+
+These are in the Service Quality Management API (TMF657). Each service level specification is used by the service specifications in the last column.
+
+| Service level specification | Objectives | Used by |
+|---|---|---|
+| Vodafone Mobile Service Level | Vodafone Mobile Data Availability (at least 99.9%), Vodafone Mobile Call Setup Success (at least 99%) | Vodafone Mobile Voice, Vodafone 5G Mobile Data |
+| Vodafone Fibre Service Level | Vodafone Fibre Availability (at least 99.95%), Vodafone Fibre Fault Repair Time (at most 24 hours) | Vodafone Fibre Access |
+| Partner Digital Service Level | Partner Platform Availability (at least 99.5%), Partner Support Response Time (at most 4 hours) | Partner Endpoint Protection, Partner Cloud Backup, Partner Video Streaming |
+| Partner Repair Service Level | Partner Support Response Time (at most 4 hours), Partner Screen Repair Turnaround (at most 48 hours) | Partner Screen Repair |
+
 ## What the specifications contain
 
 `specCharacteristic` lists the parameters that configure the service. A parameter with `minCardinality` 1 is required, and one with `configurable` false is a fixed property of the service or follows from another parameter. Where they apply, a parameter has its allowed values or range, default, unit, and a `regex` for its format.
@@ -82,11 +93,11 @@ A bundle has only the parameters that concern it as a whole. Those of its parts 
 ## Telling the catalogs apart
 
 - Every name starts with `Vodafone` or `Partner`.
-- Both catalogs carry an owner in `relatedParty`. So do the two resource-facing specifications, because no catalog contains them. The owner of any other resource comes from its links: catalog to category, category to candidate, candidate to specification.
+- Both catalogs carry an owner in `relatedParty`. So do the two resource-facing specifications, because no catalog contains them. The owner of any other resource comes from its links: catalog to category, category to candidate, candidate to specification, specification to service level.
 
 A catalog lists only its top-level categories. Vodafone IoT Services names its parent in `parentId`, and the parent lists it in `category`. A candidate does not repeat which category lists it.
 
-The owner is what [role-based access](../../README.md#role-based-access) uses. A role limited to the organization `example-partner` sees the partner catalog and everything in it, and nothing of Vodafone's.
+The owner is what [role-based access](../../README.md#role-based-access) uses. A role limited to the organization `example-partner` sees the partner catalog and everything in it, including its service levels, and nothing of Vodafone's.
 
 ## Running with Newman
 
@@ -100,7 +111,7 @@ newman run VodafoneAndPartner.postman_collection.json --env-var baseUrl=https://
 newman run VodafoneAndPartner_Cleanup.postman_collection.json --env-var baseUrl=https://localhost/r1-servicecatalogmanagement/tmf-api/serviceCatalogManagement/v4 --insecure
 ```
 
-Change `r1` in `baseUrl` to your Helm release name. `--insecure` is only needed for a self-signed certificate, such as on `localhost`.
+Change `r1` in `baseUrl` to your Helm release name. The collections find the address of the Service Quality Management API from `baseUrl`. If it is somewhere else, set `qualityUrl` too. `--insecure` is only needed for a self-signed certificate, such as on `localhost`.
 
 ### Needs `servicecatalogapi:1.0.1` or later
 
@@ -114,7 +125,7 @@ In Postman, import the collection, set its `baseUrl` variable and run every requ
 
 ### When access is enforced
 
-Both collections need the token of a role with `ReadWrite` on the four resources for all organizations (`*`). Set it as the collection variable `accessToken` in Postman, or pass `--env-var accessToken=<token>` to Newman. The [access control test data](../AccessControl/README.md) has such a role and user, `access-test-catalog-admin`.
+Both collections need the token of a role with `ReadWrite` on the four catalog resources and the two service level resources for all organizations (`*`). Set it as the collection variable `accessToken` in Postman, or pass `--env-var accessToken=<token>` to Newman. The [access control test data](../AccessControl/README.md) has such a role and user, `access-test-catalog-admin`.
 
 That test data also has the cases that these catalogs do not: a specification that both organizations offer, a reference from one organization to the other, and a catalog without an owner.
 
@@ -152,4 +163,4 @@ KEYCLOAK_URL=http://localhost:8083/auth PASSWORD_FILE=~/catalog-accounts.txt nod
 | `UI_URL` | `http://localhost:8080` | Where browsers reach the interface |
 | `UI_CLIENT_ID`, `UI_CLIENT_SECRET` | `service-catalog-ui`, none | The interface's client. With a secret it is confidential |
 
-Running it again adds what is missing and leaves existing permission sets, users and passwords as they are. It updates the interface's client to the settings given. To remove an account, delete the user in Keycloak and the permission set in the interface.
+Running it again adds what is missing and leaves existing users and passwords as they are. It changes an existing permission set only if that has no permissions on service levels with an `organizationId`, which versions of this script before chart 1.0.12 did not write, and then only adds those. It updates the interface's client to the settings given. To remove an account, delete the user in Keycloak and the permission set in the interface.

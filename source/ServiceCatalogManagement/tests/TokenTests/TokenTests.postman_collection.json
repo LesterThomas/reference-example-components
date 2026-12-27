@@ -1,13 +1,18 @@
 {
   "info": {
     "name": "ServiceCatalog - Token Tests",
-    "description": "Gets tokens from Keycloak and checks how the Service Catalog (TMF633) and permission (TMF672) APIs process them. Needs the Vodafone and partner sample data and accounts, and the environment in this folder with the four passwords filled in. Run it in order.",
+    "description": "Gets tokens from Keycloak and checks how the Service Catalog (TMF633), Service Quality Management (TMF657) and permission (TMF672) APIs process them. Needs the Vodafone and partner sample data and accounts, and the environment in this folder with the four passwords filled in. Run it in order.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
       "key": "catalogUrl",
       "value": "{{gatewayUrl}}/{{componentName}}/tmf-api/serviceCatalogManagement/v4",
+      "type": "string"
+    },
+    {
+      "key": "qualityUrl",
+      "value": "{{gatewayUrl}}/{{componentName}}/tmf-api/serviceQualityManagement/v4",
       "type": "string"
     },
     {
@@ -77,6 +82,21 @@
     },
     {
       "key": "testSetId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "vodafoneObjectiveId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "partnerObjectiveId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "testObjectiveId",
       "value": "",
       "type": "string"
     }
@@ -626,7 +646,7 @@
     },
     {
       "name": "3. Tokens that must be refused",
-      "description": "Both APIs must answer 401 to each of these.",
+      "description": "All three APIs must answer 401 to each of these.",
       "item": [
         {
           "name": "Catalog API without a token",
@@ -839,6 +859,232 @@
               ],
               "path": [
                 "serviceCatalog"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{idToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Signed by Keycloak for the administrator, but meant for the client that signed in and not for calling APIs."
+          }
+        },
+        {
+          "name": "Quality API without a token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Asks for a Bearer token', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.equal('Bearer'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{qualityUrl}}/serviceLevelObjective",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                "serviceLevelObjective"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Quality API with altered roles",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Says that the token is not valid', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.equal('Bearer error=\"invalid_token\"'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{qualityUrl}}/serviceLevelObjective",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                "serviceLevelObjective"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{alteredToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "vodafone-user's token, changed to claim the administrator's roles. The signature no longer matches."
+          }
+        },
+        {
+          "name": "Quality API with an unsigned token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Says that the token is not valid', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.equal('Bearer error=\"invalid_token\"'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{qualityUrl}}/serviceLevelObjective",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                "serviceLevelObjective"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{unsignedToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "A token that says it needs no signature (\"alg\": \"none\")."
+          }
+        },
+        {
+          "name": "Quality API with a token for another audience",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Says that the token is not valid', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.equal('Bearer error=\"invalid_token\"'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{qualityUrl}}/serviceLevelObjective",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                "serviceLevelObjective"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{otherAudienceToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "A valid token of the administrator, but not one that is meant for the component."
+          }
+        },
+        {
+          "name": "Quality API with a token from another realm",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Says that the token is not valid', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.equal('Bearer error=\"invalid_token\"'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{qualityUrl}}/serviceLevelObjective",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                "serviceLevelObjective"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{keycloakToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Keycloak's own administrator, from the realm master. Another issuer, and other keys."
+          }
+        },
+        {
+          "name": "Quality API with an ID token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Says that the token is not valid', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.equal('Bearer error=\"invalid_token\"'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{qualityUrl}}/serviceLevelObjective",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                "serviceLevelObjective"
               ]
             },
             "auth": {
@@ -1198,6 +1444,43 @@
           }
         },
         {
+          "name": "Quality API before it expires",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{qualityUrl}}/serviceLevelObjective",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                "serviceLevelObjective"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{expiringToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
           "name": "Permission API before it expires",
           "event": [
             {
@@ -1268,6 +1551,45 @@
               ],
               "path": [
                 "serviceCatalog"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{expiringToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Quality API after it expired",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Says that the token is not valid', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.equal('Bearer error=\"invalid_token\"'));",
+                  "pm.test('Says that the token has expired', () => pm.expect(pm.response.text()).to.include('expired'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{qualityUrl}}/serviceLevelObjective",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                "serviceLevelObjective"
               ]
             },
             "auth": {
@@ -2419,7 +2741,1028 @@
       ]
     },
     {
-      "name": "9. Permission API",
+      "name": "9. Quality API",
+      "description": "Service levels belong to the organization whose specifications use them. The test objective is used by none, so only the administrator sees it.",
+      "item": [
+        {
+          "name": "Entry point as administrator",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "const { self, ...links } = pm.response.json()._links;",
+                  "pm.test('Offers createServiceLevelObjective', () => pm.expect(links).to.have.property('createServiceLevelObjective'));",
+                  "pm.test('Offers deleteServiceLevelSpecification', () => pm.expect(links).to.have.property('deleteServiceLevelSpecification'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{qualityUrl}}/",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                ""
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{administratorToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List objectives as administrator",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "const names = pm.response.json().map(item => item.name);",
+                  "pm.test('Contains Vodafone Fibre Availability', () => pm.expect(names).to.include('Vodafone Fibre Availability'));",
+                  "pm.test('Contains Partner Platform Availability', () => pm.expect(names).to.include('Partner Platform Availability'));",
+                  "pm.collectionVariables.set('vodafoneObjectiveId', (pm.response.json().find(item => item.name === 'Vodafone Fibre Availability') || {}).id);",
+                  "pm.collectionVariables.set('partnerObjectiveId', (pm.response.json().find(item => item.name === 'Partner Platform Availability') || {}).id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{qualityUrl}}/serviceLevelObjective",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                "serviceLevelObjective"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{administratorToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create a test objective as administrator",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('testObjectiveId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{qualityUrl}}/serviceLevelObjective",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                "serviceLevelObjective"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{administratorToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Token Test Objective\",\n  \"conformanceComparator\": \">=\",\n  \"conformanceTarget\": \"99%\",\n  \"serviceLevelObjectiveParameter\": {\n    \"name\": \"Made and deleted by the token tests\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Entry point as vodafone-user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "const { self, ...links } = pm.response.json()._links;",
+                  "pm.test('Offers listServiceLevelObjective', () => pm.expect(links).to.have.property('listServiceLevelObjective'));",
+                  "pm.test('Offers only GET operations', () => pm.expect([...new Set(Object.values(links).map(link => link.method))]).to.eql(['GET']));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{qualityUrl}}/",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                ""
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vodafoneToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List objectives as vodafone-user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "const names = pm.response.json().map(item => item.name);",
+                  "pm.test('Contains Vodafone Fibre Availability', () => pm.expect(names).to.include('Vodafone Fibre Availability'));",
+                  "pm.test('Contains nothing of Partner', () => pm.expect(names.filter(name => name.startsWith('Partner'))).to.be.empty);",
+                  "pm.test('Does not contain the test objective', () => pm.expect(names).to.not.include('Postman Token Test Objective'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{qualityUrl}}/serviceLevelObjective",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                "serviceLevelObjective"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vodafoneToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List service level specifications as vodafone-user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "const names = pm.response.json().map(item => item.name);",
+                  "pm.test('Contains Vodafone Fibre Service Level', () => pm.expect(names).to.include('Vodafone Fibre Service Level'));",
+                  "pm.test('Contains nothing of Partner', () => pm.expect(names.filter(name => name.startsWith('Partner'))).to.be.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{qualityUrl}}/serviceLevelSpecification",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                "serviceLevelSpecification"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vodafoneToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get the Vodafone objective as vodafone-user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{qualityUrl}}/serviceLevelObjective/{{vodafoneObjectiveId}}",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                "serviceLevelObjective",
+                "{{vodafoneObjectiveId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vodafoneToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get the Partner objective as vodafone-user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 404, as if it does not exist', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{qualityUrl}}/serviceLevelObjective/{{partnerObjectiveId}}",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                "serviceLevelObjective",
+                "{{partnerObjectiveId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vodafoneToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get the test objective as vodafone-user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 404, as if it does not exist', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{qualityUrl}}/serviceLevelObjective/{{testObjectiveId}}",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                "serviceLevelObjective",
+                "{{testObjectiveId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vodafoneToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create an objective as vodafone-user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{qualityUrl}}/serviceLevelObjective",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                "serviceLevelObjective"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vodafoneToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Token Test Refused\",\n  \"conformanceComparator\": \">=\",\n  \"conformanceTarget\": \"99%\",\n  \"serviceLevelObjectiveParameter\": {\n    \"name\": \"Made and deleted by the token tests\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Change the Vodafone objective as vodafone-user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{qualityUrl}}/serviceLevelObjective/{{vodafoneObjectiveId}}",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                "serviceLevelObjective",
+                "{{vodafoneObjectiveId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vodafoneToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Changed by vodafone-user\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete the Vodafone objective as vodafone-user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{qualityUrl}}/serviceLevelObjective/{{vodafoneObjectiveId}}",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                "serviceLevelObjective",
+                "{{vodafoneObjectiveId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{vodafoneToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Entry point as partner-user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "const { self, ...links } = pm.response.json()._links;",
+                  "pm.test('Offers listServiceLevelObjective', () => pm.expect(links).to.have.property('listServiceLevelObjective'));",
+                  "pm.test('Offers only GET operations', () => pm.expect([...new Set(Object.values(links).map(link => link.method))]).to.eql(['GET']));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{qualityUrl}}/",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                ""
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{partnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List objectives as partner-user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "const names = pm.response.json().map(item => item.name);",
+                  "pm.test('Contains Partner Platform Availability', () => pm.expect(names).to.include('Partner Platform Availability'));",
+                  "pm.test('Contains nothing of Vodafone', () => pm.expect(names.filter(name => name.startsWith('Vodafone'))).to.be.empty);",
+                  "pm.test('Does not contain the test objective', () => pm.expect(names).to.not.include('Postman Token Test Objective'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{qualityUrl}}/serviceLevelObjective",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                "serviceLevelObjective"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{partnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List service level specifications as partner-user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "const names = pm.response.json().map(item => item.name);",
+                  "pm.test('Contains Partner Digital Service Level', () => pm.expect(names).to.include('Partner Digital Service Level'));",
+                  "pm.test('Contains nothing of Vodafone', () => pm.expect(names.filter(name => name.startsWith('Vodafone'))).to.be.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{qualityUrl}}/serviceLevelSpecification",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                "serviceLevelSpecification"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{partnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get the Partner objective as partner-user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{qualityUrl}}/serviceLevelObjective/{{partnerObjectiveId}}",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                "serviceLevelObjective",
+                "{{partnerObjectiveId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{partnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get the Vodafone objective as partner-user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 404, as if it does not exist', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{qualityUrl}}/serviceLevelObjective/{{vodafoneObjectiveId}}",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                "serviceLevelObjective",
+                "{{vodafoneObjectiveId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{partnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get the test objective as partner-user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 404, as if it does not exist', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{qualityUrl}}/serviceLevelObjective/{{testObjectiveId}}",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                "serviceLevelObjective",
+                "{{testObjectiveId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{partnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create an objective as partner-user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{qualityUrl}}/serviceLevelObjective",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                "serviceLevelObjective"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{partnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Token Test Refused\",\n  \"conformanceComparator\": \">=\",\n  \"conformanceTarget\": \"99%\",\n  \"serviceLevelObjectiveParameter\": {\n    \"name\": \"Made and deleted by the token tests\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Change the Partner objective as partner-user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{qualityUrl}}/serviceLevelObjective/{{partnerObjectiveId}}",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                "serviceLevelObjective",
+                "{{partnerObjectiveId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{partnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Changed by partner-user\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete the Partner objective as partner-user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Refused with 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{qualityUrl}}/serviceLevelObjective/{{partnerObjectiveId}}",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                "serviceLevelObjective",
+                "{{partnerObjectiveId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{partnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Change the test objective as administrator",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has the new target', () => pm.expect(pm.response.json().conformanceTarget).to.equal('98%'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{qualityUrl}}/serviceLevelObjective/{{testObjectiveId}}",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                "serviceLevelObjective",
+                "{{testObjectiveId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{administratorToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"conformanceTarget\": \"98%\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete the test objective as administrator",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Deleted', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{qualityUrl}}/serviceLevelObjective/{{testObjectiveId}}",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                "serviceLevelObjective",
+                "{{testObjectiveId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{administratorToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get the deleted objective",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{qualityUrl}}/serviceLevelObjective/{{testObjectiveId}}",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                "serviceLevelObjective",
+                "{{testObjectiveId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{administratorToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Permission API",
       "description": "Only the administrator can read and change permission sets. The test set gets no users.",
       "item": [
         {

@@ -6,7 +6,9 @@ import { administer, clientRole, must, only } from '../keycloak.mjs';
 
 const ADMINISTRATOR = 'catalog-administrator';
 const CATALOG_CONTENT = ['ServiceCatalog', 'ServiceCategory', 'ServiceCandidate', 'ServiceSpecification'];
-const OTHER_RESOURCES = ['ServiceLevelObjective', 'ServiceLevelSpecification', 'ImportJob', 'ExportJob'];
+const SERVICE_LEVELS = ['ServiceLevelObjective', 'ServiceLevelSpecification'];
+const OWNED = [...CATALOG_CONTENT, ...SERVICE_LEVELS]; // these belong to an organization
+const JOBS = ['ImportJob', 'ExportJob'];
 
 function setting(name, fallback) {
   const value = process.env[name] || fallback;
@@ -30,7 +32,7 @@ function permissionSet(name, description, action, organization, functions) {
     '@type': 'PermissionSpecificationSet', '@baseType': 'PermissionSpecificationSet', name, involvementRole: name, description,
     permissionSpecification: functions.map(fn => ({
       '@type': 'PermissionSpecification', name: `${name}:${fn}:${action}`, function: fn, action,
-      ...(CATALOG_CONTENT.includes(fn) && { specificationCharacteristic: [{
+      ...(OWNED.includes(fn) && { specificationCharacteristic: [{
         '@type': 'CharacteristicSpecification', name: 'organizationId', valueType: 'string',
         characteristicValueSpecification: [{ '@type': 'StringCharacteristicValueSpecification', valueType: 'string', value: organization }]
       }] })
@@ -41,21 +43,35 @@ function permissionSet(name, description, action, organization, functions) {
 const accounts = [
   {
     username: ADMINISTRATOR, firstName: 'Catalog', lastName: 'Administrator', roles: [ADMINISTRATOR, ADMINISTRATOR_ROLE],
-    set: permissionSet(ADMINISTRATOR, 'Reads and changes the catalogs of every organization', 'ReadWrite', '*', [...CATALOG_CONTENT, ...OTHER_RESOURCES])
+    set: permissionSet(ADMINISTRATOR, 'Reads and changes the catalogs of every organization', 'ReadWrite', '*', [...OWNED, ...JOBS])
   },
   {
     username: 'vodafone-administrator', firstName: 'Vodafone', lastName: 'Administrator', roles: ['vodafone-administrator'],
-    set: permissionSet('vodafone-administrator', 'Reads and changes the catalogs of Vodafone', 'ReadWrite', 'vodafone', CATALOG_CONTENT)
+    set: permissionSet('vodafone-administrator', 'Reads and changes the catalogs of Vodafone', 'ReadWrite', 'vodafone', OWNED)
   },
   {
     username: 'vodafone-user', firstName: 'Vodafone', lastName: 'User', roles: ['vodafone-viewer'],
-    set: permissionSet('vodafone-viewer', 'Reads the catalogs of Vodafone', 'Read', 'vodafone', CATALOG_CONTENT)
+    set: permissionSet('vodafone-viewer', 'Reads the catalogs of Vodafone', 'Read', 'vodafone', OWNED)
   },
   {
     username: 'partner-user', firstName: 'Partner', lastName: 'User', roles: ['partner-viewer'],
-    set: permissionSet('partner-viewer', 'Reads the catalogs of Example Partner Ltd', 'Read', 'example-partner', CATALOG_CONTENT)
+    set: permissionSet('partner-viewer', 'Reads the catalogs of Example Partner Ltd', 'Read', 'example-partner', OWNED)
   }
 ];
+
+/**
+ * What to add to a set that an earlier version of this script created, when service levels were not
+ * checked, or null. Everything else in the set stays as it is, because someone may have edited it.
+ */
+function withServiceLevels(stored, wanted) {
+  const current = stored.permissionSpecification || [];
+  const limited = permission => (permission.specificationCharacteristic || []).length > 0;
+  const missing = SERVICE_LEVELS.filter(fn => !current.some(p => p.function === fn && limited(p)));
+  if (missing.length === 0) return null;
+  // A permission on service levels without a limit grants nothing
+  return current.filter(p => !missing.includes(p.function))
+    .concat(wanted.permissionSpecification.filter(p => missing.includes(p.function)));
+}
 
 /** Gives the function a token with the administrator role, from a client that exists only for that long. */
 async function asAdministrator(kc, component, action) {
@@ -82,9 +98,17 @@ async function setUp() {
   const component = await only(kc, `/clients?clientId=${encodeURIComponent(CLIENT_ID)}`, `client ${CLIENT_ID}`);
 
   await asAdministrator(kc, component, async token => {
-    const existing = (await must(200, 'GET', SETS, { token })).map(set => set.name);
+    const existing = await must(200, 'GET', SETS, { token });
     for (const { set } of accounts) {
-      if (existing.includes(set.name)) { console.log(`The permission set ${set.name} already exists`); continue; }
+      const stored = existing.find(({ name }) => name === set.name);
+      if (stored) {
+        const permissionSpecification = withServiceLevels(stored, set);
+        if (permissionSpecification) {
+          await must(200, 'PATCH', `${SETS}/${stored.id}`, { token, body: { '@type': stored['@type'] || set['@type'], permissionSpecification } });
+        }
+        console.log(`The permission set ${set.name} already exists${permissionSpecification ? '. Added its permissions on service levels' : ''}`);
+        continue;
+      }
       await must(201, 'POST', SETS, { token, body: set });
       console.log(`Created the permission set ${set.name}`);
     }

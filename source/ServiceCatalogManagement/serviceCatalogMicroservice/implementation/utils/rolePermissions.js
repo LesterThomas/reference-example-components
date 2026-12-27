@@ -9,13 +9,14 @@ const {TError, TErrorEnum} = require('./errorUtils');
  * This is the only file that knows how a permission is written down.
  *
  * "function" is the class name of a resource and "action" is Read or ReadWrite. Permissions on
- * catalog content also need a characteristic that lists the ids of the organizations whose
- * catalogs the role covers, or "*" for every catalog.
+ * catalog content and service levels also need a characteristic that lists the ids of the
+ * organizations whose catalogs the role covers, or "*" for every catalog.
  */
 const ORGANIZATION_LIMIT = 'organizationId';
 const ALL_ORGANIZATIONS = '*';
 
-const LIMITED_BY_ORGANIZATION = ['ServiceCatalog', 'ServiceCategory', 'ServiceCandidate', 'ServiceSpecification'];
+const LIMITED_BY_ORGANIZATION = ['ServiceCatalog', 'ServiceCategory', 'ServiceCandidate', 'ServiceSpecification',
+  'ServiceLevelSpecification', 'ServiceLevelObjective'];
 const CACHE_MS = 10000;
 const TIMEOUT_MS = 3000;
 

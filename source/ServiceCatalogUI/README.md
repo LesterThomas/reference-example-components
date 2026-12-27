@@ -64,13 +64,10 @@ Sign-in is on when `OIDC_ISSUER` is set. The server then runs the OpenID Connect
 
 - The tokens stay in the server's memory. The browser gets a random session id in an `HttpOnly` cookie.
 - The server adds the person's token to each request to the component, which does the checking. An `Authorization` header from the browser is ignored.
-- The server asks the component what the person may do, with their token, and refuses the rest. This hides menus and buttons that would not work. The entry points of the TMF633 and TMF672 APIs list the operations that a token allows, which needs Service Catalog Management chart 1.0.11 or later.
-- The TMF657 API does not check tokens, so for service levels the server reads the permission sets of the person's own roles from the TMF672 API and applies them itself. It is the only check on service levels.
+- The server asks the component what the person may do, with their token, and refuses the rest. This hides menus and buttons that would not work. The entry points of the TMF633, TMF657 and TMF672 APIs list the operations that a token allows, which needs Service Catalog Management chart 1.0.12 or later. Upgrade the component first: the TMF657 API of an older chart checks no tokens, so everyone who signs in could then change service levels.
 - If the component does not say what the person may do, everything is refused. If its access checks are off, its entry points list everything, and so does the interface.
 - Only the component's administrator role can change permission sets. Others see the sets of their own roles.
 - Signing out also ends the Keycloak session.
-
-`server/access.js` repeats the component's [rule](../ServiceCatalogManagement/README.md#role-based-access) for permissions without a limit, for service levels only.
 
 ## API log
 
@@ -89,7 +86,7 @@ The interface normally renews a token 30 seconds before it expires, so the compo
 2. Wait until the panel says that the token has been expired for more than 5 seconds, which is how long the component still accepts it.
 3. Select **Call the component**. The log shows the 401, the renewal with the refresh token, and the same call accepted with the new token. The first call that the component rejects is usually the one for its entry point, which the interface reads again when its last answer is more than 10 seconds old.
 
-If the component accepts a token that expired more than 10 seconds ago, it is not checking tokens, and the interface turns the setting off again. Calls to the service level API always carry a current token, because that API does not check them.
+If the component accepts a token that expired more than 10 seconds ago, it is not checking tokens, and the interface turns the setting off again.
 
 The log is kept in the server's memory with the session, and holds the newest 300 calls. It ends at sign-out, so signing out is not in it. It does not include calls that the component makes itself, such as fetching Keycloak's keys. Without sign-in there is no log.
 
@@ -99,7 +96,7 @@ The access table writes one permission for each resource the role may use:
 
 - `function` is the resource's class name, such as `ServiceCatalog`.
 - `action` is `Read` or `ReadWrite`.
-- Permissions on catalogs, categories, candidates and specifications also carry a characteristic named `organizationId`. Its values are the ids of the organizations whose catalogs the role covers, or `*` for all of them. The form lists the organizations that own a catalog, which are the ones a catalog names in `relatedParty` with the role `Owner` and the `@referredType` `Organization`.
+- Permissions on every resource except jobs also carry a characteristic named `organizationId`. Its values are the ids of the organizations whose catalogs the role covers, or `*` for all of them. The form lists the organizations that own a catalog, which are the ones a catalog names in `relatedParty` with the role `Owner` and the `@referredType` `Organization`.
 
 ```json
 {
@@ -123,7 +120,7 @@ The access table writes one permission for each resource the role may use:
 }
 ```
 
-The component enforces these permissions when its chart is installed with `security.authorization.mode=enforce`. Its [README](../ServiceCatalogManagement/README.md#role-based-access) describes the rules. Sets saved by version 1.0.0 of the interface carry `catalogId` instead, which grants nothing, so create them again.
+The component enforces these permissions when its chart is installed with `security.authorization.mode=enforce`. Its [README](../ServiceCatalogManagement/README.md#role-based-access) describes the rules. Sets saved by version 1.0.0 of the interface carry `catalogId` instead, which grants nothing, so create them again. Permissions on service levels saved before version 1.7.0 have no `organizationId`, and grant nothing from chart 1.0.12 of the component. The form shows them under **Other permissions**: remove them there and choose the access in the table.
 
 ## Known limits
 

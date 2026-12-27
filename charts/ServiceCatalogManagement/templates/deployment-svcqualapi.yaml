@@ -42,13 +42,17 @@ spec:
           value: "{{.Values.canvasinfo.host}}"
         - name: CANVAS_INFO_BASEPATH
           value: "{{.Values.canvasinfo.basepath}}"
+        {{- if ne (include "servicecatalogmanagement.authorizationMode" .) "off" }}
+        {{- include "servicecatalogmanagement.authorizationEnv" . | nindent 8 }}
+        {{- include "servicecatalogmanagement.permissionsEnv" . | nindent 8 }}
+        {{- end }}
         imagePullPolicy: Always
         ports:
         - name: {{.Release.Name}}-sqapi
           containerPort: 8080
         startupProbe:
           httpGet:
-            path: /{{.Release.Name}}-{{.Values.component.name}}/tmf-api/serviceQualityManagement/v4/serviceLevelObjective
+            path: /healthz
             port: 8080
           initialDelaySeconds: 10
           periodSeconds: 5

@@ -39,6 +39,16 @@ The environment variables that tell an API how to check tokens. Empty when the m
 {{- end -}}
 
 {{/*
+Where the TMF633 and TMF657 APIs read what each role may do. Empty when the mode is off.
+*/}}
+{{- define "servicecatalogmanagement.permissionsEnv" -}}
+{{- if ne (include "servicecatalogmanagement.authorizationMode" .) "off" -}}
+- name: AUTHORIZATION_PERMISSIONS_URL
+  value: http://{{ .Release.Name }}-permissionspecapi-internal:8081/{{ .Release.Name }}-{{ .Values.component.name }}/rolesAndPermissionsManagement/v5/permissionSpecificationSet
+{{- end -}}
+{{- end -}}
+
+{{/*
 NodePorts let callers go around the gateway, and reach MongoDB directly, so they are closed when access is enforced.
 */}}
 {{- define "servicecatalogmanagement.serviceType" -}}

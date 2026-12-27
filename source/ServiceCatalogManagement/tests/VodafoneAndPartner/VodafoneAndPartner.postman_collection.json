@@ -1,13 +1,18 @@
 {
   "info": {
     "name": "ServiceCatalog - Vodafone and Partner Test Data",
-    "description": "Creates a Vodafone service catalog and a partner service catalog in a Service Catalog Management v4 (TMF633) instance. Run the requests in order: ids are passed between them in collection variables.",
+    "description": "Creates a Vodafone service catalog and a partner service catalog in a Service Catalog Management component, through its TMF633 and TMF657 v4 APIs. Run the requests in order: ids are passed between them in collection variables.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
       "key": "baseUrl",
       "value": "https://localhost/r1-servicecatalogmanagement/tmf-api/serviceCatalogManagement/v4",
+      "type": "string"
+    },
+    {
+      "key": "qualityUrl",
+      "value": "",
       "type": "string"
     },
     {
@@ -21,7 +26,264 @@
       "name": "Vodafone Service Catalog",
       "item": [
         {
-          "name": "1. Specifications",
+          "name": "1. Service levels",
+          "item": [
+            {
+              "name": "Create objective Vodafone Mobile Data Availability",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create objective Vodafone Mobile Data Availability', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('objVodafoneMobileDataAvailability', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Vodafone Mobile Data Availability\",\n  \"conformanceComparator\": \">=\",\n  \"conformanceTarget\": \"99.9%\",\n  \"thresholdTarget\": \"99.95%\",\n  \"toleranceTarget\": \"0.1%\",\n  \"graceTimes\": \"0\",\n  \"serviceLevelObjectiveParameter\": {\n    \"name\": \"Mobile data availability per month\",\n    \"parameterType\": \"KQI\",\n    \"serviceParmCategory\": \"Availability\",\n    \"serviceParmPerspective\": \"End user\"\n  },\n  \"serviceLevelObjectiveConsequence\": [\n    {\n      \"prescribedAction\": \"Credit one day of the monthly charge for each hour below the target\"\n    }\n  ],\n  \"validFor\": {\n    \"startDateTime\": \"2026-01-01T00:00:00.000Z\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{qualityUrl}}/serviceLevelObjective",
+                  "host": [
+                    "{{qualityUrl}}"
+                  ],
+                  "path": [
+                    "serviceLevelObjective"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create objective Vodafone Mobile Call Setup Success",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create objective Vodafone Mobile Call Setup Success', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('objVodafoneMobileCallSetupSuccess', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Vodafone Mobile Call Setup Success\",\n  \"conformanceComparator\": \">=\",\n  \"conformanceTarget\": \"99%\",\n  \"thresholdTarget\": \"99.3%\",\n  \"toleranceTarget\": \"0.2%\",\n  \"graceTimes\": \"0\",\n  \"serviceLevelObjectiveParameter\": {\n    \"name\": \"Share of call attempts that connect per month\",\n    \"parameterType\": \"KPI\",\n    \"serviceParmCategory\": \"Accessibility\",\n    \"serviceParmPerspective\": \"Network\"\n  },\n  \"serviceLevelObjectiveConsequence\": [\n    {\n      \"prescribedAction\": \"Open a network investigation for the cells below the target\"\n    }\n  ],\n  \"validFor\": {\n    \"startDateTime\": \"2026-01-01T00:00:00.000Z\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{qualityUrl}}/serviceLevelObjective",
+                  "host": [
+                    "{{qualityUrl}}"
+                  ],
+                  "path": [
+                    "serviceLevelObjective"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create objective Vodafone Fibre Availability",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create objective Vodafone Fibre Availability', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('objVodafoneFibreAvailability', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Vodafone Fibre Availability\",\n  \"conformanceComparator\": \">=\",\n  \"conformanceTarget\": \"99.95%\",\n  \"thresholdTarget\": \"99.97%\",\n  \"toleranceTarget\": \"0.02%\",\n  \"graceTimes\": \"0\",\n  \"serviceLevelObjectiveParameter\": {\n    \"name\": \"Fibre line availability per month\",\n    \"parameterType\": \"KQI\",\n    \"serviceParmCategory\": \"Availability\",\n    \"serviceParmPerspective\": \"End user\"\n  },\n  \"serviceLevelObjectiveConsequence\": [\n    {\n      \"prescribedAction\": \"Credit one day of the monthly charge for each hour below the target\"\n    }\n  ],\n  \"validFor\": {\n    \"startDateTime\": \"2026-01-01T00:00:00.000Z\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{qualityUrl}}/serviceLevelObjective",
+                  "host": [
+                    "{{qualityUrl}}"
+                  ],
+                  "path": [
+                    "serviceLevelObjective"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create objective Vodafone Fibre Fault Repair Time",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create objective Vodafone Fibre Fault Repair Time', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('objVodafoneFibreFaultRepairTime', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Vodafone Fibre Fault Repair Time\",\n  \"conformanceComparator\": \"<=\",\n  \"conformanceTarget\": \"24 hours\",\n  \"thresholdTarget\": \"18 hours\",\n  \"toleranceTarget\": \"2 hours\",\n  \"graceTimes\": \"0\",\n  \"serviceLevelObjectiveParameter\": {\n    \"name\": \"Time from fault report to restored service\",\n    \"parameterType\": \"KQI\",\n    \"serviceParmCategory\": \"Serviceability\",\n    \"serviceParmPerspective\": \"End user\"\n  },\n  \"serviceLevelObjectiveConsequence\": [\n    {\n      \"prescribedAction\": \"Credit one day of the monthly charge for each further day\"\n    }\n  ],\n  \"validFor\": {\n    \"startDateTime\": \"2026-01-01T00:00:00.000Z\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{qualityUrl}}/serviceLevelObjective",
+                  "host": [
+                    "{{qualityUrl}}"
+                  ],
+                  "path": [
+                    "serviceLevelObjective"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create service level Vodafone Mobile Service Level",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create service level Vodafone Mobile Service Level', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('levelVodafoneMobileServiceLevel', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Vodafone Mobile Service Level\",\n  \"description\": \"Quality that customers can expect of mobile voice and data\",\n  \"relatedServiceLevelObjective\": [\n    {\n      \"id\": \"{{objVodafoneMobileDataAvailability}}\",\n      \"@referredType\": \"ServiceLevelObjective\"\n    },\n    {\n      \"id\": \"{{objVodafoneMobileCallSetupSuccess}}\",\n      \"@referredType\": \"ServiceLevelObjective\"\n    }\n  ],\n  \"validFor\": {\n    \"startDateTime\": \"2026-01-01T00:00:00.000Z\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{qualityUrl}}/serviceLevelSpecification",
+                  "host": [
+                    "{{qualityUrl}}"
+                  ],
+                  "path": [
+                    "serviceLevelSpecification"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create service level Vodafone Fibre Service Level",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create service level Vodafone Fibre Service Level', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('levelVodafoneFibreServiceLevel', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Vodafone Fibre Service Level\",\n  \"description\": \"Quality that customers can expect of a fibre connection\",\n  \"relatedServiceLevelObjective\": [\n    {\n      \"id\": \"{{objVodafoneFibreAvailability}}\",\n      \"@referredType\": \"ServiceLevelObjective\"\n    },\n    {\n      \"id\": \"{{objVodafoneFibreFaultRepairTime}}\",\n      \"@referredType\": \"ServiceLevelObjective\"\n    }\n  ],\n  \"validFor\": {\n    \"startDateTime\": \"2026-01-01T00:00:00.000Z\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{qualityUrl}}/serviceLevelSpecification",
+                  "host": [
+                    "{{qualityUrl}}"
+                  ],
+                  "path": [
+                    "serviceLevelSpecification"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Specifications",
           "item": [
             {
               "name": "Create specification Vodafone Mobile Subscription Specification",
@@ -131,7 +393,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Vodafone Mobile Voice Specification\",\n  \"description\": \"National voice calls over 4G (VoLTE) and Wi-Fi calling\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false,\n  \"@type\": \"CustomerFacingServiceSpecification\",\n  \"@baseType\": \"ServiceSpecification\",\n  \"specCharacteristic\": [\n    {\n      \"name\": \"wifiCalling\",\n      \"description\": \"Allow calls over Wi-Fi\",\n      \"valueType\": \"boolean\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"boolean\",\n          \"value\": true,\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"boolean\",\n          \"value\": false,\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"voicemail\",\n      \"description\": \"Send unanswered calls to voicemail\",\n      \"valueType\": \"boolean\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"boolean\",\n          \"value\": true,\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"boolean\",\n          \"value\": false,\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"callBarring\",\n      \"description\": \"Outgoing calls to block\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"None\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Premium rate\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"International\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"All outgoing\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"roaming\",\n      \"description\": \"Allow calls while abroad\",\n      \"valueType\": \"boolean\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"boolean\",\n          \"value\": true,\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"boolean\",\n          \"value\": false,\n          \"isDefault\": true\n        }\n      ]\n    },\n    {\n      \"name\": \"callForwardingNumber\",\n      \"description\": \"Number to forward unanswered calls to, in international format\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 0,\n      \"maxCardinality\": 1,\n      \"regex\": \"^\\\\+[1-9]\\\\d{6,14}$\"\n    }\n  ],\n  \"serviceSpecRelationship\": [\n    {\n      \"id\": \"{{specVodafoneMobileSubscription}}\",\n      \"name\": \"Vodafone Mobile Subscription Specification\",\n      \"relationshipType\": \"dependency\",\n      \"@referredType\": \"ServiceSpecification\"\n    }\n  ]\n}",
+                  "raw": "{\n  \"name\": \"Vodafone Mobile Voice Specification\",\n  \"description\": \"National voice calls over 4G (VoLTE) and Wi-Fi calling\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false,\n  \"@type\": \"CustomerFacingServiceSpecification\",\n  \"@baseType\": \"ServiceSpecification\",\n  \"specCharacteristic\": [\n    {\n      \"name\": \"wifiCalling\",\n      \"description\": \"Allow calls over Wi-Fi\",\n      \"valueType\": \"boolean\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"boolean\",\n          \"value\": true,\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"boolean\",\n          \"value\": false,\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"voicemail\",\n      \"description\": \"Send unanswered calls to voicemail\",\n      \"valueType\": \"boolean\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"boolean\",\n          \"value\": true,\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"boolean\",\n          \"value\": false,\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"callBarring\",\n      \"description\": \"Outgoing calls to block\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"None\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Premium rate\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"International\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"All outgoing\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"roaming\",\n      \"description\": \"Allow calls while abroad\",\n      \"valueType\": \"boolean\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"boolean\",\n          \"value\": true,\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"boolean\",\n          \"value\": false,\n          \"isDefault\": true\n        }\n      ]\n    },\n    {\n      \"name\": \"callForwardingNumber\",\n      \"description\": \"Number to forward unanswered calls to, in international format\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 0,\n      \"maxCardinality\": 1,\n      \"regex\": \"^\\\\+[1-9]\\\\d{6,14}$\"\n    }\n  ],\n  \"serviceSpecRelationship\": [\n    {\n      \"id\": \"{{specVodafoneMobileSubscription}}\",\n      \"name\": \"Vodafone Mobile Subscription Specification\",\n      \"relationshipType\": \"dependency\",\n      \"@referredType\": \"ServiceSpecification\"\n    }\n  ],\n  \"serviceLevelSpecification\": [\n    {\n      \"id\": \"{{levelVodafoneMobileServiceLevel}}\",\n      \"name\": \"Vodafone Mobile Service Level\",\n      \"@referredType\": \"ServiceLevelSpecification\"\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -173,7 +435,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Vodafone 5G Mobile Data Specification\",\n  \"description\": \"5G mobile data with 4G fallback\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false,\n  \"@type\": \"CustomerFacingServiceSpecification\",\n  \"@baseType\": \"ServiceSpecification\",\n  \"specCharacteristic\": [\n    {\n      \"name\": \"dataAllowance\",\n      \"description\": \"Data included each month\",\n      \"valueType\": \"integer\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"integer\",\n          \"value\": 25,\n          \"unitOfMeasure\": \"GB\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 100,\n          \"unitOfMeasure\": \"GB\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 250,\n          \"unitOfMeasure\": \"GB\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"maxDownloadSpeed\",\n      \"description\": \"Highest download speed\",\n      \"valueType\": \"integer\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"integer\",\n          \"value\": 100,\n          \"unitOfMeasure\": \"Mbps\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 1000,\n          \"unitOfMeasure\": \"Mbps\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"apn\",\n      \"description\": \"Access point name that the device connects to\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"internet.example\",\n          \"isDefault\": true\n        }\n      ]\n    },\n    {\n      \"name\": \"overLimitAction\",\n      \"description\": \"What happens when the allowance is used up\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Reduce speed\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Block\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Charge\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"roaming\",\n      \"description\": \"Allow data while abroad\",\n      \"valueType\": \"boolean\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"boolean\",\n          \"value\": true,\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"boolean\",\n          \"value\": false,\n          \"isDefault\": true\n        }\n      ]\n    }\n  ],\n  \"serviceSpecRelationship\": [\n    {\n      \"id\": \"{{specVodafoneMobileSubscription}}\",\n      \"name\": \"Vodafone Mobile Subscription Specification\",\n      \"relationshipType\": \"dependency\",\n      \"@referredType\": \"ServiceSpecification\"\n    }\n  ]\n}",
+                  "raw": "{\n  \"name\": \"Vodafone 5G Mobile Data Specification\",\n  \"description\": \"5G mobile data with 4G fallback\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false,\n  \"@type\": \"CustomerFacingServiceSpecification\",\n  \"@baseType\": \"ServiceSpecification\",\n  \"specCharacteristic\": [\n    {\n      \"name\": \"dataAllowance\",\n      \"description\": \"Data included each month\",\n      \"valueType\": \"integer\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"integer\",\n          \"value\": 25,\n          \"unitOfMeasure\": \"GB\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 100,\n          \"unitOfMeasure\": \"GB\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 250,\n          \"unitOfMeasure\": \"GB\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"maxDownloadSpeed\",\n      \"description\": \"Highest download speed\",\n      \"valueType\": \"integer\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"integer\",\n          \"value\": 100,\n          \"unitOfMeasure\": \"Mbps\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 1000,\n          \"unitOfMeasure\": \"Mbps\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"apn\",\n      \"description\": \"Access point name that the device connects to\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"internet.example\",\n          \"isDefault\": true\n        }\n      ]\n    },\n    {\n      \"name\": \"overLimitAction\",\n      \"description\": \"What happens when the allowance is used up\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Reduce speed\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Block\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Charge\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"roaming\",\n      \"description\": \"Allow data while abroad\",\n      \"valueType\": \"boolean\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"boolean\",\n          \"value\": true,\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"boolean\",\n          \"value\": false,\n          \"isDefault\": true\n        }\n      ]\n    }\n  ],\n  \"serviceSpecRelationship\": [\n    {\n      \"id\": \"{{specVodafoneMobileSubscription}}\",\n      \"name\": \"Vodafone Mobile Subscription Specification\",\n      \"relationshipType\": \"dependency\",\n      \"@referredType\": \"ServiceSpecification\"\n    }\n  ],\n  \"serviceLevelSpecification\": [\n    {\n      \"id\": \"{{levelVodafoneMobileServiceLevel}}\",\n      \"name\": \"Vodafone Mobile Service Level\",\n      \"@referredType\": \"ServiceLevelSpecification\"\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -383,7 +645,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Vodafone Fibre Access Specification\",\n  \"description\": \"Fibre broadband access to the internet\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false,\n  \"@type\": \"CustomerFacingServiceSpecification\",\n  \"@baseType\": \"ServiceSpecification\",\n  \"specCharacteristic\": [\n    {\n      \"name\": \"installationAddressId\",\n      \"description\": \"Id of the geographic address where the service is installed\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1\n    },\n    {\n      \"name\": \"downloadSpeed\",\n      \"description\": \"Download speed\",\n      \"valueType\": \"integer\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"integer\",\n          \"value\": 100,\n          \"unitOfMeasure\": \"Mbps\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 900,\n          \"unitOfMeasure\": \"Mbps\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"uploadSpeed\",\n      \"description\": \"Upload speed, which follows from the download speed: 20 Mbps with 100, and 100 Mbps with 900\",\n      \"valueType\": \"integer\",\n      \"configurable\": false,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"integer\",\n          \"value\": 20,\n          \"unitOfMeasure\": \"Mbps\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 100,\n          \"unitOfMeasure\": \"Mbps\",\n          \"isDefault\": false\n        }\n      ],\n      \"charSpecRelationship\": [\n        {\n          \"name\": \"downloadSpeed\",\n          \"relationshipType\": \"dependency\"\n        }\n      ]\n    },\n    {\n      \"name\": \"staticIpAddress\",\n      \"description\": \"Give the connection a fixed public IPv4 address\",\n      \"valueType\": \"boolean\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"boolean\",\n          \"value\": true,\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"boolean\",\n          \"value\": false,\n          \"isDefault\": true\n        }\n      ]\n    },\n    {\n      \"name\": \"installationDate\",\n      \"description\": \"Date that the customer prefers for the engineer visit\",\n      \"valueType\": \"date\",\n      \"configurable\": true,\n      \"minCardinality\": 0,\n      \"maxCardinality\": 1\n    }\n  ],\n  \"serviceSpecRelationship\": [\n    {\n      \"id\": \"{{specVodafoneFibreLine}}\",\n      \"name\": \"Vodafone Fibre Line Specification\",\n      \"relationshipType\": \"dependency\",\n      \"@referredType\": \"ServiceSpecification\"\n    }\n  ]\n}",
+                  "raw": "{\n  \"name\": \"Vodafone Fibre Access Specification\",\n  \"description\": \"Fibre broadband access to the internet\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false,\n  \"@type\": \"CustomerFacingServiceSpecification\",\n  \"@baseType\": \"ServiceSpecification\",\n  \"specCharacteristic\": [\n    {\n      \"name\": \"installationAddressId\",\n      \"description\": \"Id of the geographic address where the service is installed\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1\n    },\n    {\n      \"name\": \"downloadSpeed\",\n      \"description\": \"Download speed\",\n      \"valueType\": \"integer\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"integer\",\n          \"value\": 100,\n          \"unitOfMeasure\": \"Mbps\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 900,\n          \"unitOfMeasure\": \"Mbps\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"uploadSpeed\",\n      \"description\": \"Upload speed, which follows from the download speed: 20 Mbps with 100, and 100 Mbps with 900\",\n      \"valueType\": \"integer\",\n      \"configurable\": false,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"integer\",\n          \"value\": 20,\n          \"unitOfMeasure\": \"Mbps\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 100,\n          \"unitOfMeasure\": \"Mbps\",\n          \"isDefault\": false\n        }\n      ],\n      \"charSpecRelationship\": [\n        {\n          \"name\": \"downloadSpeed\",\n          \"relationshipType\": \"dependency\"\n        }\n      ]\n    },\n    {\n      \"name\": \"staticIpAddress\",\n      \"description\": \"Give the connection a fixed public IPv4 address\",\n      \"valueType\": \"boolean\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"boolean\",\n          \"value\": true,\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"boolean\",\n          \"value\": false,\n          \"isDefault\": true\n        }\n      ]\n    },\n    {\n      \"name\": \"installationDate\",\n      \"description\": \"Date that the customer prefers for the engineer visit\",\n      \"valueType\": \"date\",\n      \"configurable\": true,\n      \"minCardinality\": 0,\n      \"maxCardinality\": 1\n    }\n  ],\n  \"serviceSpecRelationship\": [\n    {\n      \"id\": \"{{specVodafoneFibreLine}}\",\n      \"name\": \"Vodafone Fibre Line Specification\",\n      \"relationshipType\": \"dependency\",\n      \"@referredType\": \"ServiceSpecification\"\n    }\n  ],\n  \"serviceLevelSpecification\": [\n    {\n      \"id\": \"{{levelVodafoneFibreServiceLevel}}\",\n      \"name\": \"Vodafone Fibre Service Level\",\n      \"@referredType\": \"ServiceLevelSpecification\"\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -488,7 +750,7 @@
           ]
         },
         {
-          "name": "2. Candidates",
+          "name": "3. Candidates",
           "item": [
             {
               "name": "Create candidate Vodafone Mobile Voice",
@@ -871,7 +1133,7 @@
           ]
         },
         {
-          "name": "3. Categories",
+          "name": "4. Categories",
           "item": [
             {
               "name": "Create category Vodafone Mobile Services",
@@ -1044,7 +1306,7 @@
           ]
         },
         {
-          "name": "4. Catalog",
+          "name": "5. Catalog",
           "item": [
             {
               "name": "Create Vodafone Service Catalog",
@@ -1096,7 +1358,222 @@
       "name": "Partner Service Catalog",
       "item": [
         {
-          "name": "1. Specifications",
+          "name": "1. Service levels",
+          "item": [
+            {
+              "name": "Create objective Partner Platform Availability",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create objective Partner Platform Availability', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('objPartnerPlatformAvailability', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Partner Platform Availability\",\n  \"conformanceComparator\": \">=\",\n  \"conformanceTarget\": \"99.5%\",\n  \"thresholdTarget\": \"99.7%\",\n  \"toleranceTarget\": \"0.1%\",\n  \"graceTimes\": \"0\",\n  \"serviceLevelObjectiveParameter\": {\n    \"name\": \"Platform availability per month\",\n    \"parameterType\": \"KQI\",\n    \"serviceParmCategory\": \"Availability\",\n    \"serviceParmPerspective\": \"End user\"\n  },\n  \"serviceLevelObjectiveConsequence\": [\n    {\n      \"prescribedAction\": \"Pay Vodafone a service credit of 5% of the monthly fee\"\n    }\n  ],\n  \"validFor\": {\n    \"startDateTime\": \"2026-01-01T00:00:00.000Z\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{qualityUrl}}/serviceLevelObjective",
+                  "host": [
+                    "{{qualityUrl}}"
+                  ],
+                  "path": [
+                    "serviceLevelObjective"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create objective Partner Support Response Time",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create objective Partner Support Response Time', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('objPartnerSupportResponseTime', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Partner Support Response Time\",\n  \"conformanceComparator\": \"<=\",\n  \"conformanceTarget\": \"4 hours\",\n  \"thresholdTarget\": \"3 hours\",\n  \"toleranceTarget\": \"30 minutes\",\n  \"graceTimes\": \"0\",\n  \"serviceLevelObjectiveParameter\": {\n    \"name\": \"Time from support request to first answer\",\n    \"parameterType\": \"KQI\",\n    \"serviceParmCategory\": \"Support\",\n    \"serviceParmPerspective\": \"End user\"\n  },\n  \"serviceLevelObjectiveConsequence\": [\n    {\n      \"prescribedAction\": \"Escalate to the partner service manager\"\n    }\n  ],\n  \"validFor\": {\n    \"startDateTime\": \"2026-01-01T00:00:00.000Z\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{qualityUrl}}/serviceLevelObjective",
+                  "host": [
+                    "{{qualityUrl}}"
+                  ],
+                  "path": [
+                    "serviceLevelObjective"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create objective Partner Screen Repair Turnaround",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create objective Partner Screen Repair Turnaround', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('objPartnerScreenRepairTurnaround', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Partner Screen Repair Turnaround\",\n  \"conformanceComparator\": \"<=\",\n  \"conformanceTarget\": \"48 hours\",\n  \"thresholdTarget\": \"36 hours\",\n  \"toleranceTarget\": \"4 hours\",\n  \"graceTimes\": \"0\",\n  \"serviceLevelObjectiveParameter\": {\n    \"name\": \"Time from booking to finished repair\",\n    \"parameterType\": \"KQI\",\n    \"serviceParmCategory\": \"Serviceability\",\n    \"serviceParmPerspective\": \"End user\"\n  },\n  \"serviceLevelObjectiveConsequence\": [\n    {\n      \"prescribedAction\": \"Lend the customer a device until the repair is finished\"\n    }\n  ],\n  \"validFor\": {\n    \"startDateTime\": \"2026-01-01T00:00:00.000Z\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{qualityUrl}}/serviceLevelObjective",
+                  "host": [
+                    "{{qualityUrl}}"
+                  ],
+                  "path": [
+                    "serviceLevelObjective"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create service level Partner Digital Service Level",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create service level Partner Digital Service Level', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('levelPartnerDigitalServiceLevel', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Partner Digital Service Level\",\n  \"description\": \"Quality that the partner commits to for its online services\",\n  \"relatedServiceLevelObjective\": [\n    {\n      \"id\": \"{{objPartnerPlatformAvailability}}\",\n      \"@referredType\": \"ServiceLevelObjective\"\n    },\n    {\n      \"id\": \"{{objPartnerSupportResponseTime}}\",\n      \"@referredType\": \"ServiceLevelObjective\"\n    }\n  ],\n  \"validFor\": {\n    \"startDateTime\": \"2026-01-01T00:00:00.000Z\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{qualityUrl}}/serviceLevelSpecification",
+                  "host": [
+                    "{{qualityUrl}}"
+                  ],
+                  "path": [
+                    "serviceLevelSpecification"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create service level Partner Repair Service Level",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create service level Partner Repair Service Level', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('levelPartnerRepairServiceLevel', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Partner Repair Service Level\",\n  \"description\": \"Quality that the partner commits to for repairs\",\n  \"relatedServiceLevelObjective\": [\n    {\n      \"id\": \"{{objPartnerSupportResponseTime}}\",\n      \"@referredType\": \"ServiceLevelObjective\"\n    },\n    {\n      \"id\": \"{{objPartnerScreenRepairTurnaround}}\",\n      \"@referredType\": \"ServiceLevelObjective\"\n    }\n  ],\n  \"validFor\": {\n    \"startDateTime\": \"2026-01-01T00:00:00.000Z\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{qualityUrl}}/serviceLevelSpecification",
+                  "host": [
+                    "{{qualityUrl}}"
+                  ],
+                  "path": [
+                    "serviceLevelSpecification"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Specifications",
           "item": [
             {
               "name": "Create specification Partner Endpoint Protection Specification",
@@ -1122,7 +1599,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Partner Endpoint Protection Specification\",\n  \"description\": \"Anti-malware and web filtering for customer devices\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false,\n  \"@type\": \"CustomerFacingServiceSpecification\",\n  \"@baseType\": \"ServiceSpecification\",\n  \"specCharacteristic\": [\n    {\n      \"name\": \"accountEmail\",\n      \"description\": \"Email address of the person who manages the devices\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"regex\": \"^[^@\\\\s]+@[^@\\\\s]+\\\\.[^@\\\\s]+$\"\n    },\n    {\n      \"name\": \"deviceCount\",\n      \"description\": \"Number of devices to protect\",\n      \"valueType\": \"integer\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"integer\",\n          \"valueFrom\": 1,\n          \"valueTo\": 10,\n          \"rangeInterval\": \"closed\"\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 5,\n          \"isDefault\": true\n        }\n      ]\n    },\n    {\n      \"name\": \"operatingSystem\",\n      \"description\": \"Operating systems of the devices\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 4,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Windows\"\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"macOS\"\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Android\"\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"iOS\"\n        }\n      ]\n    },\n    {\n      \"name\": \"webFilterLevel\",\n      \"description\": \"Which websites to block\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Off\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Malicious sites\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Family\",\n          \"isDefault\": false\n        }\n      ]\n    }\n  ]\n}",
+                  "raw": "{\n  \"name\": \"Partner Endpoint Protection Specification\",\n  \"description\": \"Anti-malware and web filtering for customer devices\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false,\n  \"@type\": \"CustomerFacingServiceSpecification\",\n  \"@baseType\": \"ServiceSpecification\",\n  \"specCharacteristic\": [\n    {\n      \"name\": \"accountEmail\",\n      \"description\": \"Email address of the person who manages the devices\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"regex\": \"^[^@\\\\s]+@[^@\\\\s]+\\\\.[^@\\\\s]+$\"\n    },\n    {\n      \"name\": \"deviceCount\",\n      \"description\": \"Number of devices to protect\",\n      \"valueType\": \"integer\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"integer\",\n          \"valueFrom\": 1,\n          \"valueTo\": 10,\n          \"rangeInterval\": \"closed\"\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 5,\n          \"isDefault\": true\n        }\n      ]\n    },\n    {\n      \"name\": \"operatingSystem\",\n      \"description\": \"Operating systems of the devices\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 4,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Windows\"\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"macOS\"\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Android\"\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"iOS\"\n        }\n      ]\n    },\n    {\n      \"name\": \"webFilterLevel\",\n      \"description\": \"Which websites to block\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Off\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Malicious sites\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Family\",\n          \"isDefault\": false\n        }\n      ]\n    }\n  ],\n  \"serviceLevelSpecification\": [\n    {\n      \"id\": \"{{levelPartnerDigitalServiceLevel}}\",\n      \"name\": \"Partner Digital Service Level\",\n      \"@referredType\": \"ServiceLevelSpecification\"\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1164,7 +1641,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Partner Cloud Backup Specification\",\n  \"description\": \"Encrypted cloud backup of customer files\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false,\n  \"@type\": \"CustomerFacingServiceSpecification\",\n  \"@baseType\": \"ServiceSpecification\",\n  \"specCharacteristic\": [\n    {\n      \"name\": \"accountEmail\",\n      \"description\": \"Email address that the backup account belongs to\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"regex\": \"^[^@\\\\s]+@[^@\\\\s]+\\\\.[^@\\\\s]+$\"\n    },\n    {\n      \"name\": \"storageSize\",\n      \"description\": \"Storage for the backups\",\n      \"valueType\": \"integer\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"integer\",\n          \"value\": 200,\n          \"unitOfMeasure\": \"GB\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 1000,\n          \"unitOfMeasure\": \"GB\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 2000,\n          \"unitOfMeasure\": \"GB\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"backupFrequency\",\n      \"description\": \"How often to back up\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Hourly\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Daily\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Weekly\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"retentionPeriod\",\n      \"description\": \"How long to keep deleted files\",\n      \"valueType\": \"integer\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"integer\",\n          \"value\": 30,\n          \"unitOfMeasure\": \"day\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 90,\n          \"unitOfMeasure\": \"day\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 365,\n          \"unitOfMeasure\": \"day\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"dataRegion\",\n      \"description\": \"Where the backups are stored\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"UK\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"EU\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"encryption\",\n      \"description\": \"Encryption of the stored files\",\n      \"valueType\": \"string\",\n      \"configurable\": false,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"AES-256\",\n          \"isDefault\": true\n        }\n      ]\n    }\n  ]\n}",
+                  "raw": "{\n  \"name\": \"Partner Cloud Backup Specification\",\n  \"description\": \"Encrypted cloud backup of customer files\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false,\n  \"@type\": \"CustomerFacingServiceSpecification\",\n  \"@baseType\": \"ServiceSpecification\",\n  \"specCharacteristic\": [\n    {\n      \"name\": \"accountEmail\",\n      \"description\": \"Email address that the backup account belongs to\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"regex\": \"^[^@\\\\s]+@[^@\\\\s]+\\\\.[^@\\\\s]+$\"\n    },\n    {\n      \"name\": \"storageSize\",\n      \"description\": \"Storage for the backups\",\n      \"valueType\": \"integer\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"integer\",\n          \"value\": 200,\n          \"unitOfMeasure\": \"GB\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 1000,\n          \"unitOfMeasure\": \"GB\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 2000,\n          \"unitOfMeasure\": \"GB\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"backupFrequency\",\n      \"description\": \"How often to back up\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Hourly\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Daily\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Weekly\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"retentionPeriod\",\n      \"description\": \"How long to keep deleted files\",\n      \"valueType\": \"integer\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"integer\",\n          \"value\": 30,\n          \"unitOfMeasure\": \"day\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 90,\n          \"unitOfMeasure\": \"day\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 365,\n          \"unitOfMeasure\": \"day\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"dataRegion\",\n      \"description\": \"Where the backups are stored\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"UK\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"EU\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"encryption\",\n      \"description\": \"Encryption of the stored files\",\n      \"valueType\": \"string\",\n      \"configurable\": false,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"AES-256\",\n          \"isDefault\": true\n        }\n      ]\n    }\n  ],\n  \"serviceLevelSpecification\": [\n    {\n      \"id\": \"{{levelPartnerDigitalServiceLevel}}\",\n      \"name\": \"Partner Digital Service Level\",\n      \"@referredType\": \"ServiceLevelSpecification\"\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1248,7 +1725,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Partner Video Streaming Specification\",\n  \"description\": \"Video streaming of films and series\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false,\n  \"@type\": \"CustomerFacingServiceSpecification\",\n  \"@baseType\": \"ServiceSpecification\",\n  \"specCharacteristic\": [\n    {\n      \"name\": \"accountEmail\",\n      \"description\": \"Email address that the customer signs in with\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"regex\": \"^[^@\\\\s]+@[^@\\\\s]+\\\\.[^@\\\\s]+$\"\n    },\n    {\n      \"name\": \"videoQuality\",\n      \"description\": \"Highest video quality\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"HD\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"4K\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"simultaneousStreams\",\n      \"description\": \"Number of screens that can play at the same time\",\n      \"valueType\": \"integer\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"integer\",\n          \"value\": 1,\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 2,\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 3,\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"maturityRating\",\n      \"description\": \"Highest age rating to show, as a BBFC rating\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"U\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"PG\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"12\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"15\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"18\",\n          \"isDefault\": true\n        }\n      ]\n    }\n  ]\n}",
+                  "raw": "{\n  \"name\": \"Partner Video Streaming Specification\",\n  \"description\": \"Video streaming of films and series\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false,\n  \"@type\": \"CustomerFacingServiceSpecification\",\n  \"@baseType\": \"ServiceSpecification\",\n  \"specCharacteristic\": [\n    {\n      \"name\": \"accountEmail\",\n      \"description\": \"Email address that the customer signs in with\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"regex\": \"^[^@\\\\s]+@[^@\\\\s]+\\\\.[^@\\\\s]+$\"\n    },\n    {\n      \"name\": \"videoQuality\",\n      \"description\": \"Highest video quality\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"HD\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"4K\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"simultaneousStreams\",\n      \"description\": \"Number of screens that can play at the same time\",\n      \"valueType\": \"integer\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"integer\",\n          \"value\": 1,\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 2,\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 3,\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"maturityRating\",\n      \"description\": \"Highest age rating to show, as a BBFC rating\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"U\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"PG\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"12\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"15\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"18\",\n          \"isDefault\": true\n        }\n      ]\n    }\n  ],\n  \"serviceLevelSpecification\": [\n    {\n      \"id\": \"{{levelPartnerDigitalServiceLevel}}\",\n      \"name\": \"Partner Digital Service Level\",\n      \"@referredType\": \"ServiceLevelSpecification\"\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1374,7 +1851,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Partner Screen Repair Specification\",\n  \"description\": \"Handset screen repair at the customer address\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false,\n  \"@type\": \"CustomerFacingServiceSpecification\",\n  \"@baseType\": \"ServiceSpecification\",\n  \"specCharacteristic\": [\n    {\n      \"name\": \"deviceImei\",\n      \"description\": \"IMEI of the handset to repair\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"regex\": \"^\\\\d{15}$\"\n    },\n    {\n      \"name\": \"deviceModel\",\n      \"description\": \"Make and model of the handset\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1\n    },\n    {\n      \"name\": \"repairAddressId\",\n      \"description\": \"Id of the geographic address to visit\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1\n    },\n    {\n      \"name\": \"contactNumber\",\n      \"description\": \"Phone number for the technician to call, in international format\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"regex\": \"^\\\\+[1-9]\\\\d{6,14}$\"\n    },\n    {\n      \"name\": \"serviceLevel\",\n      \"description\": \"How soon the technician visits\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Next working day\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Within 3 working days\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"appointmentDate\",\n      \"description\": \"Date that the customer prefers\",\n      \"valueType\": \"date\",\n      \"configurable\": true,\n      \"minCardinality\": 0,\n      \"maxCardinality\": 1\n    }\n  ]\n}",
+                  "raw": "{\n  \"name\": \"Partner Screen Repair Specification\",\n  \"description\": \"Handset screen repair at the customer address\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false,\n  \"@type\": \"CustomerFacingServiceSpecification\",\n  \"@baseType\": \"ServiceSpecification\",\n  \"specCharacteristic\": [\n    {\n      \"name\": \"deviceImei\",\n      \"description\": \"IMEI of the handset to repair\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"regex\": \"^\\\\d{15}$\"\n    },\n    {\n      \"name\": \"deviceModel\",\n      \"description\": \"Make and model of the handset\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1\n    },\n    {\n      \"name\": \"repairAddressId\",\n      \"description\": \"Id of the geographic address to visit\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1\n    },\n    {\n      \"name\": \"contactNumber\",\n      \"description\": \"Phone number for the technician to call, in international format\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"regex\": \"^\\\\+[1-9]\\\\d{6,14}$\"\n    },\n    {\n      \"name\": \"serviceLevel\",\n      \"description\": \"How soon the technician visits\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Next working day\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Within 3 working days\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"appointmentDate\",\n      \"description\": \"Date that the customer prefers\",\n      \"valueType\": \"date\",\n      \"configurable\": true,\n      \"minCardinality\": 0,\n      \"maxCardinality\": 1\n    }\n  ],\n  \"serviceLevelSpecification\": [\n    {\n      \"id\": \"{{levelPartnerRepairServiceLevel}}\",\n      \"name\": \"Partner Repair Service Level\",\n      \"@referredType\": \"ServiceLevelSpecification\"\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1395,7 +1872,7 @@
           ]
         },
         {
-          "name": "2. Candidates",
+          "name": "3. Candidates",
           "item": [
             {
               "name": "Create candidate Partner Endpoint Protection",
@@ -1694,7 +2171,7 @@
           ]
         },
         {
-          "name": "3. Categories",
+          "name": "4. Categories",
           "item": [
             {
               "name": "Create category Partner Security Services",
@@ -1825,7 +2302,7 @@
           ]
         },
         {
-          "name": "4. Catalog",
+          "name": "5. Catalog",
           "item": [
             {
               "name": "Create Partner Service Catalog",
@@ -1880,6 +2357,8 @@
       "script": {
         "type": "text/javascript",
         "exec": [
+          "// The service level API has the same address, apart from its name",
+          "if (!pm.variables.get('qualityUrl')) { pm.variables.set('qualityUrl', pm.variables.get('baseUrl').replace('serviceCatalogManagement', 'serviceQualityManagement')); }",
           "var token = pm.variables.get('accessToken');",
           "if (token) { pm.request.headers.upsert({ key: 'Authorization', value: 'Bearer ' + token }); }"
         ]

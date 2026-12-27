@@ -44,12 +44,10 @@ spec:
           value: "{{.Values.canvasinfo.basepath}}"
         {{- $mode := include "servicecatalogmanagement.authorizationMode" . }}
         {{- if ne $mode "off" }}
-        {{- $component := printf "%s-%s" .Release.Name .Values.component.name }}
         {{- include "servicecatalogmanagement.authorizationEnv" . | nindent 8 }}
-        - name: AUTHORIZATION_PERMISSIONS_URL
-          value: http://{{.Release.Name}}-permissionspecapi-internal:8081/{{ $component }}/rolesAndPermissionsManagement/v5/permissionSpecificationSet
+        {{- include "servicecatalogmanagement.permissionsEnv" . | nindent 8 }}
         - name: INTERNAL_LISTENER_URL
-          value: http://{{ $component }}-sm:4000/listener
+          value: http://{{.Release.Name}}-{{.Values.component.name}}-sm:4000/listener
         {{- end }}
         imagePullPolicy: Always
         ports:

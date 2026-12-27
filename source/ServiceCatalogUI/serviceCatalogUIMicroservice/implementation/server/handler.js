@@ -48,8 +48,7 @@ function sendError(res, status, reason, message, headers) {
 
 /** Refuses a request that the person's roles do not allow, and returns their session. */
 async function authorize(auth, req, route, target) {
-  // The service level API does not check tokens, so its requests always need a current one.
-  const session = await auth.session(req, { mayBeExpired: route.service !== 'quality' });
+  const session = await auth.session(req);
   if (!session) throw new AuthError(401, 'Not signed in', 'You are not signed in.');
   if (route.type) {
     const level = (await auth.accessToService(session, route.service))[route.type];
@@ -244,7 +243,7 @@ export function createHandler({ upstreams, component, staticDir, basePath = '', 
     }
     if (pathname === '/config.json') {
       if (!auth) return sendJson(res, 200, { component });
-      const session = await auth.session(req, { mayBeExpired: true });
+      const session = await auth.session(req);
       let user;
       try {
         if (session) user = { name: session.name, access: await auth.accessOf(session) };
