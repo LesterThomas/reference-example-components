@@ -2,7 +2,8 @@ apiVersion: v2
 name: servicecatalogmanagement
 description: A reference example TMFC006-ServiceCatalogManagement ODA Component
 type: application
-version: 1.0.12
+version: 1.0.13
+# version: 1.0.13 - Prometheus finds the metrics on a Canvas that uses ServiceMonitors
 # version: 1.0.12 - Role-based access covers the TMF657 Service Quality Management API too, limited by the organizations whose specifications use a service level
 # version: 1.0.11 - The entry points of the TMF633 and TMF672 APIs show the operations that the token allows, everyone can read the permission sets of their own roles, and only the Service Catalog API can reach the internal port
 # version: 1.0.10 - Only the administrator role can change permission sets

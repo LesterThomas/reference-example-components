@@ -2,7 +2,7 @@
 
 A web interface for the [TMFC006 Service Catalog Management](../ServiceCatalogManagement/) reference component. To install it, see the Helm chart at [../../charts/ServiceCatalogUI](../../charts/ServiceCatalogUI/).
 
-It is a separate deployment that only talks to the component's Open APIs. It is not part of the component, and it stores nothing itself.
+It is a solution component of its own, which only talks to the Service Catalog Management component's Open APIs. It stores nothing itself.
 
 ## What it does
 
@@ -22,9 +22,11 @@ Event subscriptions (`/hub`) and the optional TMF701 Process Flow API are not in
 
 | Folder | Description |
 |---|---|
-| `server/` | A Node.js server with no npm dependencies. It serves the pages and forwards `/api/catalog`, `/api/quality` and `/api/permissions` to the component, so the browser needs no CORS configuration. Only the resources in the table above are forwarded. |
+| `server/` | A Node.js server. Its only npm dependencies are for metrics (`metrics.js`) and traces (`tracing.js`). It serves the pages and forwards `/api/catalog`, `/api/quality` and `/api/permissions` to the component, so the browser needs no CORS configuration. Only the resources in the table above are forwarded. |
 | `web/` | The React pages, built with Vite. |
-| `test/` | Unit tests for the forms, characteristics, permission sets, catalog map, server, sign-in, API log and About page. |
+| `test/` | Unit tests for the forms, characteristics, permission sets, catalog map, server, sign-in, API log, metrics, traces and About page. |
+
+**The Canvas provides the addresses.** When `CANVAS_INFO_URL` is set, `server/dependencies.js` reads the addresses of the component's APIs from the Canvas information service, and keeps following them. They must all belong to one component. Without it, they are built from the component's name.
 
 **Forms follow the API.** The forms for TMF633 and TMF657 resources are generated in the browser from the `api-docs` that the running component publishes, using the `<Resource>_Create` and `<Resource>_Update` definitions. A field added to the component's `swagger.yaml` appears without a change here. `web/src/resources.js` holds the labels and list columns.
 
@@ -77,6 +79,8 @@ Sign-in is on when `OIDC_ISSUER` is set. The server then runs the OpenID Connect
 - each call to the component, with its result and how long its token was still valid
 - each call that the component rejected, with the component's reason
 - each call that the interface stopped itself because the role does not allow it
+
+Each call shows the name of the component and the full address that the server called. On a Canvas on `localhost`, that is the gateway's address inside the cluster and not the one that a browser uses. A long name or address is shortened in the table, and shown in full when you point at it.
 
 Tokens are numbered, so that you can see which one a call used. The tokens themselves, sign-in codes and request bodies are not recorded.
 
@@ -135,17 +139,23 @@ The component enforces these permissions when its chart is installed with `secur
 
 | Environment variable | Default | Description |
 |---|---|---|
+| `CANVAS_INFO_URL` | empty | Canvas information service. With it, the addresses come from the Canvas, and the next five variables are not used |
 | `CATALOG_RELEASE_NAME` | `r1` | Helm release of the component |
 | `CATALOG_COMPONENT_NAME` | `<release>-servicecatalogmanagement` | Name of the component |
 | `SERVICE_CATALOG_URL` | `http://<release>-svcatapi:8080/<component>/tmf-api/serviceCatalogManagement/v4` | TMF633 base URL |
 | `SERVICE_QUALITY_URL` | `http://<release>-svcqualapi:8080/<component>/tmf-api/serviceQualityManagement/v4` | TMF657 base URL |
 | `PERMISSIONS_URL` | `http://<release>-permissionspecapi:8080/<component>/rolesAndPermissionsManagement/v5` | TMF672 base URL |
+| `COMPONENT_NAME` | empty | The interface's own component name. Required with `CANVAS_INFO_URL` |
+| `LOCAL_GATEWAY_URL` | empty | Used in place of `localhost` addresses from the Canvas, without checking the certificate |
 | `OIDC_ISSUER` | empty | Keycloak realm as browsers reach it. Empty means no sign-in |
 | `OIDC_INTERNAL_URL` | the issuer | Keycloak realm as the server reaches it |
 | `OIDC_CLIENT_ID` | `service-catalog-ui` | Keycloak client that people sign in with |
 | `OIDC_CLIENT_SECRET` | empty | Its secret, if it is confidential |
 | `PUBLIC_URL` | required with sign-in | Where browsers reach the interface, without `BASE_PATH` |
 | `CATALOG_CLIENT_ID` | the component's name | Keycloak client that holds the component's roles |
+| `REQUIRED_ROLE` | empty | Role on the Keycloak client `COMPONENT_NAME` that people need to use the interface |
+| `METRICS_PORT`, `METRICS_PATH` | none, `/metrics` | Where metrics are served. Without a port there are none |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | empty | Where traces are sent. Empty means no traces |
 | `BASE_PATH` | empty | Path the interface is served under |
 | `PORT` | `8080` | Port the server listens on |
 

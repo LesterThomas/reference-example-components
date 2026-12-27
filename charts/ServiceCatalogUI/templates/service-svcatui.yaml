@@ -4,6 +4,9 @@ metadata:
   name: {{ .Release.Name }}-svcatui
   labels:
     app: {{ .Release.Name }}-svcatui
+    {{- if .Values.component.enabled }}
+    oda.tmforum.org/componentName: {{ include "servicecatalogui.componentName" . }}
+    {{- end }}
 spec:
   type: {{ .Values.service.type }}
   ports:

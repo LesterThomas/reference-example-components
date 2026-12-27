@@ -20,7 +20,7 @@ export default function App() {
   return (
     <AboutProvider>
       <div className={log ? 'with-log' : undefined}>
-        {data && (data.user || !data.signIn)
+        {data && (data.signIn ? data.user && !data.user.missingRole : true)
           ? <Shell config={data} logOpen={logOpen} onLog={setLogOpen} /> : <Welcome data={data} error={error} />}
         {log}
       </div>
@@ -33,11 +33,26 @@ function Welcome({ data, error }) {
   return (
     <main className="welcome">
       <h1>Service catalog</h1>
-      {data && <SignIn url={data.signIn} />}
+      {data && (data.user ? <NoRole user={data.user} /> : <SignIn url={data.signIn} />)}
       {!data && error && <Problem title="The interface could not start" error={error} onRetry={() => load('config.json')} />}
       {!data && !error && <Loading />}
       <button type="button" className="link" onClick={() => openAbout('component')}>About the Service Catalog component</button>
     </main>
+  );
+}
+
+/** Signed in, but without the role that opens the interface. */
+function NoRole({ user }) {
+  const [failure, setFailure] = useState(null);
+  return (
+    <>
+      <div className="problem" role="alert">
+        <strong>Your account can’t use this interface</strong>
+        <p>You are signed in as {user.name}. Ask whoever manages accounts for the role “{user.missingRole}”, then sign in again.</p>
+      </div>
+      <button type="button" className="primary" onClick={() => signOut().catch(setFailure)}>Sign out</button>
+      {failure && <p className="error" role="alert">You are still signed in. {failure.message}</p>}
+    </>
   );
 }
 

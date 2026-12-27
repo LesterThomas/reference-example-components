@@ -5,6 +5,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { accessInLinks } from '../server/access.js';
 import { createAuth } from '../server/auth.js';
+import { fixedConnection } from '../server/dependencies.js';
 import { RESOURCES, createHandler } from '../server/handler.js';
 
 const COMPONENT = 'r1-servicecatalogmanagement';
@@ -77,7 +78,7 @@ beforeAll(async () => {
     state.tokenRequests.push({ host: req.headers.host, ...form });
     if (state.refuse) { res.writeHead(400); return res.end('{"error":"invalid_grant"}'); }
     return res.end(JSON.stringify({
-      access_token: jwt({ n: state.tokenRequests.length, resource_access: { [COMPONENT]: { roles: state.roles } } }),
+      access_token: jwt({ n: state.tokenRequests.length, resource_access: { [COMPONENT]: { roles: state.roles }, 'ui-servicecatalogui': { roles: state.ownRoles } } }),
       refresh_token: 'refresh', expires_in: state.expiresIn, refresh_expires_in: 1800,
       id_token: jwt({ iss: 'http://keycloak.test/realms/r', aud: 'ui', nonce: state.nonce, name: 'Ann', ...state.claims }),
     }));
@@ -85,12 +86,12 @@ beforeAll(async () => {
   const staticDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ui-'));
   ui = await listen((...args) => state.handler(...args));
   state = {};
-  const upstreams = { catalog: `${keycloak}/catalog`, quality: `${keycloak}/quality`, permissions: `${keycloak}/permissions` };
-  open.makeHandler = () => createHandler({
-    component: COMPONENT, staticDir, basePath: '/ui', upstreams,
+  const connection = fixedConnection(COMPONENT, { catalog: `${keycloak}/catalog`, quality: `${keycloak}/quality`, permissions: `${keycloak}/permissions` });
+  open.makeHandler = (requiredRole) => createHandler({
+    staticDir, basePath: '/ui', connection,
     auth: createAuth({
       issuer: 'http://keycloak.test/realms/r', internalUrl: `${keycloak}/realms/r`, clientId: 'ui', publicUrl: 'https://ui.test/', prefix: '/ui',
-      componentClientId: COMPONENT, upstreams, resources: RESOURCES,
+      connection, resources: RESOURCES, requiredRole, ownClientId: 'ui-servicecatalogui',
     }),
   });
 });
@@ -114,6 +115,16 @@ async function signIn(page) {
   return { response, session: cookieOf(response, 'svcatui_session')?.split(';')[0] };
 }
 
+// Browsers share cookies between the ports of a host, and send the one with the longest path first.
+test('a cookie left by an interface at the root of the same host does not hide the sign-in', async () => {
+  const { query, cookie } = await start();
+  const old = 'svcatui_login=old; svcatui_session=old';
+  const response = await get(`/auth/callback?code=c&state=${query.get('state')}`, `${cookie}; ${old}`);
+  const session = cookieOf(response, 'svcatui_session')?.split(';')[0];
+  const config = await (await get('/config.json', `${session}; ${old}`)).json();
+  expect(config.user).toMatchObject({ name: 'Ann' });
+});
+
 test('signs in with PKCE and keeps the tokens on the server', async () => {
   const { query } = await start();
   expect(Object.fromEntries(query)).toMatchObject({ redirect_uri: 'https://ui.test/ui/auth/callback', code_challenge_method: 'S256', client_id: 'ui' });
@@ -127,6 +138,21 @@ test('signs in with PKCE and keeps the tokens on the server', async () => {
   expect(config).toEqual({ component: COMPONENT, signIn: 'https://ui.test/ui/auth/login', user: { name: 'Ann', access: { serviceCatalog: 'Read', permissionSpecificationSet: 'Read' } } });
   await get('/api/catalog/serviceCatalog', session, { headers: { Authorization: 'Bearer other' } });
   expect(state.calls).toEqual([{ method: 'GET', authorization: expect.stringMatching(/^Bearer x\./) }]);
+});
+
+test('turns away people without the role to use the interface', async () => {
+  state.handler = open.makeHandler('catalogUIUser');
+  const configOf = async (cookie) => (await get('/config.json', cookie)).json();
+  const { session } = await signIn();
+  expect((await configOf(session)).user).toEqual({ name: 'Ann', access: {}, missingRole: 'catalogUIUser' });
+  expect((await get('/api/catalog/serviceCatalog', session)).status).toBe(403);
+  expect((await get('/api/catalog/api-docs', session)).status).toBe(403);
+  expect([state.calls, state.accessReads]).toEqual([[], []]);
+
+  state.ownRoles = ['catalogUIUser'];
+  const { session: allowed } = await signIn();
+  expect((await configOf(allowed)).user).toMatchObject({ access: { serviceCatalog: 'Read' } });
+  expect((await get('/api/catalog/serviceCatalog', allowed)).status).toBe(200);
 });
 
 test('only returns to a page of the interface', async () => {
@@ -227,8 +253,11 @@ test('logs sign-in and calls, without any secret', async () => {
   await get('/api/catalog/serviceCatalog', session);
   const log = await readLog(session);
   expect(brief(log)).toEqual([['keycloak', 'Redirect'], ['keycloak', 200], ['component', 200], ['component', 200]]);
+  expect(log.entries.slice(0, 3).map(({ url }) => url)).toEqual([
+    'http://keycloak.test/realms/r/protocol/openid-connect/auth', `${keycloak}/realms/r/protocol/openid-connect/token`, `${keycloak}/catalog/`,
+  ]);
   expect(log.entries[1].text).toMatch(/exchanged the sign-in code for a token. Token 1 is valid for (5 min|4 min 59 s|4 min 60 s)/);
-  expect(log.entries[3]).toMatchObject({ method: 'GET', path: '/catalog/serviceCatalog', text: expect.stringMatching(/^Sent with token 1, valid/) });
+  expect(log.entries[3]).toMatchObject({ method: 'GET', url: `${keycloak}/catalog/serviceCatalog`, text: expect.stringMatching(/^Sent with token 1, valid/) });
   expect(log.token.number).toBe(1);
   expect(JSON.stringify(log)).not.toMatch(/x\.ey|"refresh"|code_verifier|code=/);
   expect((await readLog(session, log.entries.at(-1).id)).entries).toEqual([]);

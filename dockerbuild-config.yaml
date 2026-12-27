@@ -280,7 +280,7 @@ images:
   # ServiceCatalogUI
   - name: servicecatalogui
     organization: lesterthomas
-    version: 1.7.0
+    version: 1.9.2
     context: source/ServiceCatalogUI
     dockerfile: svcatui-dockerfile
     paths:

@@ -3,6 +3,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, expect, test } from 'vitest';
+import { fixedConnection } from '../server/dependencies.js';
 import { createHandler, resolveApiPath } from '../server/handler.js';
 
 const seen = [];
@@ -38,8 +39,8 @@ beforeAll(async () => {
   const staticDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ui-'));
   fs.writeFileSync(path.join(staticDir, 'index.html'), '<title>UI</title>');
   const options = {
-    component: 'r1-servicecatalogmanagement', staticDir, timeoutMs: 200,
-    upstreams: { catalog: `${upstream}/base/v4`, quality: 'http://127.0.0.1:1/', permissions: `${upstream}/roles/v5/` },
+    staticDir, timeoutMs: 200,
+    connection: fixedConnection('r1-servicecatalogmanagement', { catalog: `${upstream}/base/v4`, quality: 'http://127.0.0.1:1/', permissions: `${upstream}/roles/v5/` }),
   };
   ui = await listen(createHandler(options));
   prefixed = await listen(createHandler({ ...options, basePath: '/catalog-ui/' }));
