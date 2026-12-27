@@ -127,6 +127,8 @@ pre { overflow: auto; padding: 1rem; background: var(--panel); }
 .error { color: var(--danger); font-size: .9375rem; }
 .group { min-width: 0; padding: .5rem 0 0; border: 0; border-top: 2px solid var(--line); }
 .group legend { padding-right: .75rem; font-weight: 600; }
+details.group > summary { width: fit-content; color: var(--action); font-weight: 600; cursor: pointer; }
+details.group > .inline { margin-top: .75rem; }
 .group .group { border-top-width: 1px; grid-column: 1 / -1; }
 .inline { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; }
 .entry { display: flex; align-items: flex-start; gap: .5rem; padding: .625rem 0; }

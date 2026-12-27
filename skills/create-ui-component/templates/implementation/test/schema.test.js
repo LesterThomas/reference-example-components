@@ -1,5 +1,5 @@
 import { describe as group, expect, test, vi } from 'vitest';
-import { addTypes, bodySchema, buildPatch, describe, fieldsOf, fixedFields, formatAny, parseAny, prune, readDescription, validate, withUpdateTime } from '../web/src/schema.js';
+import { addTypes, bodySchema, buildPatch, describe, fieldsOf, fixedFields, formatAny, parseAny, prune, readDescription, validate, withRequired, withUpdateTime } from '../web/src/schema.js';
 
 vi.mock('../ui.config.json', async () => ({ default: (await import('./fixture.js')).CONFIG }));
 
@@ -72,6 +72,19 @@ group('buildPatch', () => {
   test('says so when a value cannot be cleared', () => {
     expect(buildPatch(spec, schema, original, { ...original, isBundle: undefined }).errors).toHaveProperty('isBundle');
   });
+});
+
+test('an edit also sends the unchanged fields that every PATCH has to hold', () => {
+  const update = { required: ['item', 'note', '@type'], properties: { item: {}, note: {} } };
+  const original = { '@type': 'Order', item: [{ id: '1', name: '' }], description: 'a' };
+  expect(withRequired(update, original, { description: 'b' })).toEqual({ item: [{ id: '1' }], description: 'b' });
+  expect(withRequired(update, original, { item: [{ id: '2' }] })).toEqual({ item: [{ id: '2' }] });
+  expect(withRequired({ properties: {} }, original, { description: 'b' })).toEqual({ description: 'b' });
+});
+
+test('required fields come after the well-known ones, and before the rest', () => {
+  const text = { type: 'string' };
+  expect(fieldsOf(spec, { required: ['item'], properties: { category: text, item: text, description: text } }).map((f) => f.name)).toEqual(['description', 'item', 'category']);
 });
 
 test('prune keeps false and zero', () => {

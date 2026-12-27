@@ -117,7 +117,8 @@ export const withUpdateTime = (schema, body) => (schema.required?.includes('last
 
 function rank(field) {
   const known = ORDER.indexOf(field.name);
-  return known === -1 ? ORDER.length : known;
+  if (known !== -1) return known;
+  return field.required ? ORDER.length : ORDER.length + 1;
 }
 
 export const isBlank = (value) => value === undefined || value === null || value === ''
@@ -208,6 +209,12 @@ export function buildPatch(spec, schema, original, edited) {
     else errors[field.name] = 'The API cannot clear this field once it has a value';
   }
   return { patch, errors };
+}
+
+/** Adds the fields that every PATCH has to hold, as they were, such as the items of a product order. */
+export function withRequired(updateSchema, original, patch) {
+  const missing = (updateSchema?.required || []).filter((name) => !name.startsWith('@') && !(name in patch) && !isBlank(prune(original[name])));
+  return { ...Object.fromEntries(missing.map((name) => [name, prune(original[name])])), ...patch };
 }
 
 /** Fields that can be set when creating a resource but not changed afterwards. */
