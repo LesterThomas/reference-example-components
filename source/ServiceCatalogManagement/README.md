@@ -79,7 +79,7 @@ The microservices interact as follows:
 
 ### Shared utilities (`utils/`)
 
-These files started as copies of the `templates/source/utils/` directory in the `create-oda-component` skill. `writeResource.js` was added in this component, `authorization.js`, `accessToken.js`, `rolePermissions.js` and `organizationScope.js` too, and `mongoUtils.js`, `notificationUtils.js`, `swaggerUtils.js`, `listResource.js`, `retrieveResource.js`, `errorUtils.js` and `operations.js` have changes that the skill's copies do not have:
+These files started as copies of the `templates/source/utils/` directory in the `create-oda-component` skill. `authorization.js`, `accessToken.js`, `rolePermissions.js` and `organizationScope.js` were added in this component. `writeResource.js`, `notificationUtils.js`, `listResource.js`, `retrieveResource.js`, `entrypoint.js`, `errorUtils.js` and `operations.js` have changes that the skill's copies do not have, for access control and for this component's rules:
 
 | File | Purpose |
 |---|---|

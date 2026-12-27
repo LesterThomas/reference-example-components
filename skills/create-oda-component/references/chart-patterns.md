@@ -94,16 +94,22 @@ api:
       enabled: true
       url: http://observability-opentelemetry-collector.monitoring.svc.cluster.local:4318/v1/traces
 
+initialization:
+  image: {dockerhub-namespace}/{componentnamelower}initialization:1.0.0
+
+roleinitialization:
+  image: {dockerhub-namespace}/{componentnamelower}-roleinitialization:1.0.0
+
 metrics:
   image: {dockerhub-namespace}/{componentnamelower}metrics:1.0.0
   versionLabel: {componentnamelower}metrics-1.0.0
 
 partyrole:
-  image: tmforumodacanvas/partyroleapi:1.0.0   # shared image
+  image: tmforumodacanvas/partyroleapi:1.0.0   # shared image: organization and version from dockerbuild-config.yaml
   versionLabel: partyroleapi-1.0.0
 
 permissionspec:
-  image: tmforumodacanvas/permissionspecapi:1.0.0   # shared image
+  image: tmforumodacanvas/permissionspecapi:1.0.0   # shared image: organization and version from dockerbuild-config.yaml
   versionLabel: permissionspecapi-1.0.0
   enabled: true                          # default: use permissionspec over partyrole
 
@@ -470,10 +476,15 @@ spec:
 
 ```yaml
 # templates/job-{componentname}initialization.yaml
+{{/*
+The release revision is in the name so that every helm upgrade runs the job again: a completed
+Job doesn't run again, and its template can't be changed, so a new image version would make the
+upgrade fail. Registering the listener again is safe, because the hub returns the existing one.
+*/ -}}
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: {{.Release.Name}}-{componentname}initialization
+  name: {{.Release.Name}}-{componentname}initialization-{{.Release.Revision}}
   labels:
     oda.tmforum.org/componentName: {{.Release.Name}}-{{.Values.component.name}}
 spec:
@@ -484,7 +495,7 @@ spec:
     spec:
       containers:
       - name: {{.Release.Name}}-{componentname}initialization
-        image: {dockerhub-namespace}/{componentname}initialization:0.1
+        image: {{.Values.initialization.image}}
         env:
         - name: RELEASE_NAME
           value: {{.Release.Name}}
@@ -494,6 +505,8 @@ spec:
       restartPolicy: OnFailure
   backoffLimit: 10
 ```
+
+The role initialization Job keeps a fixed name. It must not run twice, because each run posts another `canvasRole` set.
 
 ---
 
