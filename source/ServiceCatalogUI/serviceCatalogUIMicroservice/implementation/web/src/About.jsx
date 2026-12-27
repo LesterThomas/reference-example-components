@@ -88,7 +88,7 @@ function About({ topic: first, onClose }) {
 }
 
 function Topic({ topic, goTo, onClose }) {
-  const { id, title, code, api, text, points, after = [], chain, resources, operations, attributes, link, see } = topic;
+  const { id, title, code, api, text, points, after = [], chain, resources, operations, attributes, diagram, link, see } = topic;
   const config = useConfig().data;
   const signedOut = !config || (config.signIn && !config.user);
   const { canRead } = useAccess();
@@ -123,6 +123,12 @@ function Topic({ topic, goTo, onClose }) {
         </>
       )}
       {operations && <p><strong>What the API allows:</strong> {operations.join(', ').toLowerCase()}</p>}
+      {diagram && (
+        <figure>
+          <a href={diagram.src} target="_blank" rel="noreferrer"><img src={diagram.src} alt={diagram.alt} width="1423" height="706" /></a>
+          <figcaption>{diagram.caption} <a href={diagram.src} target="_blank" rel="noreferrer">Open the diagram in a new tab</a></figcaption>
+        </figure>
+      )}
       {link && <p><a href={link[1]} target="_blank" rel="noreferrer">{link[0]}</a></p>}
       {see && <p><strong>See also:</strong> {see.map((other, i) => <span key={other}>{i > 0 && ', '}<TopicLink id={other} goTo={goTo} /></span>)}</p>}
       {page && <p><a href={page} onClick={onClose}>Open the {RESOURCES[id].many.toLowerCase()} page</a></p>}

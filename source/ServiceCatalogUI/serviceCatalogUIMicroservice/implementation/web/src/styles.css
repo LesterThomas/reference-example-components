@@ -227,6 +227,9 @@ dialog.about { width: min(72rem, calc(100vw - 2rem)); max-width: none; height: m
 .about-body dt { color: inherit; font-weight: 550; }
 .about-body dt code { display: block; color: var(--soft-ink); font-weight: 400; overflow-wrap: anywhere; }
 .about-body code { font-family: ui-monospace, Consolas, monospace; font-size: .8125rem; }
+.about-body figure { margin: 1.25rem 0; }
+.about-body figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); }
+.about-body figcaption { margin-top: .5rem; color: var(--soft-ink); font-size: .875rem; }
 .about-chain { display: flex; flex-wrap: wrap; gap: .5rem 0; margin: 0 0 1rem; padding: 0; list-style: none; }
 .about-chain li:not(:last-child)::after { content: '→'; padding: 0 .5rem; color: var(--soft-ink); }
 .about-chain button { display: inline-flex; align-items: center; gap: .5rem; padding: .25rem .625rem; border-color: var(--type); font-size: .9375rem; }
