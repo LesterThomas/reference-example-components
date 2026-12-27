@@ -49,14 +49,14 @@ spec:
           value: "{{.Values.canvasinfo.host}}" 
         - name: CANVAS_INFO_BASEPATH
           value: "{{.Values.canvasinfo.basepath}}" 
-        {{- with include "productcatalog.componentClientEnv" . }}{{ . | trim | nindent 8 }}{{- end }}
-        {{- with include "productcatalog.componentClientMount" . }}{{ . | trim | nindent 8 }}{{- end }}
         {{- if ne (include "productcatalog.authorizationMode" .) "off" }}
         {{- include "productcatalog.authorizationEnv" . | nindent 8 }}
         {{- include "productcatalog.permissionsEnv" . | nindent 8 }}
         - name: INTERNAL_LISTENER_URL
           value: http://{{.Release.Name}}-{{.Values.component.name}}-sm:4000/listener
         {{- end }}
+        {{- with include "productcatalog.componentClientEnv" . }}{{ . | trim | nindent 8 }}{{- end }}
+        {{- with include "productcatalog.componentClientMount" . }}{{ . | trim | nindent 8 }}{{- end }}
         imagePullPolicy: Always
         ports:
         - name: {{.Release.Name}}-pcapi4

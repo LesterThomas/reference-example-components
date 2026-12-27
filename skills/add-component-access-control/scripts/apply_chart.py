@@ -62,7 +62,9 @@ def edit_api(s, chart, name, listener):
         env += ("        - name: INTERNAL_LISTENER_URL\n"
                 "          value: http://{{.Release.Name}}-{{.Values.component.name}}-sm:4000/listener\n")
     env += "        {{- end }}\n"
-    s = replace(s, r"        imagePullPolicy:", lambda m: env + m[0], f"the deployment of {name}: imagePullPolicy after env")
+    # componentClientMount starts volumeMounts, so the variables go before it
+    s = replace(s, r'        (?:\{\{- with include "[\w-]+\.componentClientEnv"|imagePullPolicy:)', lambda m: env + m[0],
+                f"the deployment of {name}: componentClientEnv or imagePullPolicy after env")
     return replace(s, r"(startupProbe:\s*\n\s*httpGet:\s*\n\s*path: )[^\n]*", lambda m: m[1] + "/healthz",
                    f"the deployment of {name}: startupProbe.httpGet.path")
 

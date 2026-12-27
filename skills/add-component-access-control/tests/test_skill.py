@@ -188,6 +188,10 @@ class Chart(Base):
             run(HELM, "lint", str(chart), *KEYS, "--set", f"security.authorization.mode={mode}")
         docs = [d for d in yaml.safe_load_all(self.render(chart, "enforce")) if d]
         self.assertFalse([d for d in docs if d["kind"] == "Job"])
+        # Kubernetes refuses a variable that ends up under volumeMounts. Helm does not notice it
+        containers = [c for d in docs if d["kind"] == "Deployment" for c in d["spec"]["template"]["spec"]["containers"]]
+        self.assertEqual({key for c in containers for mount in c.get("volumeMounts", []) for key in mount} - {"name", "mountPath", "readOnly"}, set())
+        self.assertTrue(any("AUTHORIZATION_MODE" in [e["name"] for e in c.get("env", [])] and c.get("volumeMounts") for c in containers))
         self.assertEqual({d["spec"]["type"] for d in docs if d["kind"] == "Service"}, {"ClusterIP"})
         roles = next(d for d in docs if d["kind"] == "Component")["spec"]["securityFunction"]["componentRole"]
         self.assertEqual([r["name"] for r in roles], ["canvasRole", "permissionsAdministrator"])

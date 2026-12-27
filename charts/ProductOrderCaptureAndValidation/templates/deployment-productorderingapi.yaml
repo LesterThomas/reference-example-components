@@ -45,14 +45,14 @@ spec:
           value: "{{.Values.canvasinfo.host}}" 
         - name: CANVAS_INFO_BASEPATH
           value: "{{.Values.canvasinfo.basepath}}" 
-        {{- with include "productordercaptureandvalidation.componentClientEnv" . }}{{ . | trim | nindent 8 }}{{- end }}
-        {{- with include "productordercaptureandvalidation.componentClientMount" . }}{{ . | trim | nindent 8 }}{{- end }}
         {{- if ne (include "productordercaptureandvalidation.authorizationMode" .) "off" }}
         {{- include "productordercaptureandvalidation.authorizationEnv" . | nindent 8 }}
         {{- include "productordercaptureandvalidation.permissionsEnv" . | nindent 8 }}
         - name: INTERNAL_LISTENER_URL
           value: http://{{.Release.Name}}-{{.Values.component.name}}-sm:4000/listener
         {{- end }}
+        {{- with include "productordercaptureandvalidation.componentClientEnv" . }}{{ . | trim | nindent 8 }}{{- end }}
+        {{- with include "productordercaptureandvalidation.componentClientMount" . }}{{ . | trim | nindent 8 }}{{- end }}
         imagePullPolicy: Always
         ports:
         - name: {{.Release.Name}}-poapi
