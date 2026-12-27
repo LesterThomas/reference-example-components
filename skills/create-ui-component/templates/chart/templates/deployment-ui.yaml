@@ -1,0 +1,110 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-__COMPONENT__
+  labels:
+    app: {{ .Release.Name }}-__COMPONENT__
+    {{- if .Values.component.enabled }}
+    oda.tmforum.org/componentName: {{ include "__COMPONENT__.componentName" . }}
+    {{- end }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      impl: {{ .Release.Name }}-__COMPONENT__
+  template:
+    metadata:
+      labels:
+        app: {{ .Release.Name }}-__COMPONENT__
+        impl: {{ .Release.Name }}-__COMPONENT__
+      {{- with .Values.podAnnotations }}
+      annotations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: __COMPONENT__
+        image: {{ .Values.image }}
+        env:
+        {{- if .Values.component.enabled }}
+        - name: COMPONENT_NAME
+          value: {{ include "__COMPONENT__.componentName" . }}
+        - name: CANVAS_INFO_URL
+          value: {{ .Values.canvas.infoUrl | quote }}
+        {{- with .Values.canvas.localGatewayUrl }}
+        - name: LOCAL_GATEWAY_URL
+          value: {{ . | quote }}
+        {{- end }}
+        {{- else }}
+        - name: UPSTREAMS
+          value: {{ include "__COMPONENT__.upstreams" . | quote }}
+        {{- end }}
+        {{- if include "__COMPONENT__.usesExposedUI" . }}
+        {{- $secret := printf "%s-oidc" (include "__COMPONENT__.exposedUIName" .) }}
+        {{- range $variable, $key := dict "OIDC_ISSUER" "issuer" "OIDC_INTERNAL_URL" "internal-issuer" "OIDC_CLIENT_ID" "client-id" "OIDC_CLIENT_SECRET" "client-secret" "PUBLIC_URL" "public-url" }}
+        - name: {{ $variable }}
+          valueFrom:
+            secretKeyRef:
+              name: {{ $secret }}
+              key: {{ $key }}
+        {{- end }}
+        {{- else if .Values.signIn.issuer }}
+        - name: OIDC_ISSUER
+          value: {{ .Values.signIn.issuer | quote }}
+        {{- with .Values.signIn.internalUrl }}
+        - name: OIDC_INTERNAL_URL
+          value: {{ . | quote }}
+        {{- end }}
+        - name: OIDC_CLIENT_ID
+          value: {{ .Values.signIn.clientId | quote }}
+        {{- with .Values.signIn.clientSecretName }}
+        - name: OIDC_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: {{ . }}
+              key: client-secret
+        {{- end }}
+        - name: PUBLIC_URL
+          value: {{ required "signIn.publicUrl is required" .Values.signIn.publicUrl | quote }}
+        {{- end }}
+        {{- with include "__COMPONENT__.basePath" . }}
+        - name: BASE_PATH
+          value: {{ . | quote }}
+        {{- end }}
+        {{- if and .Values.component.enabled .Values.security.userRole }}
+        - name: REQUIRED_ROLE
+          value: {{ .Values.security.userRole | quote }}
+        {{- end }}
+        - name: METRICS_PORT
+          value: {{ .Values.metrics.port | quote }}
+        - name: METRICS_PATH
+          value: {{ include "__COMPONENT__.metricsPath" . }}
+        {{- if .Values.tracing.enabled }}
+        - name: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
+          value: {{ .Values.tracing.url | quote }}
+        {{- end }}
+        ports:
+        - name: http
+          containerPort: 8080
+        - name: metrics
+          containerPort: {{ .Values.metrics.port }}
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          periodSeconds: 30
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+        resources: {{- toYaml .Values.resources | nindent 10 }}

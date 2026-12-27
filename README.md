@@ -38,11 +38,12 @@ To uninstall the chart:
 
 ## User interfaces
 
-A user interface is a solution component: an ODA Component that TM Forum has no specification for. Each one is installed next to the component it works with, and declares that component's APIs as dependent APIs.
+A user interface is a solution component: an ODA Component that TM Forum has no specification for. Each one is installed next to the components it works with, and declares their APIs as dependent APIs. The [`create-ui-component`](skills/create-ui-component/SKILL.md) skill creates one for the components and APIs that you choose.
 
 | User interface | Chart name | Chart | Source |
 |----------------|------------|-------|--------|
 | Service Catalog UI, for TMFC006 Service Catalog Management | `servicecatalogui` | [charts/ServiceCatalogUI](charts/ServiceCatalogUI/) | [source/ServiceCatalogUI](source/ServiceCatalogUI/) |
+| Inventory UI, for TMFC005 Product Inventory, TMFC008 Service Inventory | `inventoryui` | [charts/InventoryUI](charts/InventoryUI/) | [source/InventoryUI](source/InventoryUI/) |
 
 
 ## Optional Features
