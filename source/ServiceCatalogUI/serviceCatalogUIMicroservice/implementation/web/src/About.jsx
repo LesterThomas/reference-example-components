@@ -125,7 +125,7 @@ function Topic({ topic, goTo, onClose }) {
       {operations && <p><strong>What the API allows:</strong> {operations.join(', ').toLowerCase()}</p>}
       {diagram && (
         <figure>
-          <a href={diagram.src} target="_blank" rel="noreferrer"><img src={diagram.src} alt={diagram.alt} width="1267" height="706" /></a>
+          <a href={diagram.src} target="_blank" rel="noreferrer"><img src={diagram.src} alt={diagram.alt} width="1423" height="706" /></a>
           <figcaption>{diagram.caption} <a href={diagram.src} target="_blank" rel="noreferrer">Open the diagram in a new tab</a></figcaption>
         </figure>
       )}
