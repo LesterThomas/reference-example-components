@@ -9,7 +9,7 @@ The test data models a Vodafone RedBrand scenario with three customer product or
 | File | Purpose |
 |------|---------|
 | `RetailandWholesale.postman_collection.json` | Creates 3 product orders and the RedBrand PermissionSpecificationSet |
-| `RetailandWholesale_Cleanup.postman_collection.json` | Deletes all product orders and PermissionSpecificationSets (except `canvasRole`) |
+| `RetailandWholesale_Cleanup.postman_collection.json` | Deletes **every** product order in the component, and the RedBrand PermissionSpecificationSet |
 
 ## Data Created
 
@@ -21,22 +21,29 @@ The test data models a Vodafone RedBrand scenario with three customer product or
 | Fibre 900 Pro + Unlimited Lite Bundle | Fibre 900 Pro Broadband (×1), Unlimited Lite SIM Only 12-month (×1) |
 | Pay As You Go Starter | Pay As You Go Starter (×3) |
 
+Every order is owned by `Vodafone` (`relatedParty.id` = `vodafone`), like the RedBrand catalog that its offerings come from. The component creates a product with the same owner in the Product Inventory for each order item.
+
 ### Permission Specification Sets
 
 #### RedBrand PermissionSpecificationSet
-| Permission | Function | Action |
-|-----------|----------|--------|
-| `RedBrand:read` | productOrder | Read |
-| `RedBrand:write` | productOrder | ReadWrite |
+Gives the role `RedBrand` `ReadWrite` access, which includes reading, to what one organization owns:
+
+| Function | Organization (`organizationId`) |
+|---|---|
+| `ProductOrder` | `vodafone` |
+| `CancelProductOrder` | `vodafone` |
+
+The rules are under [role-based access](../../README.md#role-based-access). The set has an effect only when the component checks tokens, and for users who have the role `RedBrand` on this component's Keycloak client. The Product Catalog has its own client, with its own `RedBrand` role.
 
 ## Prerequisites
 
 - A running `po1` ProductOrderCaptureAndValidation component instance (see `charts/ProductOrderCaptureAndValidation`)
-- [Newman](https://github.com/postmanlabs/newman) CLI or [Postman](https://www.postman.com/) desktop app
+- The [retail and wholesale data](../../../ProductCatalog/tests/RetailandWholesale/README.md) loaded in the Product Catalog that the component is connected to
+- [Newman](https://github.com/postmanlabs/newman) CLI, version 6 or later, or [Postman](https://www.postman.com/) desktop app
 
 ## Configuration
 
-Both collections use two collection variables:
+Both collections use `baseUrl` and `permBaseUrl`, and the one that loads the data also uses `pc1BaseUrl`:
 
 | Variable | Description | Default |
 |----------|-------------|---------|
@@ -49,11 +56,25 @@ Verify the exposed API URLs with:
 kubectl get exposedapi -n components | grep po1
 ```
 
+### When the components check tokens
+
+With `security.authorization.mode=enforce`, every request needs a token. Folder **0. Get a token** of both collections gets one from Keycloak, and the other requests send it to this component and to the Product Catalog. Without an `administratorPassword` the folder is skipped, so components that do not check tokens need no environment.
+
+Import and select the environment of the Product Catalog's collections, [`LocalCanvas.postman_environment.json`](../../../ProductCatalog/tests/RetailandWholesale/LocalCanvas.postman_environment.json), and fill in the two passwords. [Its README](../../../ProductCatalog/tests/RetailandWholesale/README.md#when-the-component-checks-tokens) describes the variables. The user in `administratorUser` needs:
+
+| On the Keycloak client of | Roles |
+|---|---|
+| Product Order Capture | One whose permission set has `ReadWrite` on `ProductOrder` for all organizations (`*`), and `permissionsAdministrator` |
+| Product Catalog, to load the data | One whose permission set has at least `Read` on `ProductOffering` for `vodafone` or all organizations |
+
+The component also reads the catalog itself, as its own Keycloak client, which [needs a role there](../../README.md#role-based-access). Without it, creating an order answers 422 because the offering is not found.
+
 ## Running with Postman
 
 1. Import the collection file into Postman
 2. Update the collection variables if needed
-3. Open the **Collection Runner** and run all requests in order
+3. If the components check tokens, select the environment with the passwords
+4. Open the **Collection Runner** and run all requests in order
 
 ## Running with Newman
 
@@ -71,8 +92,18 @@ newman run RetailandWholesale.postman_collection.json --env-var baseUrl=https://
 
 ### Clean up
 
+> **Warning:** This deletes every product order in the component, including those that this folder did not create. Of the permission specification sets, it deletes only `RedBrand`, because the others give users their access. The products that the orders created stay in the Product Inventory.
+
 ```bash
 newman run RetailandWholesale_Cleanup.postman_collection.json --env-var baseUrl=https://localhost/po1-productordercaptureandvalidation/tmf-api/productOrderingManagement/v4 --env-var permBaseUrl=https://localhost/po1-productordercaptureandvalidation/rolesAndPermissionsManagement/v5 --insecure
+```
+
+### With a token
+
+Add these options to either command:
+
+```bash
+-e ../../../ProductCatalog/tests/RetailandWholesale/LocalCanvas.postman_environment.json --env-var keycloakAdminPassword=... --env-var administratorPassword=...
 ```
 
 > **Note:** `--insecure` disables SSL certificate verification for self-signed localhost certificates.
