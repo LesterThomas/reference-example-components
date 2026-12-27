@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { AboutLink } from './About.jsx';
 import { reload, useAccess, useList } from './api.js';
-import { RESOURCES, label, titleOf } from './resources.js';
+import { RESOURCES, amountText, label, titleOf } from './resources.js';
 import { paths } from './router.js';
 import { Loading, Problem, formatDate, looksLikeDate } from './ui.jsx';
 
@@ -10,8 +10,8 @@ const STATUS = ['lifecycleStatus', 'status', 'state'];
 
 function summary(value) {
   if (value === undefined || value === null || value === '') return '';
-  if (Array.isArray(value)) return String(value.length);
-  if (typeof value === 'object') return value.name || value.id || '';
+  if (Array.isArray(value)) return (value.length === 1 && summary(value[0])) || String(value.length);
+  if (typeof value === 'object') return value.name || amountText(value) || value.id || '';
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   return looksLikeDate(value) ? formatDate(value) : String(value);
 }

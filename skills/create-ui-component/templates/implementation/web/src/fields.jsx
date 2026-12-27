@@ -48,7 +48,8 @@ function Field({ spec, field, value, onChange, errors, path, self, type, pointsT
       </fieldset>
     );
   }
-  if (field.kind === 'list' && isCharacteristic(plainName(field.item.definitionName))) return <CharacteristicsField {...{ spec, field, title, about, value, onChange, errors, path }} />;
+  const characteristic = field.kind === 'list' && plainName(field.item.definitionName);
+  if (isCharacteristic(characteristic)) return <CharacteristicsField field={{ ...field, item: { ...field.item, definitionName: characteristic } }} {...{ spec, title, about, value, onChange, errors, path }} />;
   if (field.kind === 'list') return <ListField {...{ spec, field, title, about, value, onChange, errors, path, self, type }} />;
 
   // A category stores its parent as a plain id, so the schema cannot say what it points to.
@@ -57,12 +58,12 @@ function Field({ spec, field, value, onChange, errors, path, self, type, pointsT
     <Labelled title={title} required={field.required} help={field.help} error={error} about={about} render={(ids) => (
       parent ? <RefPicker ids={ids} target={type} exclude={self} value={value && { id: value }} onChange={(ref) => onChange(ref?.id || '')} />
         : pointsTo ? <RefPicker ids={ids} target={pointsTo} schema={{ properties: { href: {}, name: {} } }} exclude={self} value={value && { id: value }} onChange={onPick} />
-          : <Control ids={ids} field={field} value={value} onChange={onChange} />
+          : <Control ids={ids} field={field} value={value} onChange={onChange} exclude={path === field.name && field.target === type ? self : undefined} />
     )} />
   );
 }
 
-function Control({ ids, field, value, onChange }) {
+function Control({ ids, field, value, onChange, exclude }) {
   const text = { ...ids, value: value ?? '', onChange: (e) => onChange(e.target.value) };
   switch (field.kind) {
     case 'longtext': return <textarea rows={3} {...text} />;
@@ -74,7 +75,7 @@ function Control({ ids, field, value, onChange }) {
       <select {...ids} value={value === undefined ? '' : String(value)} onChange={(e) => onChange(e.target.value === '' ? undefined : e.target.value === 'true')}>
         <option value="">Not set</option><option value="true">Yes</option><option value="false">No</option>
       </select>);
-    case 'ref': return <RefPicker ids={ids} target={field.target} schema={field.schema} value={value} onChange={onChange} />;
+    case 'ref': return <RefPicker ids={ids} target={field.target} schema={field.schema} value={value} onChange={onChange} exclude={exclude} />;
     case 'any': return <AnyInput ids={ids} value={value} onChange={onChange} />;
     default: return field.name === 'lifecycleStatus' ? (
       <><input list="lifecycle" {...text} /><datalist id="lifecycle">{LIFECYCLE.map((s) => <option key={s} value={s} />)}</datalist></>
