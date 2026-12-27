@@ -1,0 +1,55 @@
+# The chart
+
+`apply_chart.py` makes these edits. `--api` takes the end of each deployment's `impl` label. Name first
+the API on which the initialization Job registers the metrics listener.
+
+| Part | Change |
+|---|---|
+| `values.yaml` | `security.authorization`: `mode` (`off`), `issuer`, `jwksUrl`, `clientId`, `audience`, `administratorRole` |
+| `_authorization.tpl` | Checks those values, and gives the environment variables |
+| API deployments | `AUTHORIZATION_*`, `INTERNAL_LISTENER_URL` on the first, and a probe on `/healthz` |
+| TMF672 deployment and Service | `INTERNAL_PORT` 8081, and a `-permissionspecapi-internal` Service for it |
+| NetworkPolicy | Only the named APIs can reach port 8081 |
+| Services | `NodePort` becomes `ClusterIP` with `enforce`, because a NodePort goes around the gateway |
+| Initialization Jobs | Left out with `enforce`, because they send no token. The Component declares their roles in `componentRole` |
+
+## By hand, after the script
+
+- **TMF672 image.** `permissionspec.image` must be a build that checks tokens: `lesterthomas/permissionspecapi:1.0.3`,
+  or a build of the same source or later from the organization that the chart uses. An older image
+  ignores the settings: it has no internal port, so the pod does not start in `log` or `enforce`.
+- **Images and versions.** Raise the version of each changed API image in `dockerbuild-config.yaml`, in
+  `image` and in `versionLabel`, and the version in `Chart.yaml`. The API images must be published before
+  the chart is installed, because the older ones have no `/healthz`.
+- **Other Jobs.** A Job that calls an API, for example to load data, has no token with `enforce`. Leave it
+  out, or run it before.
+- **An existing `componentRole`.** Add the Canvas role and the administrator role to it for `enforce`, and keep the others.
+- **MCP server.** It must pass on the caller's token (`source.md`).
+- **README.** Copy the sections "Role-based access" and "What is not protected yet" from
+  `charts/ServiceCatalogManagement/README.md`, and the rules from `source/ServiceCatalogManagement/README.md`.
+  Change the resources, and list the APIs that check no token.
+- **Architecture diagram**, if the component has one.
+
+## Check
+
+```bash
+for mode in off log enforce; do
+  helm lint charts/<C> --set security.authorization.mode=$mode \
+    --set security.authorization.issuer=http://keycloak/realms/odari --set security.authorization.jwksUrl=http://keycloak/certs
+done
+```
+
+Compare `helm template` before and after with the defaults: only the startup probes, and what you
+changed by hand, may differ. `log` or `enforce` without an issuer, or with `permissionspec.enabled=false`,
+must fail.
+
+## What stays unprotected
+
+Tell the user, and write it in the README. `enforce` alone is not enough where callers inside the cluster are not trusted:
+
+- Port 8081 needs no token. It can only read permission sets. The NetworkPolicy guards it only if the
+  cluster's network applies NetworkPolicies, and Docker Desktop's does not.
+- MongoDB has no password, so anything in the cluster can read it.
+- Anyone who can reach the TMF672 API can register a listener, because the Canvas does so without a
+  token. Listeners learn which role changed, and not what it may do.
+- Every API of the component that was not named.

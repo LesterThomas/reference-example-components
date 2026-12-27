@@ -1,0 +1,203 @@
+"""Tests of add-component-access-control.
+
+    cd skills/add-component-access-control && python -B -m unittest discover -s tests
+
+- Service Catalog as it was before access control, plus the scripts, passes today's
+  authorization.test.js and the bundled access test, and gives today's chart.
+- Party Management, plus the scripts and a simple rule, passes the bundled access test.
+- The scripts refuse what they cannot do safely, and change nothing on a second run.
+
+Needs git history, PyYAML, node 18+, npm and a MongoDB (MONGODB_HOST, MONGODB_PORT) for the API
+tests, and helm (or HELM) for the chart tests. Tests whose tools are missing are skipped.
+"""
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import yaml
+
+HERE = Path(__file__).resolve().parent
+SKILL = HERE.parent
+REPO = SKILL.parent.parent
+sys.path.insert(0, str(SKILL / "scripts"))
+import apply_access  # noqa: E402
+import apply_chart  # noqa: E402
+
+BEFORE = "ea9370e"  # the last commit in which Service Catalog had no access control
+HELM = os.environ.get("HELM") or shutil.which("helm")
+CATALOG = "source/ServiceCatalogManagement"
+CATALOG_SERVICES = ("serviceCatalogMicroservice", "serviceQualityManagementMicroservice")
+KEYS = ["--set", "security.authorization.issuer=http://k/realms/o", "--set", "security.authorization.jwksUrl=http://k/certs"]
+
+
+def run(*cmd, cwd=REPO, ok=True):
+    r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=300)
+    if ok and r.returncode:
+        raise AssertionError(f"{cmd} failed\n{r.stdout[-6000:]}\n{r.stderr[-3000:]}")
+    return r
+
+
+def has_mongo():
+    try:
+        socket.create_connection((os.environ.get("MONGODB_HOST", "127.0.0.1"), int(os.environ.get("MONGODB_PORT", 27017))), 2).close()
+        return True
+    except OSError:
+        return False
+
+
+HISTORY = run("git", "cat-file", "-e", f"{BEFORE}^{{commit}}", ok=False).returncode == 0
+NODE = bool(shutil.which("node") and shutil.which("npm") and has_mongo())
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+
+    def checkout(self, *paths, commit="HEAD"):
+        tar = subprocess.run(["git", "archive", commit, *paths], cwd=REPO, check=True, capture_output=True).stdout
+        subprocess.run(["tar", "x", "-C", str(self.tmp)], input=tar, check=True)
+        return self.tmp
+
+    def node_test(self, folder, *files):
+        r = run("node", "--test", "--test-reporter=tap", *files, cwd=folder)
+        self.assertRegex(r.stdout, r"# fail 0")
+        self.assertNotRegex(r.stdout, r"# pass 0\n")
+
+
+class Templates(Base):
+    def test_same_as_service_catalog(self):
+        """The copies follow the worked example. These two are generic here, and specific there."""
+        for f in (SKILL / "templates" / "utils").iterdir():
+            if f.name in ("organizationScope.js", "rolePermissions.js"):
+                continue
+            for service in CATALOG_SERVICES:
+                self.assertEqual(f.read_text(), (REPO / CATALOG / service / "implementation/utils" / f.name).read_text(), f"{service} {f.name}")
+
+
+@unittest.skipUnless(HISTORY and NODE, "needs git history, node, npm and MongoDB")
+class ServiceCatalog(Base):
+    def test_passes_the_component_and_the_bundled_access_tests(self):
+        self.checkout(CATALOG, commit=BEFORE)
+        for service in CATALOG_SERVICES:
+            target = self.tmp / CATALOG / service / "implementation"
+            apply_access.apply(target, HERE / "tmf633/ownership.js")
+            run("npm", "install", "--no-audit", "--no-fund", cwd=target)
+        tests = self.tmp / CATALOG / "tests"
+        shutil.copy(REPO / CATALOG / "tests/authorization.test.js", tests)
+        shutil.copy(SKILL / "templates/tests/access.test.js", tests)
+        shutil.copy(HERE / "tmf633/access.test.config.json", tests)
+        self.node_test(tests, "authorization.test.js", "access.test.js")
+
+
+class PartyManagement(Base):
+    SERVICE = "source/PartyManagement/partyManagementMicroservice/implementation"
+
+    def setUp(self):
+        super().setUp()
+        self.service = self.checkout("source/PartyManagement") / self.SERVICE
+
+    def test_dry_run_and_second_run_change_nothing(self):
+        before = {f: f.read_bytes() for f in self.service.rglob("*") if f.is_file()}
+        changed, _ = apply_access.apply(self.service, HERE / "tmf632/ownership.js", dry_run=True)
+        self.assertIn("index.js", changed)
+        self.assertEqual(before, {f: f.read_bytes() for f in self.service.rglob("*") if f.is_file()})
+        apply_access.apply(self.service, HERE / "tmf632/ownership.js")
+        self.assertEqual(apply_access.apply(self.service, HERE / "tmf632/ownership.js"), ([], []))
+        self.assertEqual(apply_access.apply(self.service), ([], []), "keeps the ownership.js that is there")
+
+    @unittest.skipUnless(shutil.which("node"), "needs node")
+    def test_a_draft_or_contradicting_ownership_stops_the_service(self):
+        apply_access.apply(self.service)
+        draft = (self.service / "utils/ownership.js").read_text()
+        self.assertIn("// Individual: has relatedParty", draft)
+        load = lambda: run("node", "-e", "require('./utils/organizationScope')", cwd=self.service, ok=False).stderr
+        self.assertIn("ownership.js is not filled in", load())
+        for rules, message in (
+            ("{ A: {} }", "needs root, owner or parents"),
+            ("{ A: { root: true, references: { b: 'B' } } }", "which is not listed"),
+            ("{ A: { root: true }, B: { parents: [{ type: 'A', listedIn: 'b' }] } }", "A.references needs b: B"),
+        ):
+            (self.service / "utils/ownership.js").write_text(f"module.exports = {{ OWNERSHIP: {rules}, OWNER_ROLE: 'Owner' }};")
+            self.assertIn(message, load())
+
+    @unittest.skipUnless(NODE, "needs node, npm and MongoDB")
+    def test_passes_the_bundled_access_test(self):
+        apply_access.apply(self.service, HERE / "tmf632/ownership.js")
+        run("npm", "install", "--no-audit", "--no-fund", cwd=self.service)
+        tests = self.tmp / "source/PartyManagement/tests"
+        shutil.copytree(SKILL / "templates/tests", tests)
+        shutil.copy(HERE / "tmf632/access.test.config.json", tests)
+        self.node_test(tests, "access.test.js")
+
+    def refused(self, message):
+        before = {f: f.read_bytes() for f in self.service.rglob("*") if f.is_file()}
+        with self.assertRaisesRegex(apply_access.CannotApply, message):
+            apply_access.apply(self.service)
+        self.assertEqual(before, {f: f.read_bytes() for f in self.service.rglob("*") if f.is_file()})
+
+    def test_refuses_what_needs_a_person(self):
+        index, individual = self.service / "index.js", self.service / "service/IndividualService.js"
+        texts = {f: f.read_text() for f in (index, individual)}
+        individual.write_text(texts[individual] + "\nexports.updateIndividual = function(req, res, next) {\n  x();\n};\n")
+        self.refused("PUT")
+        individual.write_text(texts[individual])
+        index.write_text(texts[index].replace("app.use(middleware.swaggerMetadata());", ""))
+        self.refused("index.js: .*swaggerMetadata")
+        index.write_text(texts[index])
+        (self.service / "utils/compatStorage.js").write_text("")
+        self.refused("merged by hand")
+        (self.service / "utils/compatStorage.js").unlink()
+        for f in (self.service / "service").glob("*.js"):
+            f.write_text(f.read_text().replace("notificationUtils.register(", "other("))
+        self.refused("notificationUtils.register")
+
+
+@unittest.skipUnless(HELM, "needs helm")
+class Chart(Base):
+    def render(self, chart, mode, *more, ok=True):
+        r = run(HELM, "template", "r1", str(chart), *KEYS, "--set", f"security.authorization.mode={mode}", *more, ok=ok)
+        return r if not ok else re.sub(r"(?m)^\s*#.*\n", "", r.stdout)
+
+    @unittest.skipUnless(HISTORY, "needs git history")
+    def test_service_catalog_gives_the_chart_of_today(self):
+        chart = self.checkout("charts/ServiceCatalogManagement", commit=BEFORE) / "charts/ServiceCatalogManagement"
+        apply_chart.apply(chart, ["svcatapi", "svcqualapi"])
+        images = lambda s: re.sub(r"(?m)^(\s+(?:image|version): ).*", r"\1x", s)
+        for mode in ("off", "log", "enforce"):
+            self.assertEqual(images(self.render(chart, mode)), images(self.render(REPO / "charts/ServiceCatalogManagement", mode)), mode)
+
+    def test_party_management(self):
+        chart = self.checkout("charts/PartyManagement") / "charts/PartyManagement"
+        before = self.render(chart, "off").splitlines()
+        self.assertEqual(apply_chart.apply(chart, ["partymanagementapi"], dry_run=True)[0], apply_chart.apply(chart, ["partymanagementapi"])[0])
+        self.assertEqual(apply_chart.apply(chart, ["partymanagementapi"])[0], [], "second run")
+
+        after = self.render(chart, "off").splitlines()
+        self.assertEqual([b.strip() for a, b in zip(before, after, strict=True) if a != b], ["path: /healthz"])
+        for mode in ("off", "log", "enforce"):
+            run(HELM, "lint", str(chart), *KEYS, "--set", f"security.authorization.mode={mode}")
+        docs = [d for d in yaml.safe_load_all(self.render(chart, "enforce")) if d]
+        self.assertFalse([d for d in docs if d["kind"] == "Job"])
+        self.assertEqual({d["spec"]["type"] for d in docs if d["kind"] == "Service"}, {"ClusterIP"})
+        roles = next(d for d in docs if d["kind"] == "Component")["spec"]["securityFunction"]["componentRole"]
+        self.assertEqual([r["name"] for r in roles], ["canvasRole", "permissionsAdministrator"])
+
+        for more in (["--set", "permissionspec.enabled=false"], ["--set", "security.authorization.issuer="], ["--set", "security.authorization.mode=on"]):
+            self.assertNotEqual(self.render(chart, "enforce", *more, ok=False).returncode, 0, more)
+
+    def test_refuses_a_name_that_is_not_there(self):
+        chart = self.checkout("charts/PartyManagement") / "charts/PartyManagement"
+        with self.assertRaisesRegex(apply_chart.CannotApply, "found 0 files"):
+            apply_chart.apply(chart, ["individualapi"])
+        self.assertFalse((chart / "templates/_authorization.tpl").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
