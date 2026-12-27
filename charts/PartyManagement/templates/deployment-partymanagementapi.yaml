@@ -16,6 +16,7 @@ spec:
         impl: {{.Release.Name}}-partymanagementapi
         version: {{.Values.api.versionLabel}}
     spec:
+      {{- with include "partymanagement.componentClientVolume" . }}{{ . | trim | nindent 6 }}{{- end }}
       containers:
       - name: {{.Release.Name}}-partymanagementapi
         image: {{.Values.api.image}}
@@ -42,6 +43,8 @@ spec:
           value: "{{.Values.canvasinfo.host}}"
         - name: CANVAS_INFO_BASEPATH
           value: "{{.Values.canvasinfo.basepath}}"
+        {{- with include "partymanagement.componentClientEnv" . }}{{ . | trim | nindent 8 }}{{- end }}
+        {{- with include "partymanagement.componentClientMount" . }}{{ . | trim | nindent 8 }}{{- end }}
         imagePullPolicy: Always
         ports:
         - name: pmapi

@@ -1,6 +1,7 @@
 'use strict';
 
 const {createTokenValidator} = require('./accessToken');
+const componentClient = require('./componentClient');
 const {createRoleLookup, ALL_ORGANIZATIONS} = require('./rolePermissions');
 const scope = require('./organizationScope');
 const {getResponseType} = require('./swaggerUtils');
@@ -42,7 +43,7 @@ const LISTENER_PATH = /^\/listener\//;
 async function identify(req) {
   const caller = await validateToken(req.headers.authorization);
   req.caller = caller;
-  return { caller, grants: await grantsFor(caller.roles) };
+  return { caller, grants: await grantsFor(caller.roles, req.headers.authorization) };
 }
 
 const actionOf = method => method.toUpperCase() === 'GET' ? 'Read' : 'ReadWrite';
@@ -166,7 +167,8 @@ function subscriberOf(req) {
 
 /**
  * The listeners that may receive an event about the resource, each with the resource as that
- * listener may see it. The roles are looked up for every event, so a changed permission applies.
+ * listener may see it. The roles are looked up for the event, with the component's own token, so a
+ * changed permission applies within seconds.
  * @returns {Array} of { client, doc }
  */
 async function recipients(db, clients, type, doc) {
@@ -178,9 +180,11 @@ async function recipients(db, clients, type, doc) {
   }
   const limitedType = scope.RESOURCES.includes(type);
   const claims = limitedType ? await scope.claimsOn(db, type, doc) : [];
-  for (const client of clients.filter(c => c._access)) {
+  const listeners = clients.filter(c => c._access);
+  for (const client of listeners) {
     try {
-      const organizations = (await grantsFor(client._access.roles)).organizations(type, 'Read');
+      const grants = await grantsFor(client._access.roles, await componentClient.authorization());
+      const organizations = grants.organizations(type, 'Read');
       if (!organizations) continue;
       if (organizations === ALL_ORGANIZATIONS) {
         result.push({ client, doc });

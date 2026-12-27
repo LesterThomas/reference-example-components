@@ -82,12 +82,23 @@ To try this out with ready-made roles, users and catalogs, use the [access contr
 
 With `mode=enforce`, the chart also makes its Services `ClusterIP` instead of `NodePort`, because a NodePort lets callers go around the gateway and reach MongoDB directly.
 
+**Events.** A listener receives only the events that the roles of whoever registered it may read. The component looks these roles up for each event, with a token of its own Keycloak client, as [Calling other components](#calling-other-components) describes. Until the Canvas's credentials operator has created the Secret, registered listeners receive nothing. Requests and the component's own metrics do not depend on it.
+
 **What is not protected yet.** Do not rely on `enforce` alone where callers are not trusted:
 
-* The Service Catalog and Service Quality Management APIs read all permission sets on an internal port that needs no token and cannot change them. The chart's NetworkPolicy lets only those two reach the port, but Kubernetes ignores the policy if the cluster's network does not support NetworkPolicies. Anything inside such a cluster can then read the sets.
 * Anyone who can reach the TMF672 API can register a listener, because the Canvas does so without a token. Listeners learn which role changed, but not what it may do.
 * The TMF701 Process Flow Management API, which is off by default, does not check tokens.
-* MongoDB has no password, so anything inside the cluster can read it.
+* MongoDB has no password, so anything inside the cluster can read it, including the permission sets.
+
+### Calling other components
+
+The component calls the APIs that it depends on as itself, and not as the person whose request it is handling. The Canvas creates a Keycloak client for every component, and its [credentials operator](https://github.com/tmforum-oda/oda-canvas/tree/main/source/operators/TMFOP004-Credentials-Management) writes that client's id and secret to the Secret `<release name>-<component name>-secret`. The component signs in with them, and adds the token to its calls.
+
+1. Install the credentials operator. It has its own Helm chart.
+2. With `security.authorization` set, there is nothing to configure: the token endpoint is next to `jwksUrl`. Otherwise set `security.componentClient.tokenUrl` to Keycloak's token endpoint, as the pods reach it: `http://<keycloak service>:<port>/realms/<realm>/protocol/openid-connect/token`. Use the same address as the `jwksUrl` of the component that it calls, because Keycloak names that address as the issuer of the token.
+3. In Keycloak, give the service account of this component's client a role on the client of the component that it calls. That role needs a permission set in the other component. With the Canvas's Keycloak-based dependency operator, giving the role also connects the two components.
+
+The other component decides what this component may do, and does not see who the person is, so this component must check what the person may ask for. Without a token endpoint or the Secret, calls have no token, and a component that checks tokens refuses them. The Secret can be created later: the pods do not need a restart.
 
 ## Microservices
 
@@ -142,22 +153,24 @@ helm install r1 .\servicecatalogmanagement --set permissionspec.enabled=false -n
 |---|---|---|
 | `mongodb.port` | `27017` | Port for the MongoDB instance (host derived from release name) |
 | `mongodb.database` | `tmf` | Database name |
-| `svcatapi.image` | `lesterthomas/servicecatalogapi:1.0.4` | Docker image for the Service Catalog API microservice |
+| `svcatapi.image` | `lesterthomas/servicecatalogapi:1.0.5` | Docker image for the Service Catalog API microservice |
 | `svcatapi.otlp.console.enabled` | `false` | Log OpenTelemetry traces to console |
 | `svcatapi.otlp.protobuffCollector.enabled` | `true` | Send OpenTelemetry traces to the OTLP collector |
 | `svcatapi.otlp.protobuffCollector.url` | `http://observability-opentelemetry-collector...` | OTLP collector endpoint URL |
-| `svcqualapi.image` | `lesterthomas/servicequalityapi:1.0.2` | Docker image for the Service Quality Management API microservice |
+| `svcqualapi.image` | `lesterthomas/servicequalityapi:1.0.3` | Docker image for the Service Quality Management API microservice |
 | `processflow.enabled` | `false` | Deploy the TMF701 Process Flow Management API microservice |
-| `processflow.image` | `lesterthomas/processflowapi:1.0.1` | Docker image for the Process Flow API microservice |
+| `processflow.image` | `lesterthomas/processflowapi:1.0.2` | Docker image for the Process Flow API microservice |
 | `component.MCPServer.enabled` | `true` | Deploy the MCP server for AI agent access to the Service Catalog API |
 | `mcp.image` | `lesterthomas/servicecatalogmcp:1.0.2` | Docker image for the MCP server microservice |
 | `metrics.image` | `lesterthomas/servicecatalogmetrics:1.0.1` | Docker image for the open metrics microservice |
 | `permissionspec.enabled` | `true` | Use TMF672 PermissionSpecificationSet API (set `false` for TMF669 PartyRole) |
-| `permissionspec.image` | `lesterthomas/permissionspecapi:1.0.3` | Docker image for the TMF672 role management microservice |
+| `permissionspec.image` | `lesterthomas/permissionspecapi:1.0.4` | Docker image for the TMF672 role management microservice |
 | `security.authorization.mode` | `off` | Role-based access: `off`, `log` or `enforce` |
-| `security.authorization.issuer` | empty | Accepted `iss` claim of the tokens. Separate several with commas |
+| `security.authorization.issuer` | empty | Accepted `iss` claim of the tokens. Separate several with commas. The issuer at the address of `jwksUrl` is accepted too, with and without its port, for tokens of other components |
 | `security.authorization.jwksUrl` | empty | URL of the issuer's public keys, as reached from the cluster |
 | `security.authorization.clientId` | `<release name>-<component name>` | Keycloak client whose roles apply |
 | `security.authorization.audience` | the client id | Value that the `aud` claim must contain |
 | `security.authorization.administratorRole` | `permissionsAdministrator` | The only role that may change the permission sets. It can always read them all |
+| `security.componentClient.tokenUrl` | next to `jwksUrl` | Keycloak's token endpoint, as the pods reach it. Without it, calls to other components have no token |
+| `security.componentClient.secretName` | `<release name>-<component name>-secret` | Secret with `client_id` and `client_secret` of the component's own Keycloak client |
 | `partyrole.image` | `lesterthomas/partyroleapi:1.0.1` | Docker image for the TMF669 role management microservice |

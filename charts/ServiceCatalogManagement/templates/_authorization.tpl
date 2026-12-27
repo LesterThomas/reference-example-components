@@ -27,8 +27,11 @@ The environment variables that tell an API how to check tokens. Empty when the m
 {{- $component := printf "%s-%s" .Release.Name .Values.component.name -}}
 - name: AUTHORIZATION_MODE
   value: {{ $mode | quote }}
+{{- /* Components sign in through the address inside the cluster, which Keycloak then names as the issuer. Istio can leave out its port. The keys are the same */}}
+{{- $internal := trimSuffix "/protocol/openid-connect/certs" .Values.security.authorization.jwksUrl }}
+{{- $issuers := splitList "," (nospace .Values.security.authorization.issuer) }}
 - name: AUTHORIZATION_ISSUER
-  value: {{ .Values.security.authorization.issuer | quote }}
+  value: {{ ternary $issuers (concat $issuers (list $internal (regexReplaceAll "^(https?://[^/:]+):[0-9]+" $internal "${1}"))) (eq $internal .Values.security.authorization.jwksUrl) | uniq | join "," | quote }}
 - name: AUTHORIZATION_JWKS_URL
   value: {{ .Values.security.authorization.jwksUrl | quote }}
 - name: AUTHORIZATION_CLIENT_ID
@@ -44,7 +47,7 @@ Where the TMF633 and TMF657 APIs read what each role may do. Empty when the mode
 {{- define "servicecatalogmanagement.permissionsEnv" -}}
 {{- if ne (include "servicecatalogmanagement.authorizationMode" .) "off" -}}
 - name: AUTHORIZATION_PERMISSIONS_URL
-  value: http://{{ .Release.Name }}-permissionspecapi-internal:8081/{{ .Release.Name }}-{{ .Values.component.name }}/rolesAndPermissionsManagement/v5/permissionSpecificationSet
+  value: http://{{ .Release.Name }}-permissionspecapi:8080/{{ .Release.Name }}-{{ .Values.component.name }}/rolesAndPermissionsManagement/v5/permissionSpecificationSet
 {{- end -}}
 {{- end -}}
 

@@ -42,12 +42,40 @@ component:
     rejectUnauthorizedCertificates: false
 security:
   canvasSystemRole: canvasRole
+  # Role-based access to the APIs of this component. See the README.
+  authorization:
+    # "off", "log" (record what enforcing would do, and refuse nothing) or "enforce"
+    mode: "off"
+    # The "iss" claim of the tokens, for example https://keycloak.example.com/realms/odari.
+    # Separate several values with commas. The issuer at jwksUrl's address, with
+    # and without its port, is accepted too, because other components sign in there.
+    issuer: ""
+    # Where the API can read the issuer's public keys, for example
+    # http://<keycloak service>:<port>/realms/odari/protocol/openid-connect/certs
+    jwksUrl: ""
+    # The Keycloak client whose roles apply. Defaults to <release name>-<component name>.
+    clientId: ""
+    # The value that the "aud" claim must contain. Defaults to clientId.
+    audience: ""
+    # The only role that may change the permission sets in the TMF672 API. It can always read them all
+    administratorRole: permissionsAdministrator
+  # The Keycloak client that the Canvas creates for this component. The component signs in with it to
+  # call other components, which decide what its roles allow
+  componentClient:
+    # Keycloak's token endpoint, as the pods reach it, for example
+    # http://<keycloak service>:<port>/realms/odari/protocol/openid-connect/token.
+    # Without it, calls to other components have no token. Defaults to
+    # authorization.jwksUrl with /token instead of /certs
+    tokenUrl: ""
+    # The Secret with client_id and client_secret, which the Canvas's credentials operator creates.
+    # Defaults to <release name>-<component name>-secret
+    secretName: ""
 mongodb:
   port: 27017
   database: tmf
 api:
-  image: tmforumodacanvas/productorderingapi:1.0.0
-  versionLabel: productorderingapi-1.0.0
+  image: lesterthomas/productorderingapi:1.0.1
+  versionLabel: productorderingapi-1.0.1
   otlp:
     console:
       enabled: false
@@ -65,8 +93,8 @@ partyrole:
   image: tmforumodacanvas/partyroleapi:1.0.0
   versionLabel: partyroleapi-1.0.0
 permissionspec:
-  image: tmforumodacanvas/permissionspecapi:1.0.0
-  versionLabel: permissionspecapi-1.0.0
+  image: lesterthomas/permissionspecapi:1.0.4
+  versionLabel: permissionspecapi-1.0.4
   enabled: true
 canvasinfo:
   host: info.canvas.svc.cluster.local

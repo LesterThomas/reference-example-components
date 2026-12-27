@@ -9,12 +9,12 @@
 service listens to the first one, as the initialization Job registers it; --no-listener leaves
 that out. The chart is one that create-oda-component writes. The script:
 
-1. adds templates/_authorization.tpl and templates/networkpolicy-rolemanagement.yaml, and
-   security.authorization to values.yaml (off by default);
-2. gives the APIs and the TMF672 API their settings, and probes /healthz, which needs no token;
-3. adds the internal, read-only Service of the TMF672 API;
-4. makes every NodePort Service ClusterIP when access is enforced;
-5. leaves out the two initialization Jobs when access is enforced, because they have no token,
+1. adds templates/_authorization.tpl and _component-client.tpl, and security.authorization (off by
+   default) and security.componentClient to values.yaml;
+2. gives the APIs and the TMF672 API their settings, and probes /healthz, which needs no token. The
+   APIs, and others that call other components, get the credentials of the component's own client;
+3. makes every NodePort Service ClusterIP when access is enforced;
+4. leaves out the two initialization Jobs when access is enforced, because they have no token,
    and declares their roles in the Component instead.
 
 If a place for an edit is missing, it says which and changes nothing. A second run changes nothing.
@@ -46,6 +46,8 @@ def edit_values(s):
     if re.search(r"^  authorization:", s, re.M):
         return s
     block = (TEMPLATES / "values-authorization.yaml").read_text(encoding="utf-8")
+    if re.search(r"^  componentClient:", s, re.M):
+        block = block[block.index("  # Role-based access"):]
     return replace(s, r"(?m)^security:[^\n]*\n(?:  [^\n]*\n)*?  canvasSystemRole:[^\n]*\n", lambda m: m[0] + block,
                    "values.yaml: security.canvasSystemRole")
 
@@ -60,13 +62,25 @@ def edit_api(s, chart, name, listener):
         env += ("        - name: INTERNAL_LISTENER_URL\n"
                 "          value: http://{{.Release.Name}}-{{.Values.component.name}}-sm:4000/listener\n")
     env += "        {{- end }}\n"
-    s = replace(s, r"        imagePullPolicy:", lambda m: env + m[0], f"the deployment of {name}: imagePullPolicy after env")
+    # componentClientMount starts volumeMounts, so the variables go before it
+    s = replace(s, r'        (?:\{\{- with include "[\w-]+\.componentClientEnv"|imagePullPolicy:)', lambda m: env + m[0],
+                f"the deployment of {name}: componentClientEnv or imagePullPolicy after env")
     return replace(s, r"(startupProbe:\s*\n\s*httpGet:\s*\n\s*path: )[^\n]*", lambda m: m[1] + "/healthz",
                    f"the deployment of {name}: startupProbe.httpGet.path")
 
 
+def edit_component_client(s, chart, rel):
+    """Mounts the credentials of the component's own Keycloak client."""
+    if "componentClientVolume" in s:
+        return s
+    part = lambda name, indent: f'{{{{- with include "{chart}.{name}" . }}}}{{{{ . | trim | nindent {indent} }}}}{{{{- end }}}}\n'
+    s = replace(s, r"(?m)^ *imagePullPolicy:", lambda m: "        " + part("componentClientEnv", 8) + "        " + part("componentClientMount", 8) + m[0],
+                f"{rel}: imagePullPolicy after env")
+    return replace(s, r"(?m)^      containers:", lambda m: "      " + part("componentClientVolume", 6) + m[0], f"{rel}: containers")
+
+
 def edit_role_deployment(s, chart):
-    if "INTERNAL_PORT" in s:
+    if "authorizationMode" in s:
         return s
     where = "deployment-rolemanagement.yaml: "
     if "permissionspecapi" not in s or not re.search(r"\{\{- if \.Values\.permissionspec\.enabled \}\}", s):
@@ -79,45 +93,10 @@ def edit_role_deployment(s, chart):
         f'        {{{{- include "{chart}.authorizationEnv" . | nindent 8 }}}}\n'
         "        - name: AUTHORIZATION_ADMIN_ROLE\n"
         "          value: {{ .Values.security.authorization.administratorRole | quote }}\n"
-        "        - name: INTERNAL_PORT\n"
-        '          value: "8081"\n'
         "        {{- end }}\n") + m[0], where + "imagePullPolicy after env")
-    first = replace(first, r"          containerPort: 8080\n", lambda m: m[0] + (
-        '        {{- if ne $mode "off" }}\n'
-        "        - name: internal\n"
-        "          containerPort: 8081\n"
-        "        {{- end }}\n"), where + "containerPort: 8080")
-    first = replace(first, r"(startupProbe:\s*\n\s*httpGet:\s*\n\s*path: [^\n]*\n\s*port: )8080",
-                    lambda m: m[1] + '{{ if eq $mode "off" }}8080{{ else }}internal{{ end }}', where + "startupProbe.httpGet.port")
+    first = replace(first, r"(startupProbe:\s*\n\s*httpGet:\s*\n\s*path: )[^\n]*", lambda m: m[1] + "/healthz",
+                    where + "startupProbe.httpGet.path")
     return first + sep + rest
-
-
-def edit_role_service(s, chart):
-    if "permissionspecapi-internal" in s:
-        return s
-    internal = f"""{{{{- if ne (include "{chart}.authorizationMode" .) "off" }}}}
----
-# Lets the component's own APIs read the permission sets without a token. It cannot change them,
-# and it is not one of the component's exposed APIs, so the gateway has no route to it.
-apiVersion: v1
-kind: Service
-metadata:
-  name: {{{{.Release.Name}}}}-permissionspecapi-internal
-  labels:
-    app: {{{{.Release.Name}}}}-{{{{.Values.component.name}}}}
-    oda.tmforum.org/componentName: {{{{.Release.Name}}}}-{{{{.Values.component.name}}}}
-spec:
-  ports:
-  - port: 8081
-    targetPort: internal
-    name: http-{{{{.Release.Name}}}}-permissionspecapi-internal
-  type: ClusterIP
-  selector:
-    impl: {{{{.Release.Name}}}}-permissionspecapi
-{{{{- end }}}}
-"""
-    return replace(s, r"    impl: \{\{\s*\.Release\.Name\s*\}\}-permissionspecapi\n", lambda m: m[0] + internal,
-                   "service-rolemanagement.yaml: the selector of permissionspecapi")
 
 
 def edit_job(s, chart, reason):
@@ -162,11 +141,14 @@ def apply(folder: Path, apis, listener=True, dry_run=False):
         label = re.compile(r"impl: \{\{\s*\.Release\.Name\s*\}\}-" + re.escape(name) + r"\s*$", re.M)
         rel = only(f"the deployment of {name}", [r for r, s in files.items() if re.search(r"^kind: Deployment", s, re.M) and label.search(s)])
         files[rel] = edit_api(files[rel], chart, name, listener and i == 0)
-    for rel, edit in (("templates/deployment-rolemanagement.yaml", edit_role_deployment),
-                      ("templates/service-rolemanagement.yaml", edit_role_service)):
-        if rel not in files:
-            raise CannotApply(f"there is no {rel}")
-        files[rel] = edit(files[rel], chart)
+    for rel, s in list(files.items()):
+        # The named APIs look up the listeners of their events, and the others here call other components
+        if re.search(r"^kind: Deployment", s, re.M) and ("permissionsEnv" in s or "CANVAS_INFO_HOST_PORT" in s):
+            files[rel] = edit_component_client(s, chart, rel)
+    rel = "templates/deployment-rolemanagement.yaml"
+    if rel not in files:
+        raise CannotApply(f"there is no {rel}")
+    files[rel] = edit_role_deployment(files[rel], chart)
     rel = only("the Component", [r for r, s in files.items() if re.search(r"^kind: Component", s, re.M)])
     files[rel] = edit_component(files[rel], chart)
     files["values.yaml"] = edit_values(files["values.yaml"])
@@ -187,13 +169,11 @@ def apply(folder: Path, apis, listener=True, dry_run=False):
     for name in sorted(others - set(apis) - {"permissionspecapi", "partyroleapi", "mongodb", "metricsapi"}):
         notes.append(f"{name} was not named, so it does not check tokens. Say so in the README, or name it")
 
-    selectors = "\n".join("    - podSelector:\n        matchLabels:\n          impl: {{.Release.Name}}-" + a for a in apis)
-    for name in ("_authorization.tpl", "networkpolicy-rolemanagement.yaml"):
-        s = (TEMPLATES / name).read_text(encoding="utf-8").replace("@@CHART@@", chart).replace("    # @@APIS@@", selectors)
-        path = folder / "templates" / name
-        if not path.exists() or name.startswith("network"):
-            files[f"templates/{name}"] = s
-            before[f"templates/{name}"] = path.read_text(encoding="utf-8") if path.exists() else None
+    for name in ("_authorization.tpl", "_component-client.tpl"):
+        rel = f"templates/{name}"
+        if not (folder / rel).exists():
+            files[rel] = (TEMPLATES / name).read_text(encoding="utf-8").replace("@@CHART@@", chart)
+            before[rel] = None
 
     image = re.search(r"(?m)^permissionspec:[^\n]*\n(?:[ #][^\n]*\n)*?  image: (\S+)", files["values.yaml"])
     notes.append(f"the TMF672 image is {image[1] if image else 'not in values.yaml'}. It must be a build that checks tokens (references/chart.md)")
