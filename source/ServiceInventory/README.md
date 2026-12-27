@@ -82,6 +82,7 @@ These files come from `source/ProductCatalog/productCatalogV4Microservice/implem
 | `errorUtils.js` | `TError`, `TErrorEnum`, `sendError` |
 | `writer.js` | HTTP response helpers |
 | `downstreamAPI.js` | Helpers for calling dependent APIs |
+| `componentClient.js` | Signs in as the component's own Keycloak client, and adds the token to calls to other components |
 | `instrumentationUtil.js` | OpenTelemetry instrumentation setup |
 
 ## Role-based access

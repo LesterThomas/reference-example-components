@@ -20,6 +20,7 @@ const { createRequire } = require('node:module');
 const http = require('node:http');
 const net = require('node:net');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..');
@@ -27,10 +28,11 @@ const config = require('./access.test.config.json');
 const COMPONENT = 'test-component';
 const ISSUER = 'http://keycloak.test/realms/odari';
 const CLIENT_SECRET = 'the-secret-of-the-component';
+const temporary = [];
 const mongoHost = process.env.MONGODB_HOST || '127.0.0.1';
 const mongoPort = process.env.MONGODB_PORT || '27017';
 const database = 'access_test_' + process.pid;
-const SHARED = ['accessToken', 'authorization', 'componentToken', 'rolePermissions', 'organizationScope', 'ownership', 'listResource',
+const SHARED = ['accessToken', 'authorization', 'componentClient', 'rolePermissions', 'organizationScope', 'ownership', 'listResource',
   'retrieveResource', 'writeResource', 'notificationUtils', 'entrypoint'];
 
 const children = [], events = [], outputs = [];
@@ -66,7 +68,7 @@ async function start(service, mode) {
       MONGODB_HOST: mongoHost, MONGODB_PORT: mongoPort, MONGODB_DATABASE: database,
       AUTHORIZATION_MODE: mode, AUTHORIZATION_ISSUER: ISSUER, AUTHORIZATION_JWKS_URL: supportUrl + '/certs',
       AUTHORIZATION_PERMISSIONS_URL: supportUrl + '/permissionSpecificationSet',
-      AUTHORIZATION_TOKEN_URL: supportUrl + '/token', AUTHORIZATION_CLIENT_SECRET: CLIENT_SECRET
+      COMPONENT_CLIENT_TOKEN_URL: supportUrl + '/token', COMPONENT_CLIENT_DIR: credentials(CLIENT_SECRET)
     })
   });
   const output = { text: '' };
@@ -98,11 +100,19 @@ async function call(method, url, { roles, bearer, body } = {}) {
   return { status: res.status, headers: res.headers, body: json, text };
 }
 
+// The files of the Secret that the Canvas's credentials operator writes
+function credentials(secret) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'component-client-'));
+  temporary.push(dir);
+  if (secret) for (const [name, value] of Object.entries({ client_id: COMPONENT, client_secret: secret })) fs.writeFileSync(path.join(dir, name), value);
+  return dir;
+}
+
 // Like Keycloak: a token for the component itself, which does not have the component in its audience
 async function signIn(form) {
   const given = Object.fromEntries(new URLSearchParams(form));
   if (given.grant_type !== 'client_credentials' || given.client_id !== COMPONENT || given.client_secret !== CLIENT_SECRET) return [401, {}];
-  const access_token = await token(['permissionsReader'], { audience: 'account', claims: { azp: COMPONENT } });
+  const access_token = await token([], { audience: 'account', claims: { azp: COMPONENT, preferred_username: 'service-account-' + COMPONENT } });
   return [200, { access_token, expires_in: 300 }];
 }
 
@@ -112,7 +122,8 @@ async function readPermissions(req) {
   try {
     const { payload } = await jose.jwtVerify(bearer, keys.publicKey, { issuer: ISSUER });
     const { roles } = payload.resource_access[COMPONENT];
-    return [permissionsStatus, permissionSets.filter(set => roles.includes(set.name) || roles.includes('permissionsReader'))];
+    const isComponent = payload.preferred_username === 'service-account-' + COMPONENT;
+    return [permissionsStatus, permissionSets.filter(set => roles.includes(set.name) || isComponent)];
   } catch (error) {
     return [401, {}];
   }
@@ -180,6 +191,7 @@ before(async () => {
 
 after(async () => {
   children.forEach(child => child.kill());
+  temporary.forEach(dir => fs.rmSync(dir, { recursive: true }));
   if (support) { support.closeAllConnections(); support.close(); }
   if (mongoClient) {
     await mongoClient.db(database).dropDatabase();

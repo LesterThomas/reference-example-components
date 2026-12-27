@@ -27,8 +27,11 @@ The environment variables that tell an API how to check tokens. Empty when the m
 {{- $component := printf "%s-%s" .Release.Name .Values.component.name -}}
 - name: AUTHORIZATION_MODE
   value: {{ $mode | quote }}
+{{- /* Components sign in through the address inside the cluster, which Keycloak then names as the issuer. The keys are the same */}}
+{{- $internal := trimSuffix "/protocol/openid-connect/certs" .Values.security.authorization.jwksUrl }}
+{{- $issuers := splitList "," (nospace .Values.security.authorization.issuer) }}
 - name: AUTHORIZATION_ISSUER
-  value: {{ .Values.security.authorization.issuer | quote }}
+  value: {{ ternary $issuers (append $issuers $internal) (eq $internal .Values.security.authorization.jwksUrl) | uniq | join "," | quote }}
 - name: AUTHORIZATION_JWKS_URL
   value: {{ .Values.security.authorization.jwksUrl | quote }}
 - name: AUTHORIZATION_CLIENT_ID
@@ -45,28 +48,7 @@ Where the TMF633 and TMF657 APIs read what each role may do. Empty when the mode
 {{- if ne (include "servicecatalogmanagement.authorizationMode" .) "off" -}}
 - name: AUTHORIZATION_PERMISSIONS_URL
   value: http://{{ .Release.Name }}-permissionspecapi:8080/{{ .Release.Name }}-{{ .Values.component.name }}/rolesAndPermissionsManagement/v5/permissionSpecificationSet
-# The APIs sign in as the component, to look up what the listeners of their events may see
-- name: AUTHORIZATION_TOKEN_URL
-  value: {{ include "servicecatalogmanagement.tokenUrl" . | quote }}
-- name: AUTHORIZATION_CLIENT_SECRET
-  valueFrom:
-    secretKeyRef:
-      name: {{ .Values.security.authorization.clientSecretName | default (printf "%s-%s-keycloak-client" .Release.Name .Values.component.name) }}
-      key: client-secret
-      optional: true
 {{- end -}}
-{{- end -}}
-
-{{/*
-Keycloak's token endpoint, next to its public keys unless it is set.
-*/}}
-{{- define "servicecatalogmanagement.tokenUrl" -}}
-{{- $auth := .Values.security.authorization -}}
-{{- $url := $auth.tokenUrl | default (regexReplaceAll "/certs/?$" $auth.jwksUrl "/token") -}}
-{{- if and (not $auth.tokenUrl) (eq $url $auth.jwksUrl) -}}
-{{- fail "security.authorization.tokenUrl is required, because jwksUrl does not end in /certs" -}}
-{{- end -}}
-{{- $url -}}
 {{- end -}}
 
 {{/*

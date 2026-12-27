@@ -112,7 +112,8 @@ administrator role, lets people read the sets of their own roles, and has a `/he
 
 The other APIs read the caller's permission sets from it with the caller's own token, so nothing needs a
 port without a token. An event has no such token: whoever registered the listener is not there when
-somebody else changes a resource. For events only, `rolePermissions.js` reads the listener's sets from the
-`PermissionSpecificationSet` collection, so the API and the TMF672 API must share a database, as the
-charts of `create-oda-component` do.
- Do not run the script on it, or on `partyRoleMicroservice`.
+somebody else changes a resource. For events only, `componentClient.js` signs in with the Keycloak client
+that the Canvas creates for the component, and the TMF672 API lets that client's service account read every set.
+
+Calls to other components use the same client. Services made by an older `create-oda-component` call them
+without a token: copy `downstreamAPI.js` from its `templates/source/utils/`.

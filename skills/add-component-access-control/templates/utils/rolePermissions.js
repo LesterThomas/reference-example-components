@@ -80,7 +80,7 @@ const unavailable = () => new TError(TErrorEnum.SERVICE_UNAVAILABLE, 'The permis
 /**
  * Reads the permission sets from the TMF672 API with the caller's own token, because that API lets
  * everyone read the sets of their own roles. For a listener, who is not there when an event is sent,
- * it takes the listener's roles and the component's own token (componentToken.js).
+ * it takes the listener's roles and the component's own token (componentClient.js).
  * @param {string} url - the permissionSpecificationSet collection of the TMF672 API
  * @returns a function that gives the Grants of a caller, from the roles and an Authorization
  * header that may read their sets

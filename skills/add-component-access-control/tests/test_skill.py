@@ -74,6 +74,8 @@ class Base(unittest.TestCase):
 class Templates(Base):
     def test_same_as_service_catalog(self):
         """The copies follow the worked example. These two are generic here, and specific there."""
+        tpl = "templates/_component-client.tpl"
+        self.assertEqual((SKILL / "templates/chart/_component-client.tpl").read_text(), (REPO / "skills/create-oda-component/templates/charts" / tpl).read_text())
         for f in (SKILL / "templates" / "utils").iterdir():
             if f.name in ("organizationScope.js", "rolePermissions.js"):
                 continue
@@ -176,11 +178,11 @@ class Chart(Base):
 
     def test_party_management(self):
         chart = self.checkout("charts/PartyManagement") / "charts/PartyManagement"
-        before = self.render(chart, "off").splitlines()
+        before = self.render(chart, "off", "--set", "security.authorization.jwksUrl=").splitlines()
         self.assertEqual(apply_chart.apply(chart, ["partymanagementapi"], dry_run=True)[0], apply_chart.apply(chart, ["partymanagementapi"])[0])
         self.assertEqual(apply_chart.apply(chart, ["partymanagementapi"])[0], [], "second run")
 
-        after = self.render(chart, "off").splitlines()
+        after = self.render(chart, "off", "--set", "security.authorization.jwksUrl=").splitlines()
         self.assertEqual([b.strip() for a, b in zip(before, after, strict=True) if a != b], ["path: /healthz"] * 2, "the probes of the API and of the TMF672 API")
         for mode in ("off", "log", "enforce"):
             run(HELM, "lint", str(chart), *KEYS, "--set", f"security.authorization.mode={mode}")
@@ -188,7 +190,7 @@ class Chart(Base):
         self.assertFalse([d for d in docs if d["kind"] == "Job"])
         self.assertEqual({d["spec"]["type"] for d in docs if d["kind"] == "Service"}, {"ClusterIP"})
         roles = next(d for d in docs if d["kind"] == "Component")["spec"]["securityFunction"]["componentRole"]
-        self.assertEqual([r["name"] for r in roles], ["canvasRole", "permissionsAdministrator", "permissionsReader"])
+        self.assertEqual([r["name"] for r in roles], ["canvasRole", "permissionsAdministrator"])
 
         for more in (["--set", "permissionspec.enabled=false"], ["--set", "security.authorization.issuer="], ["--set", "security.authorization.mode=on"]):
             self.assertNotEqual(self.render(chart, "enforce", *more, ok=False).returncode, 0, more)

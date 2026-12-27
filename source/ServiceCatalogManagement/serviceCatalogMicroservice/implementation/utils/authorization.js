@@ -1,7 +1,7 @@
 'use strict';
 
 const {createTokenValidator} = require('./accessToken');
-const {createComponentToken} = require('./componentToken');
+const componentClient = require('./componentClient');
 const {createRoleLookup, ALL_ORGANIZATIONS} = require('./rolePermissions');
 const scope = require('./organizationScope');
 const {getResponseType} = require('./swaggerUtils');
@@ -18,7 +18,7 @@ const mode = process.env.AUTHORIZATION_MODE || 'off';
 if (!MODES.includes(mode)) throw new Error('AUTHORIZATION_MODE must be one of ' + MODES.join(', '));
 
 const enforcing = mode === 'enforce';
-let validateToken, grantsFor, componentAuthorization;
+let validateToken, grantsFor;
 
 if (mode !== 'off') {
   const required = name => {
@@ -33,10 +33,6 @@ if (mode !== 'off') {
     clientId
   });
   grantsFor = createRoleLookup(required('AUTHORIZATION_PERMISSIONS_URL'));
-  // Without the secret everything works, except that registered listeners receive no events
-  const clientSecret = process.env.AUTHORIZATION_CLIENT_SECRET;
-  if (!clientSecret) console.log('authorization: AUTHORIZATION_CLIENT_SECRET is not set, so registered listeners receive no events');
-  componentAuthorization = createComponentToken({ tokenUrl: required('AUTHORIZATION_TOKEN_URL'), clientId, clientSecret });
 }
 console.log('authorization: mode is ' + mode);
 
@@ -187,7 +183,7 @@ async function recipients(db, clients, type, doc) {
   const listeners = clients.filter(c => c._access);
   for (const client of listeners) {
     try {
-      const grants = await grantsFor(client._access.roles, await componentAuthorization());
+      const grants = await grantsFor(client._access.roles, await componentClient.authorization());
       const organizations = grants.organizations(type, 'Read');
       if (!organizations) continue;
       if (organizations === ALL_ORGANIZATIONS) {

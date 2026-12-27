@@ -2,6 +2,7 @@
 // Extended downstream API utility supporting multiple named dependencies and POST operations
 const axios = require('axios');
 const https = require('https');
+const componentClient = require('./componentClient');
 const CANVAS_INFO_HOST_PORT = process.env.CANVAS_INFO_HOST_PORT;
 const CANVAS_INFO_BASEPATH = process.env.CANVAS_INFO_BASEPATH;
 const DEPENDENT_APIS_REJECT_UNAUTHORIZED_CERTIFICATES = process.env.DEPENDENT_APIS_REJECT_UNAUTHORIZED_CERTIFICATES === 'true';
@@ -98,7 +99,9 @@ async function listFromDownstreamAPI(dependencyName, resourceType) {
         console.log('utils/downstreamAPI/listFromDownstreamAPI :: getting data from downstream API at ' + downstreamAPIList[downstreamAPI] + resourceType);
         
         try {
-            const apiResponse = await axios.get(downstreamAPIList[downstreamAPI] + resourceType, {
+            const apiResponse = await componentClient.request({
+                method: 'get',
+                url: downstreamAPIList[downstreamAPI] + resourceType,
                 timeout: 1000,
                 httpsAgent: new (https.Agent)({ rejectUnauthorized: DEPENDENT_APIS_REJECT_UNAUTHORIZED_CERTIFICATES })
             })
@@ -125,7 +128,9 @@ async function retrieveFromDownstreamAPI(dependencyName, resourceType, id) {
     for (const downstreamAPI in downstreamAPIList) {
         console.log('utils/downstreamAPI/retrieveFromDownstreamAPI :: getting data from downstream API at ' + downstreamAPIList[downstreamAPI] + resourceType + '/' + id);
         try {
-            const apiResponse = await axios.get(downstreamAPIList[downstreamAPI] + resourceType + '/' + id, {
+            const apiResponse = await componentClient.request({
+                method: 'get',
+                url: downstreamAPIList[downstreamAPI] + resourceType + '/' + id,
                 timeout: 1000,
                 httpsAgent: new (https.Agent)({ rejectUnauthorized: DEPENDENT_APIS_REJECT_UNAUTHORIZED_CERTIFICATES })
             })
@@ -156,7 +161,10 @@ async function createInDownstreamAPI(dependencyName, resourceType, body) {
     for (const downstreamAPI in downstreamAPIList) {
         console.log('utils/downstreamAPI/createInDownstreamAPI :: posting data to downstream API at ' + downstreamAPIList[downstreamAPI] + resourceType);
         try {
-            const apiResponse = await axios.post(downstreamAPIList[downstreamAPI] + resourceType, body, {
+            const apiResponse = await componentClient.request({
+                method: 'post',
+                url: downstreamAPIList[downstreamAPI] + resourceType,
+                data: body,
                 timeout: 5000,
                 httpsAgent: new (https.Agent)({ rejectUnauthorized: DEPENDENT_APIS_REJECT_UNAUTHORIZED_CERTIFICATES }),
                 headers: { 'Content-Type': 'application/json' }

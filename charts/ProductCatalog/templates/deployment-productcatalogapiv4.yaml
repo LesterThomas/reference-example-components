@@ -16,6 +16,7 @@ spec:
         impl: {{.Release.Name}}-prodcatapiv4
         version: {{.Values.api.versionLabel}}
     spec:
+      {{- with include "productcatalog.componentClientVolume" . }}{{ . | trim | nindent 6 }}{{- end }}
       containers:
       - name: {{.Release.Name}}-prodcatapiv4
         image: {{.Values.api.image}}
@@ -48,6 +49,8 @@ spec:
           value: "{{.Values.canvasinfo.host}}" 
         - name: CANVAS_INFO_BASEPATH
           value: "{{.Values.canvasinfo.basepath}}" 
+        {{- with include "productcatalog.componentClientEnv" . }}{{ . | trim | nindent 8 }}{{- end }}
+        {{- with include "productcatalog.componentClientMount" . }}{{ . | trim | nindent 8 }}{{- end }}
         imagePullPolicy: Always
         ports:
         - name: {{.Release.Name}}-pcapi4

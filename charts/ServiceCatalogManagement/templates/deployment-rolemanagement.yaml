@@ -44,10 +44,6 @@ spec:
         {{- include "servicecatalogmanagement.authorizationEnv" . | nindent 8 }}
         - name: AUTHORIZATION_ADMIN_ROLE
           value: {{ .Values.security.authorization.administratorRole | quote }}
-        - name: AUTHORIZATION_READER_ROLE
-          value: {{ .Values.security.authorization.readerRole | quote }}
-        - name: AUTHORIZATION_COMPONENT_ISSUER
-          value: {{ include "servicecatalogmanagement.tokenUrl" . | trimSuffix "/protocol/openid-connect/token" | quote }}
         {{- end }}
         imagePullPolicy: Always
         ports:

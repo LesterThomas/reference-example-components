@@ -110,6 +110,16 @@ The implementation consists of 9 microservices:
 This reference component is intended to be used as a showcase for the ODA Component model, and to be used for testing the ODA Canvas. It is not intended for production deployments.
 
 
+### Calling other components
+
+The component calls the APIs that it depends on as itself, and not as the person whose request it is handling. The Canvas creates a Keycloak client for every component, and its [credentials operator](https://github.com/tmforum-oda/oda-canvas/tree/main/source/operators/TMFOP004-Credentials-Management) writes that client's id and secret to the Secret `<release name>-<component name>-secret`. The component signs in with them, and adds the token to its calls.
+
+1. Install the credentials operator. It has its own Helm chart.
+2. Set `security.componentClient.tokenUrl` to Keycloak's token endpoint, as the pods reach it: `http://<keycloak service>:<port>/realms/<realm>/protocol/openid-connect/token`. Use the same address as the `jwksUrl` of the component that it calls, because Keycloak names that address as the issuer of the token.
+3. In Keycloak, give the service account of this component's client a role on the client of the component that it calls. That role needs a permission set in the other component. With the Canvas's Keycloak-based dependency operator, giving the role also connects the two components.
+
+The other component decides what this component may do, and does not see who the person is, so this component must check what the person may ask for. Without a token endpoint or the Secret, calls have no token, and a component that checks tokens refuses them. The Secret can be created later: the pods do not need a restart.
+
 ## Installation
 
 Install this component (assuming the kubectl config is connected to a Kubernetes cluster with an operational ODA Canvas) using:
@@ -159,12 +169,14 @@ relevant variables:
 |----------------------------------------------|------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `mongodb.port`     	                         | 27017                            	                               | the port to connect to the mongodb instance the Host will be derived from the Release name 	                                                                                                  |
 | `mongodb.database` 	                           | tmf                              	                               | the database name to connect to the mongodb instance                                       	                                                                                                  |
-| `api.image`        	                           | tmforumodacanvas/productcatalogapi:1.1.0 	                       | The image for the implementation of the TMF620 v4 api microservice                          	                                                                                                  |
+| `api.image`        	                           | lesterthomas/productcatalogapi:1.1.1 	                       | The image for the implementation of the TMF620 v4 api microservice                          	                                                                                                  |
 | `component.tmf620v5.enabled`                 | true                                                             | Whether to deploy and expose the TMF620 v5 API next to v4                                                                                                                                     |
 | `apiv5.image`                                | tmforumodacanvas/productcatalogapiv5:1.0.0                       | The image for the implementation of the TMF620 v5 api microservice. `apiv5.otlp.*` works the same as `api.otlp.*`                                                                            |
 | `api.otlp.console.enabled`        	            | false 	                                                          | Whether OpenTelemetry traces will be recorded in the console instead of being sent to the collector                              	                                                            |
 | `api.otlp.protobuffCollector.enabled`        	 | true 	                                                           | Whether OpenTelemetry traces will be recorded in the OTL Collector instead of the console. Does not work if `api.otlp.console.enabled` is `true`                                              |
 | `api.otlp.protobuffCollector.url`        	     | http://observability-opentelemetry-collector.monitoring.svc.cluster.local:4318/v1/traces 	  | The host of the OTL Collector. Only used if `api.otlp.protobuffCollector.enabled` is `true`. By default it's set to the url of the collector. However, any OTL collector endpoint will suffice |
 | `partyrole.image`        	                     | The image for the implementation of the partyrole microservice 	 | |
+| `security.componentClient.tokenUrl` | empty | Keycloak's token endpoint, as the pods reach it. Without it, calls to other components have no token |
+| `security.componentClient.secretName` | `<release name>-<component name>-secret` | Secret with `client_id` and `client_secret` of the component's own Keycloak client |
 
 Note that in the above configuration, MongoDB configuration is shared among the partyrole and the main microservice. The host of the MongoDB database is set automatically, since it depends on the release name (it's being installed along the rest of the microservices inside the cluster).

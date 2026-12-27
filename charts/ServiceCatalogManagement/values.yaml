@@ -41,12 +41,24 @@ component:
 
 security:
   canvasSystemRole: canvasRole
+  # The Keycloak client that the Canvas creates for this component. The component signs in with it to
+  # call other components, which decide what its roles allow
+  componentClient:
+    # Keycloak's token endpoint, as the pods reach it, for example
+    # http://<keycloak service>:<port>/realms/odari/protocol/openid-connect/token.
+    # Without it, calls to other components have no token. Defaults to
+    # authorization.jwksUrl with /token instead of /certs
+    tokenUrl: ""
+    # The Secret with client_id and client_secret, which the Canvas's credentials operator creates.
+    # Defaults to <release name>-<component name>-secret
+    secretName: ""
   # Role-based access to the Service Catalog API, its MCP server, the Service Quality Management API and the TMF672 API. See the README.
   authorization:
     # "off", "log" (record what enforcing would do, and refuse nothing) or "enforce"
     mode: "off"
     # The "iss" claim of the tokens, for example https://keycloak.example.com/realms/odari.
-    # Separate several values with commas.
+    # Separate several values with commas. The issuer at jwksUrl's address is accepted too, because
+    # other components sign in there.
     issuer: ""
     # Where the API can read the issuer's public keys, for example
     # http://<keycloak service>:<port>/realms/odari/protocol/openid-connect/certs
@@ -57,13 +69,6 @@ security:
     audience: ""
     # The only role that may change the permission sets in the TMF672 API. It can always read them all
     administratorRole: permissionsAdministrator
-    # The role of the component's own Keycloak client. It can read every permission set, and change none
-    readerRole: permissionsReader
-    # Where the APIs sign in as that client. Defaults to jwksUrl with /token instead of /certs
-    tokenUrl: ""
-    # The Kubernetes Secret with the client's secret, under the key client-secret. Without it,
-    # registered listeners receive no events. Defaults to <release name>-<component name>-keycloak-client
-    clientSecretName: ""
 
 mongodb:
   port: 27017
@@ -91,8 +96,8 @@ svcqualapi:
 
 processflow:
   enabled: false
-  image: lesterthomas/processflowapi:1.0.1
-  versionLabel: processflowapi-1.0.1
+  image: lesterthomas/processflowapi:1.0.2
+  versionLabel: processflowapi-1.0.2
   otlp:
     console:
       enabled: false

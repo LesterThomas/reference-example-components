@@ -67,6 +67,16 @@ r1-productordercaptureandvalidation_completed_orders
 In its **security function** it implements:
 * The *optional* TMF672 User Roles and Permissions or the TMF669 Party Role Management Open API for dynamically managed roles. The default is to use TMF672 (TMF669 will be deprecated in the future). The API to use is set in the values file `permissionspec.enabled=true`.
 
+### Calling other components
+
+The component calls the APIs that it depends on as itself, and not as the person whose request it is handling. The Canvas creates a Keycloak client for every component, and its [credentials operator](https://github.com/tmforum-oda/oda-canvas/tree/main/source/operators/TMFOP004-Credentials-Management) writes that client's id and secret to the Secret `<release name>-<component name>-secret`. The component signs in with them, and adds the token to its calls.
+
+1. Install the credentials operator. It has its own Helm chart.
+2. Set `security.componentClient.tokenUrl` to Keycloak's token endpoint, as the pods reach it: `http://<keycloak service>:<port>/realms/<realm>/protocol/openid-connect/token`. Use the same address as the `jwksUrl` of the component that it calls, because Keycloak names that address as the issuer of the token.
+3. In Keycloak, give the service account of this component's client a role on the client of the component that it calls. That role needs a permission set in the other component. With the Canvas's Keycloak-based dependency operator, giving the role also connects the two components.
+
+The other component decides what this component may do, and does not see who the person is, so this component must check what the person may ask for. Without a token endpoint or the Secret, calls have no token, and a component that checks tokens refuses them. The Secret can be created later: the pods do not need a restart.
+
 ## Microservices
 
 The implementation consists of 7 microservices:
@@ -116,7 +126,7 @@ You can configure the following aspects of the component by changing the values 
 |---|---|---|
 | `mongodb.port` | `27017` | The port to connect to the MongoDB instance. The host is derived from the release name. |
 | `mongodb.database` | `tmf` | The database name to connect to in MongoDB. |
-| `api.image` | `tmforumodacanvas/productorderingapi:1.0.0` | The image for the TMF622 Product Ordering API microservice. |
+| `api.image` | `lesterthomas/productorderingapi:1.0.1` | The image for the TMF622 Product Ordering API microservice. |
 | `api.otlp.console.enabled` | `false` | Whether OpenTelemetry traces are logged to the console instead of being sent to the collector. |
 | `api.otlp.protobuffCollector.enabled` | `true` | Whether OpenTelemetry traces are sent to the OTL Collector. Does not apply if `api.otlp.console.enabled` is `true`. |
 | `api.otlp.protobuffCollector.url` | `http://observability-opentelemetry-collector.monitoring.svc.cluster.local:4318/v1/traces` | The URL of the OTL Collector endpoint. |
@@ -128,5 +138,7 @@ You can configure the following aspects of the component by changing the values 
 | `partyrole.image` | `tmforumodacanvas/partyroleapi:1.0.0` | The image for the TMF669 Party Role microservice (used when `permissionspec.enabled=false`). |
 | `component.dependentAPIs.enabled` | `true` | When `true`, declares the TMF620 and TMF637 dependent APIs in the Component CRD so the Canvas can wire up downstream connections. Both are mandatory for order validation and inventory creation. |
 | `component.dependentAPIs.rejectUnauthorizedCertificates` | `false` | When `true`, the API microservice will reject self-signed TLS certificates from downstream APIs. |
+| `security.componentClient.tokenUrl` | empty | Keycloak's token endpoint, as the pods reach it. Without it, calls to other components have no token |
+| `security.componentClient.secretName` | `<release name>-<component name>-secret` | Secret with `client_id` and `client_secret` of the component's own Keycloak client |
 | `canvasinfo.host` | `info.canvas.svc.cluster.local` | The Canvas Info service hostname used to discover dependent API URLs at runtime. |
 | `canvasinfo.basepath` | `/` | The base path for the Canvas Info Service Inventory API. |

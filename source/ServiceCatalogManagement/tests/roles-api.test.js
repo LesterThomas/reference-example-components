@@ -55,8 +55,8 @@ async function start(env) {
     env: Object.assign({}, process.env, {
       PORT: String(port), COMPONENT_NAME: COMPONENT, NODE_ENV: 'production', NO_PROXY: '127.0.0.1',
       MONGODB_HOST: mongoHost, MONGODB_PORT: mongoPort, MONGODB_DATABASE: database
-    }, env && { AUTHORIZATION_ISSUER: ISSUER, AUTHORIZATION_JWKS_URL: supportUrl + '/certs',
-      AUTHORIZATION_ADMIN_ROLE: ADMIN, AUTHORIZATION_READER_ROLE: 'permissionsReader', AUTHORIZATION_COMPONENT_ISSUER: INTERNAL_ISSUER }, env)
+    }, env && { AUTHORIZATION_ISSUER: ISSUER + ',' + INTERNAL_ISSUER, AUTHORIZATION_JWKS_URL: supportUrl + '/certs',
+      AUTHORIZATION_ADMIN_ROLE: ADMIN }, env)
   });
   child.stdout.on('data', data => { instance.output += data; });
   child.stderr.on('data', data => { instance.output += data; });
@@ -245,23 +245,24 @@ test('PATCH can change the permissions in a set', async () => {
 });
 
 test('the component\'s own client can read every set, and change none', async () => {
-  const own = (roles, client = COMPONENT, issuer = INTERNAL_ISSUER) => new jose.SignJWT({ typ: 'Bearer', azp: client, resource_access: { [COMPONENT]: { roles } } })
+  const own = (name = 'service-account-' + COMPONENT, client = COMPONENT, issuer = INTERNAL_ISSUER) => new jose.SignJWT({ typ: 'Bearer', azp: client, preferred_username: name })
     .setProtectedHeader({ alg: 'RS256', kid: 'k1' }).setIssuer(issuer).setAudience('account')
     .setSubject('service-account').setIssuedAt().setExpirationTime('5m').sign(keys.privateKey);
   const send = async (method, url, bearer, body) => fetch(enforced.url + url, { method, body: body && JSON.stringify(body),
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + bearer } });
   const target = await create('for-the-component', permission('ServiceCatalog', 'Read', limit('a')));
 
-  const reader = await own(['permissionsReader']);
+  const reader = await own();
   const list = await send('GET', SETS, reader);
   assert.equal(list.status, 200);
   assert.ok((await list.json()).some(item => item.id === target.id && item.permissionSpecification.length === 1));
   assert.equal((await send('POST', SETS, reader, set('made by the component'))).status, 403);
   assert.equal((await send('PATCH', SETS + '/' + target.id, reader, { '@type': 'PermissionSpecificationSet', description: 'x' })).status, 403);
   assert.equal((await send('DELETE', SETS + '/' + target.id, reader)).status, 403);
-  assert.deepEqual(await (await send('GET', SETS, await own([]))).json(), [], 'without the role');
-  assert.equal((await send('GET', SETS, await own(['permissionsReader'], 'another-client'))).status, 401, 'another client, without the audience');
-  assert.equal((await send('GET', SETS, await own(['permissionsReader'], COMPONENT, 'http://elsewhere.test/realms/odari'))).status, 401, 'another issuer');
+  assert.equal((await send('GET', '/hub/x', reader)).status, 403);
+  assert.equal((await send('GET', SETS, await own('a-person'))).status, 401, 'a person who signed in through that client');
+  assert.equal((await send('GET', SETS, await own(undefined, 'another-client'))).status, 401, 'another client, without the audience');
+  assert.equal((await send('GET', SETS, await own(undefined, COMPONENT, 'http://elsewhere.test/realms/odari'))).status, 401, 'another issuer');
 });
 
 test('the health check needs no token and shows no data', async () => {

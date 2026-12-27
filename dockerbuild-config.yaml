@@ -46,7 +46,8 @@ images:
 
   # PartyManagement
   - name: partymanagementapi
-    version: 1.0.0
+    organization: lesterthomas
+    version: 1.0.1
     context: source/PartyManagement
     dockerfile: partymanagement-dockerfile
     paths:
@@ -80,7 +81,8 @@ images:
 
   # ProductCatalog
   - name: productcatalogapi
-    version: 1.1.0
+    organization: lesterthomas
+    version: 1.1.1
     context: source/ProductCatalog
     dockerfile: prodcat-v4-dockerfile
     paths:
@@ -173,7 +175,8 @@ images:
 
   # ProductOrderCaptureAndValidation
   - name: productorderingapi
-    version: 1.0.0
+    organization: lesterthomas
+    version: 1.0.1
     context: source/ProductOrderCaptureAndValidation
     dockerfile: productordering-dockerfile
     paths:
@@ -234,7 +237,7 @@ images:
     republishedFrom: lesterthomas/servicequalityapi:0.2
   - name: processflowapi
     organization: lesterthomas
-    version: 1.0.1
+    version: 1.0.2
     context: source/ServiceCatalogManagement
     dockerfile: procflowapi-dockerfile
     paths:
@@ -325,7 +328,7 @@ images:
   # ServiceOrderManagement
   - name: serviceorderapi
     organization: lesterthomas
-    version: 1.0.1
+    version: 1.0.2
     context: source/ServiceOrderManagement
     dockerfile: serviceordermanagement-dockerfile
     paths:

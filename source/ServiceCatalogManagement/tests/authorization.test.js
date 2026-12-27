@@ -7,6 +7,7 @@ const { createRequire } = require('node:module');
 const http = require('node:http');
 const net = require('node:net');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 
 // Role-based access to the Service Catalog and Service Quality Management APIs, with a stand-in for
@@ -19,6 +20,7 @@ const jose = serviceRequire('jose');
 const COMPONENT = 'test-servicecatalogmanagement';
 const ISSUER = 'http://keycloak.test/realms/odari';
 const CLIENT_SECRET = 'the-secret-of-the-component';
+const temporary = [];
 const mongoHost = process.env.MONGODB_HOST || '127.0.0.1';
 const mongoPort = process.env.MONGODB_PORT || '27017';
 const database = 'svcat_authz_test_' + process.pid;
@@ -59,7 +61,7 @@ async function start(name, env, cwd = service, api = 'serviceCatalogManagement')
       MONGODB_HOST: mongoHost, MONGODB_PORT: mongoPort, MONGODB_DATABASE: database,
       AUTHORIZATION_ISSUER: ISSUER, AUTHORIZATION_JWKS_URL: supportUrl + '/certs',
       AUTHORIZATION_PERMISSIONS_URL: supportUrl + '/permissionSpecificationSet',
-      AUTHORIZATION_TOKEN_URL: supportUrl + '/token', AUTHORIZATION_CLIENT_SECRET: CLIENT_SECRET
+      COMPONENT_CLIENT_TOKEN_URL: supportUrl + '/token', COMPONENT_CLIENT_DIR: credentials(CLIENT_SECRET)
     }, env)
   });
   outputs[name] = '';
@@ -105,11 +107,19 @@ function role(name, action, organizations, functions = [...CATALOG_CONTENT, ...S
   };
 }
 
+// The files of the Secret that the Canvas's credentials operator writes
+function credentials(secret) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'component-client-'));
+  temporary.push(dir);
+  if (secret) for (const [name, value] of Object.entries({ client_id: COMPONENT, client_secret: secret })) fs.writeFileSync(path.join(dir, name), value);
+  return dir;
+}
+
 // Like Keycloak: a token for the component itself, which does not have the component in its audience
 async function signIn(form) {
   const given = Object.fromEntries(new URLSearchParams(form));
   if (given.grant_type !== 'client_credentials' || given.client_id !== COMPONENT || given.client_secret !== CLIENT_SECRET) return [401, {}];
-  const access_token = await token(['permissionsReader'], { audience: 'account', claims: { azp: COMPONENT } });
+  const access_token = await token([], { audience: 'account', claims: { azp: COMPONENT, preferred_username: 'service-account-' + COMPONENT } });
   return [200, { access_token, expires_in: 300 }];
 }
 
@@ -119,7 +129,8 @@ async function readPermissions(req) {
   try {
     const { payload } = await jose.jwtVerify(bearer, keys.publicKey, { issuer: ISSUER });
     const { roles } = payload.resource_access[COMPONENT];
-    return [permissionsStatus, permissionSets.filter(set => roles.includes(set.name) || roles.includes('permissionsReader'))];
+    const isComponent = payload.preferred_username === 'service-account-' + COMPONENT;
+    return [permissionsStatus, permissionSets.filter(set => roles.includes(set.name) || isComponent)];
   } catch (error) {
     return [401, {}];
   }
@@ -206,6 +217,7 @@ before(async () => {
 
 after(async () => {
   children.forEach(child => child.kill());
+  temporary.forEach(dir => fs.rmSync(dir, { recursive: true }));
   if (support) support.close();
   if (mongoClient) {
     await db.dropDatabase();
@@ -464,7 +476,7 @@ test('A listener gets no events after its role lost the permission, or when the 
   // Another instance on the same database, whose secret is wrong or missing. Requests still work.
   for (const secret of ['wrong', '']) {
     const name = 'secret-' + (secret || 'missing');
-    const unable = await start(name, { AUTHORIZATION_MODE: 'enforce', INTERNAL_LISTENER_URL: supportUrl + '/metrics', AUTHORIZATION_CLIENT_SECRET: secret });
+    const unable = await start(name, { AUTHORIZATION_MODE: 'enforce', INTERNAL_LISTENER_URL: supportUrl + '/metrics', COMPONENT_CLIENT_DIR: credentials(secret) });
     assert.equal(await announce(unable, '/leaver'), false, name);
     assert.match(outputs[name], /no event sent to listener/);
   }
@@ -496,7 +508,7 @@ const objective = { name: 'New', conformanceComparator: '>=', conformanceTarget:
 
 test('Both APIs have the same access rules', () => {
   // The images are built from separate folders, so each has its own copy of these files
-  for (const file of ['accessToken', 'authorization', 'componentToken', 'rolePermissions', 'organizationScope', 'listResource', 'retrieveResource', 'writeResource', 'notificationUtils', 'entrypoint']) {
+  for (const file of ['accessToken', 'authorization', 'componentClient', 'rolePermissions', 'organizationScope', 'listResource', 'retrieveResource', 'writeResource', 'notificationUtils', 'entrypoint']) {
     const [catalog, copy] = [service, qualityService].map(dir => fs.readFileSync(path.join(dir, 'utils', file + '.js'), 'utf8'));
     assert.equal(copy, catalog, `utils/${file}.js differs. Copy the changed one to the other service`);
   }

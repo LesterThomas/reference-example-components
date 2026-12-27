@@ -50,12 +50,22 @@ component:
     enabled: true
 security:
   canvasSystemRole: canvasRole
+  # The Keycloak client that the Canvas creates for this component. The component signs in with it to
+  # call other components, which decide what its roles allow
+  componentClient:
+    # Keycloak's token endpoint, as the pods reach it, for example
+    # http://<keycloak service>:<port>/realms/odari/protocol/openid-connect/token.
+    # Without it, calls to other components have no token
+    tokenUrl: ""
+    # The Secret with client_id and client_secret, which the Canvas's credentials operator creates.
+    # Defaults to <release name>-<component name>-secret
+    secretName: ""
 mongodb:
   port: 27017
   database: tmf
 api:
-  image: tmforumodacanvas/productcatalogapi:1.1.0
-  versionLabel: productcatalogapi-1.1.0
+  image: lesterthomas/productcatalogapi:1.1.1
+  versionLabel: productcatalogapi-1.1.1
   otlp:
     console:
       enabled: false

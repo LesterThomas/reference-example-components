@@ -45,6 +45,7 @@ The main API microservice lives in `productOrderingMicroservice/implementation/`
 | `service/EventsSubscriptionService.js` | Delegates hub register/unregister to `notificationUtils` |
 | `service/NotificationListenersClientSideService.js` | Stub implementations for incoming notification listener endpoints |
 | `utils/downstreamAPI.js` | Extended downstream API client — supports multiple named dependency URLs (parameterised by `dependencyName`) and both GET and POST operations |
+| `utils/componentClient.js` | Signs in as the component's own Keycloak client, and adds the token to the calls to the catalog and the inventory |
 | `utils/listResource.js` | Local-only list query (no downstream federation for orders) |
 | `utils/retrieveResource.js` | Local-only retrieve by ID (no downstream federation for orders) |
 | `utils/notificationUtils.js` | Hub subscription management and event dispatch to registered listeners |
@@ -82,7 +83,7 @@ The images are published to the `tmforumodacanvas` Docker Hub organization by th
 
 | Image | Dockerfile |
 |-------|------------|
-| `tmforumodacanvas/productorderingapi:1.0.0` | `productordering-dockerfile` |
+| `lesterthomas/productorderingapi:1.0.1` | `productordering-dockerfile` |
 | `tmforumodacanvas/productordercaptureandvalidationmetrics:1.0.0` | `openMetricsMicroservice-dockerfile` |
 | `tmforumodacanvas/productorderprocessor:1.0.0` | `productorderprocessor-dockerfile` |
 | `tmforumodacanvas/productorderinitialization:1.0.0` | `productorderinitialization-dockerfile` |
