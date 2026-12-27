@@ -37,6 +37,7 @@ function Welcome({ data, error }) {
       {!data && error && <Problem title="The interface could not start" error={error} onRetry={() => load('config.json')} />}
       {!data && !error && <Loading />}
       <button type="button" className="link" onClick={() => openAbout('component')}>About the Service Catalog component</button>
+      {data?.signIn && <button type="button" className="link" onClick={() => openAbout('authentication')}>How signing in works</button>}
     </main>
   );
 }
@@ -118,7 +119,7 @@ function Shell({ config, logOpen, onLog }) {
         ))}
         {config.user && (
           <div className="account">
-            <span>Signed in as <strong>{config.user.name}</strong></span>
+            <span>Signed in as <strong>{config.user.name}</strong><AboutLink topic="authentication" /></span>
             <button type="button" onClick={() => onLog(!logOpen)}>{logOpen ? 'Hide API log' : 'Show API log'}</button>
             <button type="button" onClick={() => signOut().catch(setSignOutFailure)}>Sign out</button>
             {signOutFailure && <p className="error" role="alert">You are still signed in. {signOutFailure.message}</p>}
