@@ -4,6 +4,9 @@ metadata:
   name: {{ .Release.Name }}-svcatui
   labels:
     app: {{ .Release.Name }}-svcatui
+    {{- if .Values.component.enabled }}
+    oda.tmforum.org/componentName: {{ include "servicecatalogui.componentName" . }}
+    {{- end }}
 spec:
   replicas: 1
   selector:
@@ -28,6 +31,16 @@ spec:
       - name: svcatui
         image: {{ .Values.image }}
         env:
+        {{- if .Values.component.enabled }}
+        - name: COMPONENT_NAME
+          value: {{ include "servicecatalogui.componentName" . }}
+        - name: CANVAS_INFO_URL
+          value: {{ .Values.canvas.infoUrl | quote }}
+        {{- with .Values.canvas.localGatewayUrl }}
+        - name: LOCAL_GATEWAY_URL
+          value: {{ . | quote }}
+        {{- end }}
+        {{- else }}
         - name: CATALOG_RELEASE_NAME
           value: {{ .Values.catalog.releaseName | quote }}
         {{- with .Values.catalog.componentName }}
@@ -45,6 +58,7 @@ spec:
         {{- with .Values.catalog.urls.permissions }}
         - name: PERMISSIONS_URL
           value: {{ . | quote }}
+        {{- end }}
         {{- end }}
         {{- if .Values.signIn.issuer }}
         - name: OIDC_ISSUER
@@ -69,7 +83,7 @@ spec:
           value: {{ . | quote }}
         {{- end }}
         {{- end }}
-        {{- with .Values.basePath }}
+        {{- with include "servicecatalogui.basePath" . }}
         - name: BASE_PATH
           value: {{ . | quote }}
         {{- end }}

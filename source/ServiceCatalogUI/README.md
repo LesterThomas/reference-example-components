@@ -2,7 +2,7 @@
 
 A web interface for the [TMFC006 Service Catalog Management](../ServiceCatalogManagement/) reference component. To install it, see the Helm chart at [../../charts/ServiceCatalogUI](../../charts/ServiceCatalogUI/).
 
-It is a separate deployment that only talks to the component's Open APIs. It is not part of the component, and it stores nothing itself.
+It is a solution component of its own, which only talks to the Service Catalog Management component's Open APIs. It stores nothing itself.
 
 ## What it does
 
@@ -25,6 +25,8 @@ Event subscriptions (`/hub`) and the optional TMF701 Process Flow API are not in
 | `server/` | A Node.js server with no npm dependencies. It serves the pages and forwards `/api/catalog`, `/api/quality` and `/api/permissions` to the component, so the browser needs no CORS configuration. Only the resources in the table above are forwarded. |
 | `web/` | The React pages, built with Vite. |
 | `test/` | Unit tests for the forms, characteristics, permission sets, catalog map, server, sign-in, API log and About page. |
+
+**The Canvas provides the addresses.** When `CANVAS_INFO_URL` is set, `server/dependencies.js` reads the addresses of the component's APIs from the Canvas information service, and keeps following them. They must all belong to one component. Without it, they are built from the component's name.
 
 **Forms follow the API.** The forms for TMF633 and TMF657 resources are generated in the browser from the `api-docs` that the running component publishes, using the `<Resource>_Create` and `<Resource>_Update` definitions. A field added to the component's `swagger.yaml` appears without a change here. `web/src/resources.js` holds the labels and list columns.
 

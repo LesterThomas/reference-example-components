@@ -3,6 +3,7 @@ import http from 'node:http';
 import https from 'node:https';
 import path from 'node:path';
 import { AuthError } from './auth.js';
+import { tlsFor } from './dependencies.js';
 import { reasonIn, sentWith } from './log.js';
 
 // Only these resources are reachable through the UI. Everything else the services
@@ -110,7 +111,7 @@ function logCall({ auth, session, route, method, target, started, token, left, s
 }
 
 /** Forwards a request to the component. A person's request is sent again if only its token had expired. */
-function proxy(req, res, { target, timeoutMs, auth, session, route, body }) {
+function proxy(req, res, { target, tls, timeoutMs, auth, session, route, body }) {
   const headers = {};
   for (const name of FORWARDED_REQUEST_HEADERS) {
     if (req.headers[name] !== undefined) headers[name] = req.headers[name];
@@ -150,7 +151,7 @@ function proxy(req, res, { target, timeoutMs, auth, session, route, body }) {
     // One connection per request: the services restart often enough in a sandbox that a
     // pooled connection can be stale.
     upstream = (target.protocol === 'https:' ? https : http).request(
-      target, { method: req.method, headers, agent: false }, (reply) => {
+      target, { method: req.method, headers, agent: false, ...tls }, (reply) => {
         answer(reply).catch((error) => {
           if (res.headersSent) return res.destroy();
           if (error instanceof AuthError) return sendError(res, error.status, error.reason, error.message);
@@ -202,9 +203,14 @@ function serveStatic(res, staticDir, pathname, head) {
   });
 }
 
-export function createHandler({ upstreams, component, staticDir, basePath = '', timeoutMs = 15000, auth }) {
+export function createHandler({ connection, staticDir, basePath = '', timeoutMs = 15000, auth }) {
   const base = basePath.replace(/^\/*|\/*$/g, '');
   const prefix = base ? `/${base}` : '';
+
+  function requireConnection() {
+    if (!connection.problem) return;
+    throw new AuthError(503, 'Not connected', 'This interface is not connected to a Service Catalog component. Whoever manages the Canvas has to approve its access to the component’s APIs.');
+  }
 
   async function handle(req, res) {
     const [target, search = ''] = req.url.split('?');
@@ -229,7 +235,9 @@ export function createHandler({ upstreams, component, staticDir, basePath = '', 
       if (['POST', 'PATCH'].includes(req.method) && !/^application\/json\b/i.test(req.headers['content-type'] || '')) {
         return sendError(res, 415, 'Unsupported media type', 'Send application/json.');
       }
-      const call = { target: new URL(upstreams[route.service].replace(/\/+$/, '') + route.path), timeoutMs, auth, route };
+      requireConnection();
+      const target = new URL(connection.upstreams[route.service].replace(/\/+$/, '') + route.path);
+      const call = { target, tls: tlsFor(target, connection.localGatewayUrl), timeoutMs, auth, route };
       if (auth) {
         call.session = await authorize(auth, req, route, call.target);
         call.body = await readBody(req);
@@ -242,6 +250,8 @@ export function createHandler({ upstreams, component, staticDir, basePath = '', 
       return sendError(res, 405, 'Method not allowed', 'Not supported here.', { Allow: 'GET, HEAD' });
     }
     if (pathname === '/config.json') {
+      requireConnection();
+      const { component } = connection;
       if (!auth) return sendJson(res, 200, { component });
       const session = await auth.session(req);
       let user;

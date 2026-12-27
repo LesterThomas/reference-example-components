@@ -1,8 +1,35 @@
 # Default values for servicecatalogui.
 
-image: lesterthomas/servicecatalogui:1.7.0
+image: lesterthomas/servicecatalogui:1.8.0
 
-# The Service Catalog Management component that the interface works with.
+# The interface is a solution component: an ODA Component that TM Forum has no specification for.
+component:
+  # Creates the Component resource, and takes the addresses of the catalog's APIs from the Canvas.
+  # Set to false to install it without an ODA Canvas, and use "catalog" below instead.
+  enabled: true
+  id: SOL-ServiceCatalogUI
+  name: servicecatalogui
+  functionalBlock: Production
+  publicationDate: 2026-12-27T00:00:00.000Z
+
+security:
+  # The Keycloak role that the Canvas creates for its own use.
+  canvasSystemRole: canvasRole
+
+canvas:
+  # The Canvas information service (TMF638), which holds the addresses of the dependent APIs.
+  infoUrl: http://info.canvas.svc.cluster.local
+  # A Canvas on localhost gives addresses that a pod cannot reach. The interface then calls the gateway
+  # here, without checking its certificate. Other addresses are used as they are.
+  localGatewayUrl: https://istio-ingress.istio-ingress.svc.cluster.local
+
+# Publishes the interface on the Canvas gateway, with an Istio VirtualService.
+gateway:
+  enabled: true
+  name: canvas/component-gateway
+  host: "*"
+
+# Without a Canvas: the Service Catalog Management component that the interface works with.
 catalog:
   # Helm release name of the component.
   releaseName: r1
@@ -24,7 +51,7 @@ signIn:
   # The realm as this pod reaches it. Defaults to the issuer.
   internalUrl: ""
   # Where browsers reach the interface, without the basePath.
-  publicUrl: http://localhost:8080
+  publicUrl: https://localhost
   # The Keycloak client that people sign in with. Its redirect address is <publicUrl><basePath>/auth/callback.
   clientId: service-catalog-ui
   # A Secret with the key client-secret, if that client is confidential. PKCE is always used.
@@ -33,7 +60,8 @@ signIn:
   componentClientId: ""
 
 # Path the interface is served under, for example /service-catalog-ui, for use behind a
-# gateway that does not rewrite paths. By default it is served from the root.
+# gateway that does not rewrite paths. By default it is /<component name>/ui, or the root if
+# component.enabled is false.
 basePath: ""
 
 service:

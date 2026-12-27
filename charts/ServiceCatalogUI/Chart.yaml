@@ -1,6 +1,6 @@
 apiVersion: v2
 name: servicecatalogui
-description: A user interface for the TMFC006-ServiceCatalogManagement reference example ODA Component
+description: A solution component with a user interface for the TMFC006-ServiceCatalogManagement reference example ODA Component
 type: application
-version: 1.7.0
-appVersion: "1.7.0"
+version: 1.8.0
+appVersion: "1.8.0"

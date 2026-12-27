@@ -5,6 +5,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { accessInLinks } from '../server/access.js';
 import { createAuth } from '../server/auth.js';
+import { fixedConnection } from '../server/dependencies.js';
 import { RESOURCES, createHandler } from '../server/handler.js';
 
 const COMPONENT = 'r1-servicecatalogmanagement';
@@ -85,12 +86,12 @@ beforeAll(async () => {
   const staticDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ui-'));
   ui = await listen((...args) => state.handler(...args));
   state = {};
-  const upstreams = { catalog: `${keycloak}/catalog`, quality: `${keycloak}/quality`, permissions: `${keycloak}/permissions` };
+  const connection = fixedConnection(COMPONENT, { catalog: `${keycloak}/catalog`, quality: `${keycloak}/quality`, permissions: `${keycloak}/permissions` });
   open.makeHandler = () => createHandler({
-    component: COMPONENT, staticDir, basePath: '/ui', upstreams,
+    staticDir, basePath: '/ui', connection,
     auth: createAuth({
       issuer: 'http://keycloak.test/realms/r', internalUrl: `${keycloak}/realms/r`, clientId: 'ui', publicUrl: 'https://ui.test/', prefix: '/ui',
-      componentClientId: COMPONENT, upstreams, resources: RESOURCES,
+      connection, resources: RESOURCES,
     }),
   });
 });

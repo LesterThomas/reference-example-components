@@ -2,19 +2,32 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createAuth } from './auth.js';
+import { createDiscovery, fixedConnection } from './dependencies.js';
 import { RESOURCES, createHandler } from './handler.js';
 
-const release = process.env.CATALOG_RELEASE_NAME || 'r1';
-const component = process.env.CATALOG_COMPONENT_NAME || `${release}-servicecatalogmanagement`;
-
-const upstreams = {
-  catalog: process.env.SERVICE_CATALOG_URL
-    || `http://${release}-svcatapi:8080/${component}/tmf-api/serviceCatalogManagement/v4`,
-  quality: process.env.SERVICE_QUALITY_URL
-    || `http://${release}-svcqualapi:8080/${component}/tmf-api/serviceQualityManagement/v4`,
-  permissions: process.env.PERMISSIONS_URL
-    || `http://${release}-permissionspecapi:8080/${component}/rolesAndPermissionsManagement/v5`,
-};
+let connection;
+let discovery;
+if (process.env.CANVAS_INFO_URL) {
+  discovery = createDiscovery({
+    infoUrl: process.env.CANVAS_INFO_URL,
+    componentName: process.env.COMPONENT_NAME,
+    // As in the Component resource of the Helm chart.
+    names: { catalog: 'servicecatalogmanagement', quality: 'servicequalitymanagement', permissions: 'userrolesandpermissions' },
+    localGatewayUrl: process.env.LOCAL_GATEWAY_URL,
+  });
+  connection = discovery.connection;
+} else {
+  const release = process.env.CATALOG_RELEASE_NAME || 'r1';
+  const component = process.env.CATALOG_COMPONENT_NAME || `${release}-servicecatalogmanagement`;
+  connection = fixedConnection(component, {
+    catalog: process.env.SERVICE_CATALOG_URL
+      || `http://${release}-svcatapi:8080/${component}/tmf-api/serviceCatalogManagement/v4`,
+    quality: process.env.SERVICE_QUALITY_URL
+      || `http://${release}-svcqualapi:8080/${component}/tmf-api/serviceQualityManagement/v4`,
+    permissions: process.env.PERMISSIONS_URL
+      || `http://${release}-permissionspecapi:8080/${component}/rolesAndPermissionsManagement/v5`,
+  });
+}
 
 const basePath = process.env.BASE_PATH || '';
 const issuer = process.env.OIDC_ISSUER;
@@ -30,26 +43,26 @@ if (issuer) {
     clientSecret: process.env.OIDC_CLIENT_SECRET,
     publicUrl: process.env.PUBLIC_URL,
     prefix: basePath.replace(/^\/*|\/*$/g, '').replace(/^(?=.)/, '/'),
-    componentClientId: process.env.CATALOG_CLIENT_ID || component,
-    upstreams,
+    componentClientId: process.env.CATALOG_CLIENT_ID,
+    connection,
     resources: RESOURCES,
   });
 }
 
 const handler = createHandler({
   auth,
-  upstreams,
-  component,
+  connection,
   basePath,
   staticDir: path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist'),
 });
 
 const port = Number(process.env.PORT || 8080);
 const server = http.createServer(handler);
+await discovery?.start();
 server.listen(port, () => {
-  console.log(`Service catalog UI for ${component} is listening on port ${port}`);
+  console.log(`Service catalog UI ${connection.component ? `for ${connection.component} ` : ''}is listening on port ${port}`);
   console.log(issuer ? `  sign-in with ${issuer}` : '  no sign-in');
-  for (const [name, url] of Object.entries(upstreams)) console.log(`  /api/${name} -> ${url}`);
+  if (!discovery) for (const [name, url] of Object.entries(connection.upstreams)) console.log(`  /api/${name} -> ${url}`);
 });
 
 // Node as PID 1 ignores SIGTERM unless it is handled, which would delay pod shutdown.

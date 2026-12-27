@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import http from 'node:http';
 import https from 'node:https';
 import { accessInLinks } from './access.js';
+import { tlsFor } from './dependencies.js';
 import { createLog, reasonIn, sentWith, span } from './log.js';
 
 // Sign-in with Keycloak: OpenID Connect authorization code flow with PKCE. The tokens stay in
@@ -38,6 +39,16 @@ function cookiesOf(req) {
   }));
 }
 
+function getText(url, options) {
+  return new Promise((resolve, reject) => {
+    const req = (url.startsWith('https:') ? https : http).get(url, { agent: false, timeout: ACCESS_TIMEOUT_MS, ...options }, async (res) => {
+      try { resolve({ status: res.statusCode, text: Buffer.concat(await res.toArray()).toString() }); } catch (error) { reject(error); }
+    });
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+    req.on('error', reject);
+  });
+}
+
 function claimsOf(token) {
   const claims = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
   if (!claims || typeof claims !== 'object') throw new Error('the token has no claims');
@@ -48,21 +59,20 @@ function claimsOf(token) {
  * @param {string} issuer - the realm as browsers reach it, and the "iss" of its tokens
  * @param {string} internalUrl - the realm as this server reaches it, if that differs
  * @param {string} publicUrl - where browsers reach this interface, without the base path
- * @param {string} componentClientId - the Keycloak client that holds the component's roles
- * @param {object} upstreams - the base URLs of the component's APIs: catalog, quality and permissions
+ * @param {string} [componentClientId] - the Keycloak client that holds the component's roles, if it is not named after the component
+ * @param {object} connection - the component's name, and the base URLs of its APIs: catalog, quality and permissions
  * @param {object} resources - the types of resource in each of those APIs
  */
 export function createAuth({
-  issuer, internalUrl, clientId, clientSecret, publicUrl, prefix = '', componentClientId, upstreams, resources,
+  issuer, internalUrl, clientId, clientSecret, publicUrl, prefix = '', componentClientId, connection, resources,
 }) {
   const realm = issuer.replace(/\/+$/, '');
   const backChannel = (internalUrl || realm).replace(/\/+$/, '');
   const home = `${new URL(publicUrl).origin}${prefix}`;
   const redirectUri = `${home}/auth/callback`;
   const secure = home.startsWith('https:') ? '; Secure' : '';
-  const urlOf = (service) => upstreams[service].replace(/\/+$/, '');
-  const entryPoint = (service, name) => ({
-    url: `${urlOf(service)}/`, what: `the entry point of the ${name} API`,
+    const entryPoint = (service, name) => ({
+    get url() { return `${connection.upstreams[service].replace(/\/+$/, '')}/`; }, what: `the entry point of the ${name} API`,
     accessIn: (answer) => accessInLinks(answer._links, resources[service]),
   });
   const accessSources = {
@@ -129,7 +139,7 @@ export function createAuth({
     session.idToken = answer.id_token || session.idToken;
     session.accessExpires = now + answer.expires_in * 1000;
     session.expires = now + (answer.refresh_expires_in || answer.expires_in) * 1000;
-    const roles = claimsOf(answer.access_token).resource_access?.[componentClientId]?.roles;
+    const roles = claimsOf(answer.access_token).resource_access?.[componentClientId || connection.component]?.roles;
     const before = session.roles;
     session.roles = Array.isArray(roles) ? roles : [];
     if (String(before) !== String(session.roles)) session.access = {};
@@ -253,17 +263,15 @@ export function createAuth({
     const left = session.accessExpires - Date.now();
     const sent = sentWith(session.token, left);
     const call = { to: 'component', method: 'GET', path: new URL(url).pathname, started: Date.now() };
-    let response;
+    let status;
     let text;
     try {
-      response = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(ACCESS_TIMEOUT_MS) });
-      text = await response.text();
+      ({ status, text } = await getText(url, { headers: { Authorization: `Bearer ${accessToken}` }, ...tlsFor(url, connection.localGatewayUrl) }));
     } catch (error) {
       session.log.add({ ...call, result: 'No answer', rejected: true, text: `The interface could not read ${what}. ${sent}` });
       throw error;
     }
-    const { status } = response;
-    if (!response.ok) {
+    if (status !== 200) {
       const reason = reasonIn(text).replace(/\.$/, '') || `status ${status}`;
       session.log.add({ ...call, status, rejected: true, text: `The component rejected the call for ${what}: ${reason}. ${sent}` });
       if (status === 401 && mayRetry && await renewAfter(session, accessToken)) return read(session, { url, what }, false);
