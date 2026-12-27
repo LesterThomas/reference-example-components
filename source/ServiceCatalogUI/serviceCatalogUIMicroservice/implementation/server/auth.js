@@ -34,11 +34,15 @@ export class AuthError extends Error {
   }
 }
 
+/**
+ * The first cookie of each name counts. Browsers send the one with the longest path first, so that is this
+ * interface's own, and not one from another copy of it at the root of the same host, on any port.
+ */
 function cookiesOf(req) {
   return Object.fromEntries((req.headers.cookie || '').split(';').map((part) => {
     const at = part.indexOf('=');
     return [part.slice(0, at).trim(), part.slice(at + 1).trim()];
-  }));
+  }).reverse());
 }
 
 function getText(url, options) {

@@ -115,6 +115,16 @@ async function signIn(page) {
   return { response, session: cookieOf(response, 'svcatui_session')?.split(';')[0] };
 }
 
+// Browsers share cookies between the ports of a host, and send the one with the longest path first.
+test('a cookie left by an interface at the root of the same host does not hide the sign-in', async () => {
+  const { query, cookie } = await start();
+  const old = 'svcatui_login=old; svcatui_session=old';
+  const response = await get(`/auth/callback?code=c&state=${query.get('state')}`, `${cookie}; ${old}`);
+  const session = cookieOf(response, 'svcatui_session')?.split(';')[0];
+  const config = await (await get('/config.json', `${session}; ${old}`)).json();
+  expect(config.user).toMatchObject({ name: 'Ann' });
+});
+
 test('signs in with PKCE and keeps the tokens on the server', async () => {
   const { query } = await start();
   expect(Object.fromEntries(query)).toMatchObject({ redirect_uri: 'https://ui.test/ui/auth/callback', code_challenge_method: 'S256', client_id: 'ui' });
