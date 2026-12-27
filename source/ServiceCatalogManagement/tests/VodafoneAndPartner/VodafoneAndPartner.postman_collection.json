@@ -24,6 +24,90 @@
           "name": "1. Specifications",
           "item": [
             {
+              "name": "Create specification Vodafone Mobile Subscription Specification",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create specification Vodafone Mobile Subscription Specification', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('specVodafoneMobileSubscription', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Vodafone Mobile Subscription Specification\",\n  \"description\": \"SIM and phone number on the Vodafone mobile network, which the mobile services run on\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false,\n  \"@type\": \"ResourceFacingServiceSpecification\",\n  \"@baseType\": \"ServiceSpecification\",\n  \"relatedParty\": [\n    {\n      \"id\": \"vodafone\",\n      \"name\": \"Vodafone\",\n      \"role\": \"Owner\",\n      \"@referredType\": \"Organization\"\n    }\n  ],\n  \"specCharacteristic\": [\n    {\n      \"name\": \"simType\",\n      \"description\": \"Kind of SIM that holds the subscription\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Physical SIM\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"eSIM\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"iccid\",\n      \"description\": \"Serial number of the SIM or eSIM profile\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"regex\": \"^89\\\\d{17,18}$\"\n    },\n    {\n      \"name\": \"msisdn\",\n      \"description\": \"Phone number in international format\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"regex\": \"^\\\\+[1-9]\\\\d{6,14}$\"\n    }\n  ],\n  \"resourceSpecification\": [\n    {\n      \"id\": \"vodafone-sim\",\n      \"name\": \"Vodafone SIM\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ResourceSpecification\"\n    },\n    {\n      \"id\": \"vodafone-msisdn\",\n      \"name\": \"Vodafone Phone Number\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ResourceSpecification\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceSpecification",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceSpecification"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create specification Vodafone Fibre Line Specification",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create specification Vodafone Fibre Line Specification', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('specVodafoneFibreLine', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Vodafone Fibre Line Specification\",\n  \"description\": \"Passive optical line from the exchange to the customer premises\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false,\n  \"@type\": \"ResourceFacingServiceSpecification\",\n  \"@baseType\": \"ServiceSpecification\",\n  \"relatedParty\": [\n    {\n      \"id\": \"vodafone\",\n      \"name\": \"Vodafone\",\n      \"role\": \"Owner\",\n      \"@referredType\": \"Organization\"\n    }\n  ],\n  \"specCharacteristic\": [\n    {\n      \"name\": \"installationAddressId\",\n      \"description\": \"Id of the geographic address where the line ends\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1\n    },\n    {\n      \"name\": \"ontSerialNumber\",\n      \"description\": \"Serial number of the optical network terminal at the premises\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"regex\": \"^[A-Z]{4}[0-9A-F]{8}$\"\n    },\n    {\n      \"name\": \"vlanId\",\n      \"description\": \"VLAN that carries the customer traffic\",\n      \"valueType\": \"integer\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"integer\",\n          \"valueFrom\": 2,\n          \"valueTo\": 4094,\n          \"rangeInterval\": \"closed\"\n        }\n      ]\n    },\n    {\n      \"name\": \"accessTechnology\",\n      \"description\": \"Optical technology of the line\",\n      \"valueType\": \"string\",\n      \"configurable\": false,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"XGS-PON\",\n          \"isDefault\": true\n        }\n      ]\n    }\n  ],\n  \"resourceSpecification\": [\n    {\n      \"id\": \"vodafone-ont\",\n      \"name\": \"Vodafone Optical Network Terminal\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ResourceSpecification\"\n    },\n    {\n      \"id\": \"vodafone-olt-port\",\n      \"name\": \"Vodafone Optical Line Terminal Port\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ResourceSpecification\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceSpecification",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceSpecification"
+                  ]
+                }
+              }
+            },
+            {
               "name": "Create specification Vodafone Mobile Voice Specification",
               "event": [
                 {
@@ -47,7 +131,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Vodafone Mobile Voice Specification\",\n  \"description\": \"National voice calls over 4G (VoLTE) and Wi-Fi calling\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false\n}",
+                  "raw": "{\n  \"name\": \"Vodafone Mobile Voice Specification\",\n  \"description\": \"National voice calls over 4G (VoLTE) and Wi-Fi calling\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false,\n  \"@type\": \"CustomerFacingServiceSpecification\",\n  \"@baseType\": \"ServiceSpecification\",\n  \"specCharacteristic\": [\n    {\n      \"name\": \"wifiCalling\",\n      \"description\": \"Allow calls over Wi-Fi\",\n      \"valueType\": \"boolean\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"boolean\",\n          \"value\": true,\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"boolean\",\n          \"value\": false,\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"voicemail\",\n      \"description\": \"Send unanswered calls to voicemail\",\n      \"valueType\": \"boolean\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"boolean\",\n          \"value\": true,\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"boolean\",\n          \"value\": false,\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"callBarring\",\n      \"description\": \"Outgoing calls to block\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"None\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Premium rate\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"International\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"All outgoing\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"roaming\",\n      \"description\": \"Allow calls while abroad\",\n      \"valueType\": \"boolean\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"boolean\",\n          \"value\": true,\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"boolean\",\n          \"value\": false,\n          \"isDefault\": true\n        }\n      ]\n    },\n    {\n      \"name\": \"callForwardingNumber\",\n      \"description\": \"Number to forward unanswered calls to, in international format\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 0,\n      \"maxCardinality\": 1,\n      \"regex\": \"^\\\\+[1-9]\\\\d{6,14}$\"\n    }\n  ],\n  \"serviceSpecRelationship\": [\n    {\n      \"id\": \"{{specVodafoneMobileSubscription}}\",\n      \"name\": \"Vodafone Mobile Subscription Specification\",\n      \"relationshipType\": \"dependency\",\n      \"@referredType\": \"ServiceSpecification\"\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -89,7 +173,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Vodafone 5G Mobile Data Specification\",\n  \"description\": \"5G mobile data with 4G fallback, up to 1 Gbps downlink\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false\n}",
+                  "raw": "{\n  \"name\": \"Vodafone 5G Mobile Data Specification\",\n  \"description\": \"5G mobile data with 4G fallback\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false,\n  \"@type\": \"CustomerFacingServiceSpecification\",\n  \"@baseType\": \"ServiceSpecification\",\n  \"specCharacteristic\": [\n    {\n      \"name\": \"dataAllowance\",\n      \"description\": \"Data included each month\",\n      \"valueType\": \"integer\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"integer\",\n          \"value\": 25,\n          \"unitOfMeasure\": \"GB\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 100,\n          \"unitOfMeasure\": \"GB\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 250,\n          \"unitOfMeasure\": \"GB\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"maxDownloadSpeed\",\n      \"description\": \"Highest download speed\",\n      \"valueType\": \"integer\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"integer\",\n          \"value\": 100,\n          \"unitOfMeasure\": \"Mbps\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 1000,\n          \"unitOfMeasure\": \"Mbps\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"apn\",\n      \"description\": \"Access point name that the device connects to\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"internet.example\",\n          \"isDefault\": true\n        }\n      ]\n    },\n    {\n      \"name\": \"overLimitAction\",\n      \"description\": \"What happens when the allowance is used up\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Reduce speed\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Block\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Charge\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"roaming\",\n      \"description\": \"Allow data while abroad\",\n      \"valueType\": \"boolean\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"boolean\",\n          \"value\": true,\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"boolean\",\n          \"value\": false,\n          \"isDefault\": true\n        }\n      ]\n    }\n  ],\n  \"serviceSpecRelationship\": [\n    {\n      \"id\": \"{{specVodafoneMobileSubscription}}\",\n      \"name\": \"Vodafone Mobile Subscription Specification\",\n      \"relationshipType\": \"dependency\",\n      \"@referredType\": \"ServiceSpecification\"\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -131,7 +215,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Vodafone SMS Messaging Specification\",\n  \"description\": \"Person-to-person SMS, national and international\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false\n}",
+                  "raw": "{\n  \"name\": \"Vodafone SMS Messaging Specification\",\n  \"description\": \"Person-to-person SMS, national and international\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false,\n  \"@type\": \"CustomerFacingServiceSpecification\",\n  \"@baseType\": \"ServiceSpecification\",\n  \"specCharacteristic\": [\n    {\n      \"name\": \"internationalSms\",\n      \"description\": \"Allow messages to numbers abroad\",\n      \"valueType\": \"boolean\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"boolean\",\n          \"value\": true,\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"boolean\",\n          \"value\": false,\n          \"isDefault\": true\n        }\n      ]\n    },\n    {\n      \"name\": \"premiumSms\",\n      \"description\": \"Allow messages to premium rate numbers\",\n      \"valueType\": \"boolean\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"boolean\",\n          \"value\": true,\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"boolean\",\n          \"value\": false,\n          \"isDefault\": true\n        }\n      ]\n    },\n    {\n      \"name\": \"deliveryReports\",\n      \"description\": \"Report when a message is delivered\",\n      \"valueType\": \"boolean\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"boolean\",\n          \"value\": true,\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"boolean\",\n          \"value\": false,\n          \"isDefault\": true\n        }\n      ]\n    }\n  ],\n  \"serviceSpecRelationship\": [\n    {\n      \"id\": \"{{specVodafoneMobileSubscription}}\",\n      \"name\": \"Vodafone Mobile Subscription Specification\",\n      \"relationshipType\": \"dependency\",\n      \"@referredType\": \"ServiceSpecification\"\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -150,15 +234,15 @@
               }
             },
             {
-              "name": "Create specification Vodafone eSIM Activation Specification",
+              "name": "Create specification Vodafone eSIM Profile Specification",
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('Create specification Vodafone eSIM Activation Specification', function() { pm.response.to.have.status(201); });",
-                      "pm.collectionVariables.set('specVodafoneeSIMActivation', pm.response.json().id);"
+                      "pm.test('Create specification Vodafone eSIM Profile Specification', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('specVodafoneeSIMProfile', pm.response.json().id);"
                     ]
                   }
                 }
@@ -173,7 +257,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Vodafone eSIM Activation Specification\",\n  \"description\": \"Remote download and activation of an eSIM profile\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false\n}",
+                  "raw": "{\n  \"name\": \"Vodafone eSIM Profile Specification\",\n  \"description\": \"eSIM profile that is downloaded to the customer device over the air\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false,\n  \"@type\": \"CustomerFacingServiceSpecification\",\n  \"@baseType\": \"ServiceSpecification\",\n  \"specCharacteristic\": [\n    {\n      \"name\": \"eid\",\n      \"description\": \"Identifier of the eSIM chip in the device\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"regex\": \"^89\\\\d{30}$\"\n    },\n    {\n      \"name\": \"deliveryMethod\",\n      \"description\": \"How the device gets the profile\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"QR code\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"App\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Push to device\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"confirmationCode\",\n      \"description\": \"Code that the customer has to enter before the download starts\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 0,\n      \"maxCardinality\": 1,\n      \"regex\": \"^\\\\d{4,8}$\"\n    }\n  ],\n  \"serviceSpecRelationship\": [\n    {\n      \"id\": \"{{specVodafoneMobileSubscription}}\",\n      \"name\": \"Vodafone Mobile Subscription Specification\",\n      \"relationshipType\": \"dependency\",\n      \"@referredType\": \"ServiceSpecification\"\n    }\n  ],\n  \"resourceSpecification\": [\n    {\n      \"id\": \"vodafone-esim-profile\",\n      \"name\": \"Vodafone eSIM Profile\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ResourceSpecification\"\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -215,7 +299,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Vodafone 3G Mobile Data Specification\",\n  \"description\": \"Legacy 3G mobile data, replaced by 5G Mobile Data\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Retired\",\n  \"isBundle\": false\n}",
+                  "raw": "{\n  \"name\": \"Vodafone 3G Mobile Data Specification\",\n  \"description\": \"Legacy 3G mobile data, replaced by 5G Mobile Data\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Retired\",\n  \"validFor\": {\n    \"startDateTime\": \"2012-01-01T00:00:00.000Z\",\n    \"endDateTime\": \"2024-02-29T23:59:59.000Z\"\n  },\n  \"isBundle\": false,\n  \"@type\": \"CustomerFacingServiceSpecification\",\n  \"@baseType\": \"ServiceSpecification\",\n  \"specCharacteristic\": [\n    {\n      \"name\": \"dataAllowance\",\n      \"description\": \"Data included each month\",\n      \"valueType\": \"integer\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"integer\",\n          \"value\": 1,\n          \"unitOfMeasure\": \"GB\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 5,\n          \"unitOfMeasure\": \"GB\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"apn\",\n      \"description\": \"Access point name that the device connects to\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"internet.example\",\n          \"isDefault\": true\n        }\n      ]\n    },\n    {\n      \"name\": \"roaming\",\n      \"description\": \"Allow data while abroad\",\n      \"valueType\": \"boolean\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"boolean\",\n          \"value\": true,\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"boolean\",\n          \"value\": false,\n          \"isDefault\": true\n        }\n      ]\n    }\n  ],\n  \"serviceSpecRelationship\": [\n    {\n      \"id\": \"{{specVodafoneMobileSubscription}}\",\n      \"name\": \"Vodafone Mobile Subscription Specification\",\n      \"relationshipType\": \"dependency\",\n      \"@referredType\": \"ServiceSpecification\"\n    },\n    {\n      \"id\": \"{{specVodafone5GMobileData}}\",\n      \"name\": \"Vodafone 5G Mobile Data Specification\",\n      \"relationshipType\": \"substitution\",\n      \"@referredType\": \"ServiceSpecification\"\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -257,7 +341,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Vodafone IoT SIM Connectivity Specification\",\n  \"description\": \"NB-IoT and LTE-M connectivity for low-power devices\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false\n}",
+                  "raw": "{\n  \"name\": \"Vodafone IoT SIM Connectivity Specification\",\n  \"description\": \"Low-power connectivity for connected devices\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false,\n  \"@type\": \"CustomerFacingServiceSpecification\",\n  \"@baseType\": \"ServiceSpecification\",\n  \"specCharacteristic\": [\n    {\n      \"name\": \"iccid\",\n      \"description\": \"Serial number of each SIM to connect\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1000,\n      \"regex\": \"^89\\\\d{17,18}$\"\n    },\n    {\n      \"name\": \"radioTechnology\",\n      \"description\": \"Network that the devices use\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"NB-IoT\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"LTE-M\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"apn\",\n      \"description\": \"Access point name of the private or shared IoT network\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"iot.example\",\n          \"isDefault\": true\n        }\n      ]\n    },\n    {\n      \"name\": \"dataLimit\",\n      \"description\": \"Data that each SIM can use in a month\",\n      \"valueType\": \"integer\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"integer\",\n          \"valueFrom\": 1,\n          \"valueTo\": 500,\n          \"rangeInterval\": \"closed\",\n          \"unitOfMeasure\": \"MB\"\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 10,\n          \"unitOfMeasure\": \"MB\",\n          \"isDefault\": true\n        }\n      ]\n    },\n    {\n      \"name\": \"ipAddressing\",\n      \"description\": \"How each device gets its IP address\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Dynamic\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Static\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"allowedImei\",\n      \"description\": \"Devices that the SIMs may be used in. Any device if not set\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 0,\n      \"maxCardinality\": 1000,\n      \"regex\": \"^\\\\d{15}$\"\n    }\n  ],\n  \"resourceSpecification\": [\n    {\n      \"id\": \"vodafone-iot-sim\",\n      \"name\": \"Vodafone IoT SIM\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ResourceSpecification\"\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -276,15 +360,15 @@
               }
             },
             {
-              "name": "Create specification Vodafone Fibre 100 Access Specification",
+              "name": "Create specification Vodafone Fibre Access Specification",
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('Create specification Vodafone Fibre 100 Access Specification', function() { pm.response.to.have.status(201); });",
-                      "pm.collectionVariables.set('specVodafoneFibre100Access', pm.response.json().id);"
+                      "pm.test('Create specification Vodafone Fibre Access Specification', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('specVodafoneFibreAccess', pm.response.json().id);"
                     ]
                   }
                 }
@@ -299,49 +383,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Vodafone Fibre 100 Access Specification\",\n  \"description\": \"Fibre broadband access, 100 Mbps downlink and 20 Mbps uplink\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                },
-                "url": {
-                  "raw": "{{baseUrl}}/serviceSpecification",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "serviceSpecification"
-                  ]
-                }
-              }
-            },
-            {
-              "name": "Create specification Vodafone Fibre 900 Access Specification",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Create specification Vodafone Fibre 900 Access Specification', function() { pm.response.to.have.status(201); });",
-                      "pm.collectionVariables.set('specVodafoneFibre900Access', pm.response.json().id);"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"name\": \"Vodafone Fibre 900 Access Specification\",\n  \"description\": \"Fibre broadband access, 900 Mbps downlink and 100 Mbps uplink\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false\n}",
+                  "raw": "{\n  \"name\": \"Vodafone Fibre Access Specification\",\n  \"description\": \"Fibre broadband access to the internet\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false,\n  \"@type\": \"CustomerFacingServiceSpecification\",\n  \"@baseType\": \"ServiceSpecification\",\n  \"specCharacteristic\": [\n    {\n      \"name\": \"installationAddressId\",\n      \"description\": \"Id of the geographic address where the service is installed\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1\n    },\n    {\n      \"name\": \"downloadSpeed\",\n      \"description\": \"Download speed\",\n      \"valueType\": \"integer\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"integer\",\n          \"value\": 100,\n          \"unitOfMeasure\": \"Mbps\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 900,\n          \"unitOfMeasure\": \"Mbps\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"uploadSpeed\",\n      \"description\": \"Upload speed, which follows from the download speed: 20 Mbps with 100, and 100 Mbps with 900\",\n      \"valueType\": \"integer\",\n      \"configurable\": false,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"integer\",\n          \"value\": 20,\n          \"unitOfMeasure\": \"Mbps\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 100,\n          \"unitOfMeasure\": \"Mbps\",\n          \"isDefault\": false\n        }\n      ],\n      \"charSpecRelationship\": [\n        {\n          \"name\": \"downloadSpeed\",\n          \"relationshipType\": \"dependency\"\n        }\n      ]\n    },\n    {\n      \"name\": \"staticIpAddress\",\n      \"description\": \"Give the connection a fixed public IPv4 address\",\n      \"valueType\": \"boolean\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"boolean\",\n          \"value\": true,\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"boolean\",\n          \"value\": false,\n          \"isDefault\": true\n        }\n      ]\n    },\n    {\n      \"name\": \"installationDate\",\n      \"description\": \"Date that the customer prefers for the engineer visit\",\n      \"valueType\": \"date\",\n      \"configurable\": true,\n      \"minCardinality\": 0,\n      \"maxCardinality\": 1\n    }\n  ],\n  \"serviceSpecRelationship\": [\n    {\n      \"id\": \"{{specVodafoneFibreLine}}\",\n      \"name\": \"Vodafone Fibre Line Specification\",\n      \"relationshipType\": \"dependency\",\n      \"@referredType\": \"ServiceSpecification\"\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -383,7 +425,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Vodafone Managed Home Wi-Fi Specification\",\n  \"description\": \"Vodafone-managed router with remote diagnostics\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false\n}",
+                  "raw": "{\n  \"name\": \"Vodafone Managed Home Wi-Fi Specification\",\n  \"description\": \"Vodafone-managed router with remote diagnostics\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false,\n  \"@type\": \"CustomerFacingServiceSpecification\",\n  \"@baseType\": \"ServiceSpecification\",\n  \"specCharacteristic\": [\n    {\n      \"name\": \"installationAddressId\",\n      \"description\": \"Id of the geographic address where the router is installed\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1\n    },\n    {\n      \"name\": \"ssid\",\n      \"description\": \"Name of the Wi-Fi network\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"regex\": \"^.{1,32}$\"\n    },\n    {\n      \"name\": \"securityMode\",\n      \"description\": \"Wi-Fi security\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"WPA2/WPA3\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"WPA3\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"extenderCount\",\n      \"description\": \"Number of Wi-Fi extenders to add to the router\",\n      \"valueType\": \"integer\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"integer\",\n          \"valueFrom\": 0,\n          \"valueTo\": 3,\n          \"rangeInterval\": \"closed\"\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 0,\n          \"isDefault\": true\n        }\n      ]\n    },\n    {\n      \"name\": \"guestNetwork\",\n      \"description\": \"Offer a separate network for visitors\",\n      \"valueType\": \"boolean\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"boolean\",\n          \"value\": true,\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"boolean\",\n          \"value\": false,\n          \"isDefault\": true\n        }\n      ]\n    }\n  ],\n  \"resourceSpecification\": [\n    {\n      \"id\": \"vodafone-home-router\",\n      \"name\": \"Vodafone Home Router\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ResourceSpecification\"\n    },\n    {\n      \"id\": \"vodafone-wifi-extender\",\n      \"name\": \"Vodafone Wi-Fi Extender\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ResourceSpecification\"\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -425,7 +467,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Vodafone Home and Mobile Bundle Specification\",\n  \"description\": \"Fibre 100 Access, Managed Home Wi-Fi and 5G Mobile Data as one service\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": true\n}",
+                  "raw": "{\n  \"name\": \"Vodafone Home and Mobile Bundle Specification\",\n  \"description\": \"Fibre broadband, managed home Wi-Fi and 5G mobile data as one service\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": true,\n  \"@type\": \"CustomerFacingServiceSpecification\",\n  \"@baseType\": \"ServiceSpecification\",\n  \"specCharacteristic\": [\n    {\n      \"name\": \"activationMode\",\n      \"description\": \"Start each service when it is ready, or all of them together\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"When ready\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Together\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"mobileBackup\",\n      \"description\": \"Keep the home online over 5G when the fibre line fails\",\n      \"valueType\": \"boolean\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"boolean\",\n          \"value\": true,\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"boolean\",\n          \"value\": false,\n          \"isDefault\": false\n        }\n      ]\n    }\n  ],\n  \"serviceSpecRelationship\": [\n    {\n      \"id\": \"{{specVodafoneFibreAccess}}\",\n      \"name\": \"Vodafone Fibre Access Specification\",\n      \"relationshipType\": \"aggregation\",\n      \"@referredType\": \"ServiceSpecification\"\n    },\n    {\n      \"id\": \"{{specVodafoneManagedHomeWiFi}}\",\n      \"name\": \"Vodafone Managed Home Wi-Fi Specification\",\n      \"relationshipType\": \"aggregation\",\n      \"@referredType\": \"ServiceSpecification\"\n    },\n    {\n      \"id\": \"{{specVodafone5GMobileData}}\",\n      \"name\": \"Vodafone 5G Mobile Data Specification\",\n      \"relationshipType\": \"aggregation\",\n      \"@referredType\": \"ServiceSpecification\"\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -514,7 +556,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Vodafone 5G Mobile Data\",\n  \"description\": \"5G mobile data with 4G fallback, up to 1 Gbps downlink\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specVodafone5GMobileData}}\",\n    \"name\": \"Vodafone 5G Mobile Data Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
+                  "raw": "{\n  \"name\": \"Vodafone 5G Mobile Data\",\n  \"description\": \"5G mobile data with 4G fallback\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specVodafone5GMobileData}}\",\n    \"name\": \"Vodafone 5G Mobile Data Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -575,15 +617,15 @@
               }
             },
             {
-              "name": "Create candidate Vodafone eSIM Activation",
+              "name": "Create candidate Vodafone eSIM Profile",
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('Create candidate Vodafone eSIM Activation', function() { pm.response.to.have.status(201); });",
-                      "pm.collectionVariables.set('candVodafoneeSIMActivation', pm.response.json().id);"
+                      "pm.test('Create candidate Vodafone eSIM Profile', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('candVodafoneeSIMProfile', pm.response.json().id);"
                     ]
                   }
                 }
@@ -598,7 +640,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Vodafone eSIM Activation\",\n  \"description\": \"Remote download and activation of an eSIM profile\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specVodafoneeSIMActivation}}\",\n    \"name\": \"Vodafone eSIM Activation Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
+                  "raw": "{\n  \"name\": \"Vodafone eSIM Profile\",\n  \"description\": \"eSIM profile that is downloaded to the customer device over the air\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specVodafoneeSIMProfile}}\",\n    \"name\": \"Vodafone eSIM Profile Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -640,7 +682,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Vodafone 3G Mobile Data\",\n  \"description\": \"Legacy 3G mobile data, replaced by 5G Mobile Data\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Retired\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specVodafone3GMobileData}}\",\n    \"name\": \"Vodafone 3G Mobile Data Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
+                  "raw": "{\n  \"name\": \"Vodafone 3G Mobile Data\",\n  \"description\": \"Legacy 3G mobile data, replaced by 5G Mobile Data\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Retired\",\n  \"validFor\": {\n    \"startDateTime\": \"2012-01-01T00:00:00.000Z\",\n    \"endDateTime\": \"2024-02-29T23:59:59.000Z\"\n  },\n  \"serviceSpecification\": {\n    \"id\": \"{{specVodafone3GMobileData}}\",\n    \"name\": \"Vodafone 3G Mobile Data Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -682,7 +724,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Vodafone IoT SIM Connectivity\",\n  \"description\": \"NB-IoT and LTE-M connectivity for low-power devices\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specVodafoneIoTSIMConnectivity}}\",\n    \"name\": \"Vodafone IoT SIM Connectivity Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
+                  "raw": "{\n  \"name\": \"Vodafone IoT SIM Connectivity\",\n  \"description\": \"Low-power connectivity for connected devices\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specVodafoneIoTSIMConnectivity}}\",\n    \"name\": \"Vodafone IoT SIM Connectivity Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -701,15 +743,15 @@
               }
             },
             {
-              "name": "Create candidate Vodafone Fibre 100 Access",
+              "name": "Create candidate Vodafone Fibre Access",
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('Create candidate Vodafone Fibre 100 Access', function() { pm.response.to.have.status(201); });",
-                      "pm.collectionVariables.set('candVodafoneFibre100Access', pm.response.json().id);"
+                      "pm.test('Create candidate Vodafone Fibre Access', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('candVodafoneFibreAccess', pm.response.json().id);"
                     ]
                   }
                 }
@@ -724,49 +766,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Vodafone Fibre 100 Access\",\n  \"description\": \"Fibre broadband access, 100 Mbps downlink and 20 Mbps uplink\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specVodafoneFibre100Access}}\",\n    \"name\": \"Vodafone Fibre 100 Access Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                },
-                "url": {
-                  "raw": "{{baseUrl}}/serviceCandidate",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "serviceCandidate"
-                  ]
-                }
-              }
-            },
-            {
-              "name": "Create candidate Vodafone Fibre 900 Access",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Create candidate Vodafone Fibre 900 Access', function() { pm.response.to.have.status(201); });",
-                      "pm.collectionVariables.set('candVodafoneFibre900Access', pm.response.json().id);"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"name\": \"Vodafone Fibre 900 Access\",\n  \"description\": \"Fibre broadband access, 900 Mbps downlink and 100 Mbps uplink\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specVodafoneFibre900Access}}\",\n    \"name\": \"Vodafone Fibre 900 Access Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
+                  "raw": "{\n  \"name\": \"Vodafone Fibre Access\",\n  \"description\": \"Fibre broadband access to the internet\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specVodafoneFibreAccess}}\",\n    \"name\": \"Vodafone Fibre Access Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -850,7 +850,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Vodafone Home and Mobile Bundle\",\n  \"description\": \"Fibre 100 Access, Managed Home Wi-Fi and 5G Mobile Data as one service\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specVodafoneHomeandMobileBundle}}\",\n    \"name\": \"Vodafone Home and Mobile Bundle Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
+                  "raw": "{\n  \"name\": \"Vodafone Home and Mobile Bundle\",\n  \"description\": \"Fibre broadband, managed home Wi-Fi and 5G mobile data as one service\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specVodafoneHomeandMobileBundle}}\",\n    \"name\": \"Vodafone Home and Mobile Bundle Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -873,48 +873,6 @@
         {
           "name": "3. Categories",
           "item": [
-            {
-              "name": "Create category Vodafone IoT Services",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Create category Vodafone IoT Services', function() { pm.response.to.have.status(201); });",
-                      "pm.collectionVariables.set('catVodafoneIoTServices', pm.response.json().id);"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"name\": \"Vodafone IoT Services\",\n  \"description\": \"Connectivity for connected devices, a sub-category of Mobile Services\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isRoot\": false,\n  \"serviceCandidate\": [\n    {\n      \"id\": \"{{candVodafoneIoTSIMConnectivity}}\",\n      \"name\": \"Vodafone IoT SIM Connectivity\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    }\n  ]\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                },
-                "url": {
-                  "raw": "{{baseUrl}}/serviceCategory",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "serviceCategory"
-                  ]
-                }
-              }
-            },
             {
               "name": "Create category Vodafone Mobile Services",
               "event": [
@@ -939,7 +897,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Vodafone Mobile Services\",\n  \"description\": \"Voice, data and messaging on the Vodafone mobile network\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isRoot\": true,\n  \"serviceCandidate\": [\n    {\n      \"id\": \"{{candVodafoneMobileVoice}}\",\n      \"name\": \"Vodafone Mobile Voice\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    },\n    {\n      \"id\": \"{{candVodafone5GMobileData}}\",\n      \"name\": \"Vodafone 5G Mobile Data\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    },\n    {\n      \"id\": \"{{candVodafoneSMSMessaging}}\",\n      \"name\": \"Vodafone SMS Messaging\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    },\n    {\n      \"id\": \"{{candVodafoneeSIMActivation}}\",\n      \"name\": \"Vodafone eSIM Activation\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    },\n    {\n      \"id\": \"{{candVodafone3GMobileData}}\",\n      \"name\": \"Vodafone 3G Mobile Data\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    }\n  ],\n  \"category\": [\n    {\n      \"id\": \"{{catVodafoneIoTServices}}\",\n      \"name\": \"Vodafone IoT Services\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCategory\"\n    }\n  ]\n}",
+                  "raw": "{\n  \"name\": \"Vodafone Mobile Services\",\n  \"description\": \"Voice, data and messaging on the Vodafone mobile network\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isRoot\": true,\n  \"serviceCandidate\": [\n    {\n      \"id\": \"{{candVodafoneMobileVoice}}\",\n      \"name\": \"Vodafone Mobile Voice\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    },\n    {\n      \"id\": \"{{candVodafone5GMobileData}}\",\n      \"name\": \"Vodafone 5G Mobile Data\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    },\n    {\n      \"id\": \"{{candVodafoneSMSMessaging}}\",\n      \"name\": \"Vodafone SMS Messaging\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    },\n    {\n      \"id\": \"{{candVodafoneeSIMProfile}}\",\n      \"name\": \"Vodafone eSIM Profile\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    },\n    {\n      \"id\": \"{{candVodafone3GMobileData}}\",\n      \"name\": \"Vodafone 3G Mobile Data\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -953,6 +911,90 @@
                   ],
                   "path": [
                     "serviceCategory"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Create category Vodafone IoT Services",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Create category Vodafone IoT Services', function() { pm.response.to.have.status(201); });",
+                      "pm.collectionVariables.set('catVodafoneIoTServices', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Vodafone IoT Services\",\n  \"description\": \"Connectivity for connected devices\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isRoot\": false,\n  \"parentId\": \"{{catVodafoneMobileServices}}\",\n  \"serviceCandidate\": [\n    {\n      \"id\": \"{{candVodafoneIoTSIMConnectivity}}\",\n      \"name\": \"Vodafone IoT SIM Connectivity\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceCategory",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceCategory"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Add Vodafone IoT Services to Vodafone Mobile Services",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Add Vodafone IoT Services to Vodafone Mobile Services', function() { pm.response.to.have.status(200); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"category\": [\n    {\n      \"id\": \"{{catVodafoneIoTServices}}\",\n      \"name\": \"Vodafone IoT Services\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCategory\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/serviceCategory/{{catVodafoneMobileServices}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "serviceCategory",
+                    "{{catVodafoneMobileServices}}"
                   ]
                 }
               }
@@ -981,7 +1023,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Vodafone Broadband Services\",\n  \"description\": \"Fixed access and in-home services\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isRoot\": true,\n  \"serviceCandidate\": [\n    {\n      \"id\": \"{{candVodafoneFibre100Access}}\",\n      \"name\": \"Vodafone Fibre 100 Access\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    },\n    {\n      \"id\": \"{{candVodafoneFibre900Access}}\",\n      \"name\": \"Vodafone Fibre 900 Access\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    },\n    {\n      \"id\": \"{{candVodafoneManagedHomeWiFi}}\",\n      \"name\": \"Vodafone Managed Home Wi-Fi\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    },\n    {\n      \"id\": \"{{candVodafoneHomeandMobileBundle}}\",\n      \"name\": \"Vodafone Home and Mobile Bundle\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    }\n  ]\n}",
+                  "raw": "{\n  \"name\": \"Vodafone Broadband Services\",\n  \"description\": \"Fixed access and in-home services\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isRoot\": true,\n  \"serviceCandidate\": [\n    {\n      \"id\": \"{{candVodafoneFibreAccess}}\",\n      \"name\": \"Vodafone Fibre Access\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    },\n    {\n      \"id\": \"{{candVodafoneManagedHomeWiFi}}\",\n      \"name\": \"Vodafone Managed Home Wi-Fi\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    },\n    {\n      \"id\": \"{{candVodafoneHomeandMobileBundle}}\",\n      \"name\": \"Vodafone Home and Mobile Bundle\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCandidate\"\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1028,7 +1070,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Vodafone Service Catalog\",\n  \"description\": \"Services that Vodafone runs on its own mobile, fixed and IoT networks\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"relatedParty\": [\n    {\n      \"id\": \"vodafone\",\n      \"name\": \"Vodafone\",\n      \"role\": \"Owner\",\n      \"@referredType\": \"Organization\"\n    }\n  ],\n  \"category\": [\n    {\n      \"id\": \"{{catVodafoneMobileServices}}\",\n      \"name\": \"Vodafone Mobile Services\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCategory\"\n    },\n    {\n      \"id\": \"{{catVodafoneIoTServices}}\",\n      \"name\": \"Vodafone IoT Services\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCategory\"\n    },\n    {\n      \"id\": \"{{catVodafoneBroadbandServices}}\",\n      \"name\": \"Vodafone Broadband Services\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCategory\"\n    }\n  ]\n}",
+                  "raw": "{\n  \"name\": \"Vodafone Service Catalog\",\n  \"description\": \"Services that Vodafone runs on its own mobile, fixed and IoT networks\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"validFor\": {\n    \"startDateTime\": \"2026-01-01T00:00:00.000Z\"\n  },\n  \"relatedParty\": [\n    {\n      \"id\": \"vodafone\",\n      \"name\": \"Vodafone\",\n      \"role\": \"Owner\",\n      \"@referredType\": \"Organization\"\n    }\n  ],\n  \"category\": [\n    {\n      \"id\": \"{{catVodafoneMobileServices}}\",\n      \"name\": \"Vodafone Mobile Services\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCategory\"\n    },\n    {\n      \"id\": \"{{catVodafoneBroadbandServices}}\",\n      \"name\": \"Vodafone Broadband Services\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCategory\"\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1080,7 +1122,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Partner Endpoint Protection Specification\",\n  \"description\": \"Anti-malware and web filtering for up to 5 devices\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false\n}",
+                  "raw": "{\n  \"name\": \"Partner Endpoint Protection Specification\",\n  \"description\": \"Anti-malware and web filtering for customer devices\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false,\n  \"@type\": \"CustomerFacingServiceSpecification\",\n  \"@baseType\": \"ServiceSpecification\",\n  \"specCharacteristic\": [\n    {\n      \"name\": \"accountEmail\",\n      \"description\": \"Email address of the person who manages the devices\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"regex\": \"^[^@\\\\s]+@[^@\\\\s]+\\\\.[^@\\\\s]+$\"\n    },\n    {\n      \"name\": \"deviceCount\",\n      \"description\": \"Number of devices to protect\",\n      \"valueType\": \"integer\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"integer\",\n          \"valueFrom\": 1,\n          \"valueTo\": 10,\n          \"rangeInterval\": \"closed\"\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 5,\n          \"isDefault\": true\n        }\n      ]\n    },\n    {\n      \"name\": \"operatingSystem\",\n      \"description\": \"Operating systems of the devices\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 4,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Windows\"\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"macOS\"\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Android\"\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"iOS\"\n        }\n      ]\n    },\n    {\n      \"name\": \"webFilterLevel\",\n      \"description\": \"Which websites to block\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Off\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Malicious sites\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Family\",\n          \"isDefault\": false\n        }\n      ]\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1122,7 +1164,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Partner Cloud Backup Specification\",\n  \"description\": \"Encrypted cloud backup, 200 GB per customer\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false\n}",
+                  "raw": "{\n  \"name\": \"Partner Cloud Backup Specification\",\n  \"description\": \"Encrypted cloud backup of customer files\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false,\n  \"@type\": \"CustomerFacingServiceSpecification\",\n  \"@baseType\": \"ServiceSpecification\",\n  \"specCharacteristic\": [\n    {\n      \"name\": \"accountEmail\",\n      \"description\": \"Email address that the backup account belongs to\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"regex\": \"^[^@\\\\s]+@[^@\\\\s]+\\\\.[^@\\\\s]+$\"\n    },\n    {\n      \"name\": \"storageSize\",\n      \"description\": \"Storage for the backups\",\n      \"valueType\": \"integer\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"integer\",\n          \"value\": 200,\n          \"unitOfMeasure\": \"GB\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 1000,\n          \"unitOfMeasure\": \"GB\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 2000,\n          \"unitOfMeasure\": \"GB\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"backupFrequency\",\n      \"description\": \"How often to back up\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Hourly\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Daily\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Weekly\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"retentionPeriod\",\n      \"description\": \"How long to keep deleted files\",\n      \"valueType\": \"integer\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"integer\",\n          \"value\": 30,\n          \"unitOfMeasure\": \"day\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 90,\n          \"unitOfMeasure\": \"day\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 365,\n          \"unitOfMeasure\": \"day\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"dataRegion\",\n      \"description\": \"Where the backups are stored\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"UK\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"EU\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"encryption\",\n      \"description\": \"Encryption of the stored files\",\n      \"valueType\": \"string\",\n      \"configurable\": false,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"AES-256\",\n          \"isDefault\": true\n        }\n      ]\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1164,7 +1206,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Partner Identity Monitoring Specification\",\n  \"description\": \"Alerts when customer credentials appear in a data breach\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"In test\",\n  \"isBundle\": false\n}",
+                  "raw": "{\n  \"name\": \"Partner Identity Monitoring Specification\",\n  \"description\": \"Alerts when customer credentials appear in a data breach\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"In test\",\n  \"isBundle\": false,\n  \"@type\": \"CustomerFacingServiceSpecification\",\n  \"@baseType\": \"ServiceSpecification\",\n  \"specCharacteristic\": [\n    {\n      \"name\": \"monitoredEmail\",\n      \"description\": \"Email addresses to look for\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 5,\n      \"regex\": \"^[^@\\\\s]+@[^@\\\\s]+\\\\.[^@\\\\s]+$\"\n    },\n    {\n      \"name\": \"monitoredPhoneNumber\",\n      \"description\": \"Phone numbers to look for, in international format\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 0,\n      \"maxCardinality\": 5,\n      \"regex\": \"^\\\\+[1-9]\\\\d{6,14}$\"\n    },\n    {\n      \"name\": \"alertChannel\",\n      \"description\": \"How to alert the customer\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 3,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Email\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"SMS\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"App\",\n          \"isDefault\": false\n        }\n      ]\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1206,7 +1248,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Partner Video Streaming Specification\",\n  \"description\": \"HD and 4K video streaming on up to 3 screens\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false\n}",
+                  "raw": "{\n  \"name\": \"Partner Video Streaming Specification\",\n  \"description\": \"Video streaming of films and series\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false,\n  \"@type\": \"CustomerFacingServiceSpecification\",\n  \"@baseType\": \"ServiceSpecification\",\n  \"specCharacteristic\": [\n    {\n      \"name\": \"accountEmail\",\n      \"description\": \"Email address that the customer signs in with\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"regex\": \"^[^@\\\\s]+@[^@\\\\s]+\\\\.[^@\\\\s]+$\"\n    },\n    {\n      \"name\": \"videoQuality\",\n      \"description\": \"Highest video quality\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"HD\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"4K\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"simultaneousStreams\",\n      \"description\": \"Number of screens that can play at the same time\",\n      \"valueType\": \"integer\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"integer\",\n          \"value\": 1,\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 2,\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 3,\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"maturityRating\",\n      \"description\": \"Highest age rating to show, as a BBFC rating\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"U\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"PG\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"12\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"15\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"18\",\n          \"isDefault\": true\n        }\n      ]\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1248,7 +1290,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Partner Music Streaming Specification\",\n  \"description\": \"Ad-free music streaming with offline playback\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false\n}",
+                  "raw": "{\n  \"name\": \"Partner Music Streaming Specification\",\n  \"description\": \"Ad-free music streaming with offline playback\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false,\n  \"@type\": \"CustomerFacingServiceSpecification\",\n  \"@baseType\": \"ServiceSpecification\",\n  \"specCharacteristic\": [\n    {\n      \"name\": \"accountEmail\",\n      \"description\": \"Email address that the customer signs in with\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"regex\": \"^[^@\\\\s]+@[^@\\\\s]+\\\\.[^@\\\\s]+$\"\n    },\n    {\n      \"name\": \"planType\",\n      \"description\": \"Who can use the service\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Individual\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Family\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"audioQuality\",\n      \"description\": \"Highest audio quality\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Standard\",\n          \"isDefault\": false\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"High\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Lossless\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"offlineDevices\",\n      \"description\": \"Number of devices that can store music\",\n      \"valueType\": \"integer\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"integer\",\n          \"valueFrom\": 1,\n          \"valueTo\": 5,\n          \"rangeInterval\": \"closed\"\n        },\n        {\n          \"valueType\": \"integer\",\n          \"value\": 3,\n          \"isDefault\": true\n        }\n      ]\n    },\n    {\n      \"name\": \"explicitContent\",\n      \"description\": \"Allow explicit content\",\n      \"valueType\": \"boolean\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"boolean\",\n          \"value\": true,\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"boolean\",\n          \"value\": false,\n          \"isDefault\": false\n        }\n      ]\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1290,7 +1332,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Partner Entertainment Bundle Specification\",\n  \"description\": \"Video Streaming and Music Streaming as one service\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": true\n}",
+                  "raw": "{\n  \"name\": \"Partner Entertainment Bundle Specification\",\n  \"description\": \"Video and music streaming as one service\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": true,\n  \"@type\": \"CustomerFacingServiceSpecification\",\n  \"@baseType\": \"ServiceSpecification\",\n  \"specCharacteristic\": [\n    {\n      \"name\": \"accountEmail\",\n      \"description\": \"Email address that the customer signs in to both services with\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"regex\": \"^[^@\\\\s]+@[^@\\\\s]+\\\\.[^@\\\\s]+$\"\n    }\n  ],\n  \"serviceSpecRelationship\": [\n    {\n      \"id\": \"{{specPartnerVideoStreaming}}\",\n      \"name\": \"Partner Video Streaming Specification\",\n      \"relationshipType\": \"aggregation\",\n      \"@referredType\": \"ServiceSpecification\"\n    },\n    {\n      \"id\": \"{{specPartnerMusicStreaming}}\",\n      \"name\": \"Partner Music Streaming Specification\",\n      \"relationshipType\": \"aggregation\",\n      \"@referredType\": \"ServiceSpecification\"\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1332,7 +1374,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Partner Screen Repair Specification\",\n  \"description\": \"Next-day handset screen repair at the customer address\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false\n}",
+                  "raw": "{\n  \"name\": \"Partner Screen Repair Specification\",\n  \"description\": \"Handset screen repair at the customer address\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"isBundle\": false,\n  \"@type\": \"CustomerFacingServiceSpecification\",\n  \"@baseType\": \"ServiceSpecification\",\n  \"specCharacteristic\": [\n    {\n      \"name\": \"deviceImei\",\n      \"description\": \"IMEI of the handset to repair\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"regex\": \"^\\\\d{15}$\"\n    },\n    {\n      \"name\": \"deviceModel\",\n      \"description\": \"Make and model of the handset\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1\n    },\n    {\n      \"name\": \"repairAddressId\",\n      \"description\": \"Id of the geographic address to visit\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1\n    },\n    {\n      \"name\": \"contactNumber\",\n      \"description\": \"Phone number for the technician to call, in international format\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"regex\": \"^\\\\+[1-9]\\\\d{6,14}$\"\n    },\n    {\n      \"name\": \"serviceLevel\",\n      \"description\": \"How soon the technician visits\",\n      \"valueType\": \"string\",\n      \"configurable\": true,\n      \"minCardinality\": 1,\n      \"maxCardinality\": 1,\n      \"characteristicValueSpecification\": [\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Next working day\",\n          \"isDefault\": true\n        },\n        {\n          \"valueType\": \"string\",\n          \"value\": \"Within 3 working days\",\n          \"isDefault\": false\n        }\n      ]\n    },\n    {\n      \"name\": \"appointmentDate\",\n      \"description\": \"Date that the customer prefers\",\n      \"valueType\": \"date\",\n      \"configurable\": true,\n      \"minCardinality\": 0,\n      \"maxCardinality\": 1\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1379,7 +1421,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Partner Endpoint Protection\",\n  \"description\": \"Anti-malware and web filtering for up to 5 devices\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specPartnerEndpointProtection}}\",\n    \"name\": \"Partner Endpoint Protection Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
+                  "raw": "{\n  \"name\": \"Partner Endpoint Protection\",\n  \"description\": \"Anti-malware and web filtering for customer devices\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specPartnerEndpointProtection}}\",\n    \"name\": \"Partner Endpoint Protection Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1421,7 +1463,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Partner Cloud Backup\",\n  \"description\": \"Encrypted cloud backup, 200 GB per customer\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specPartnerCloudBackup}}\",\n    \"name\": \"Partner Cloud Backup Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
+                  "raw": "{\n  \"name\": \"Partner Cloud Backup\",\n  \"description\": \"Encrypted cloud backup of customer files\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specPartnerCloudBackup}}\",\n    \"name\": \"Partner Cloud Backup Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1505,7 +1547,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Partner Video Streaming\",\n  \"description\": \"HD and 4K video streaming on up to 3 screens\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specPartnerVideoStreaming}}\",\n    \"name\": \"Partner Video Streaming Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
+                  "raw": "{\n  \"name\": \"Partner Video Streaming\",\n  \"description\": \"Video streaming of films and series\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specPartnerVideoStreaming}}\",\n    \"name\": \"Partner Video Streaming Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1589,7 +1631,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Partner Entertainment Bundle\",\n  \"description\": \"Video Streaming and Music Streaming as one service\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specPartnerEntertainmentBundle}}\",\n    \"name\": \"Partner Entertainment Bundle Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
+                  "raw": "{\n  \"name\": \"Partner Entertainment Bundle\",\n  \"description\": \"Video and music streaming as one service\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specPartnerEntertainmentBundle}}\",\n    \"name\": \"Partner Entertainment Bundle Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1631,7 +1673,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Partner Screen Repair\",\n  \"description\": \"Next-day handset screen repair at the customer address\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specPartnerScreenRepair}}\",\n    \"name\": \"Partner Screen Repair Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
+                  "raw": "{\n  \"name\": \"Partner Screen Repair\",\n  \"description\": \"Handset screen repair at the customer address\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"serviceSpecification\": {\n    \"id\": \"{{specPartnerScreenRepair}}\",\n    \"name\": \"Partner Screen Repair Specification\",\n    \"version\": \"1.0\",\n    \"@referredType\": \"ServiceSpecification\"\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1809,7 +1851,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Partner Service Catalog\",\n  \"description\": \"Services that a third-party partner runs, for Vodafone to sell alongside its own\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"relatedParty\": [\n    {\n      \"id\": \"example-partner\",\n      \"name\": \"Example Partner Ltd\",\n      \"role\": \"Owner\",\n      \"@referredType\": \"Organization\"\n    }\n  ],\n  \"category\": [\n    {\n      \"id\": \"{{catPartnerSecurityServices}}\",\n      \"name\": \"Partner Security Services\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCategory\"\n    },\n    {\n      \"id\": \"{{catPartnerEntertainmentServices}}\",\n      \"name\": \"Partner Entertainment Services\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCategory\"\n    },\n    {\n      \"id\": \"{{catPartnerDeviceCareServices}}\",\n      \"name\": \"Partner Device Care Services\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCategory\"\n    }\n  ]\n}",
+                  "raw": "{\n  \"name\": \"Partner Service Catalog\",\n  \"description\": \"Services that a third-party partner runs, for Vodafone to sell alongside its own\",\n  \"version\": \"1.0\",\n  \"lifecycleStatus\": \"Active\",\n  \"validFor\": {\n    \"startDateTime\": \"2026-01-01T00:00:00.000Z\",\n    \"endDateTime\": \"2028-12-31T23:59:59.000Z\"\n  },\n  \"relatedParty\": [\n    {\n      \"id\": \"example-partner\",\n      \"name\": \"Example Partner Ltd\",\n      \"role\": \"Owner\",\n      \"@referredType\": \"Organization\"\n    }\n  ],\n  \"category\": [\n    {\n      \"id\": \"{{catPartnerSecurityServices}}\",\n      \"name\": \"Partner Security Services\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCategory\"\n    },\n    {\n      \"id\": \"{{catPartnerEntertainmentServices}}\",\n      \"name\": \"Partner Entertainment Services\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCategory\"\n    },\n    {\n      \"id\": \"{{catPartnerDeviceCareServices}}\",\n      \"name\": \"Partner Device Care Services\",\n      \"version\": \"1.0\",\n      \"@referredType\": \"ServiceCategory\"\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
