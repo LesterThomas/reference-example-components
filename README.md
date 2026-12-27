@@ -38,7 +38,7 @@ To uninstall the chart:
 
 ## User interfaces
 
-These charts are ordinary Helm charts, not ODA Components. Each one is installed next to the component it works with.
+A user interface is a solution component: an ODA Component that TM Forum has no specification for. Each one is installed next to the component it works with, and declares that component's APIs as dependent APIs.
 
 | User interface | Chart name | Chart | Source |
 |----------------|------------|-------|--------|

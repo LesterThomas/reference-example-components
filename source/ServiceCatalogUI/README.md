@@ -137,11 +137,14 @@ The component enforces these permissions when its chart is installed with `secur
 
 | Environment variable | Default | Description |
 |---|---|---|
+| `CANVAS_INFO_URL` | empty | Canvas information service. With it, the addresses come from the Canvas, and the next five variables are not used |
 | `CATALOG_RELEASE_NAME` | `r1` | Helm release of the component |
 | `CATALOG_COMPONENT_NAME` | `<release>-servicecatalogmanagement` | Name of the component |
 | `SERVICE_CATALOG_URL` | `http://<release>-svcatapi:8080/<component>/tmf-api/serviceCatalogManagement/v4` | TMF633 base URL |
 | `SERVICE_QUALITY_URL` | `http://<release>-svcqualapi:8080/<component>/tmf-api/serviceQualityManagement/v4` | TMF657 base URL |
 | `PERMISSIONS_URL` | `http://<release>-permissionspecapi:8080/<component>/rolesAndPermissionsManagement/v5` | TMF672 base URL |
+| `COMPONENT_NAME` | empty | The interface's own component name. Required with `CANVAS_INFO_URL` |
+| `LOCAL_GATEWAY_URL` | empty | Used in place of `localhost` addresses from the Canvas, without checking the certificate |
 | `OIDC_ISSUER` | empty | Keycloak realm as browsers reach it. Empty means no sign-in |
 | `OIDC_INTERNAL_URL` | the issuer | Keycloak realm as the server reaches it |
 | `OIDC_CLIENT_ID` | `service-catalog-ui` | Keycloak client that people sign in with |
