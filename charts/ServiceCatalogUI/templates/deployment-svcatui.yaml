@@ -60,7 +60,16 @@ spec:
           value: {{ . | quote }}
         {{- end }}
         {{- end }}
-        {{- if .Values.signIn.issuer }}
+        {{- if include "servicecatalogui.usesExposedUI" . }}
+        {{- $secret := printf "%s-oidc" (include "servicecatalogui.exposedUIName" .) }}
+        {{- range $variable, $key := dict "OIDC_ISSUER" "issuer" "OIDC_INTERNAL_URL" "internal-issuer" "OIDC_CLIENT_ID" "client-id" "OIDC_CLIENT_SECRET" "client-secret" "PUBLIC_URL" "public-url" }}
+        - name: {{ $variable }}
+          valueFrom:
+            secretKeyRef:
+              name: {{ $secret }}
+              key: {{ $key }}
+        {{- end }}
+        {{- else if .Values.signIn.issuer }}
         - name: OIDC_ISSUER
           value: {{ .Values.signIn.issuer | quote }}
         {{- with .Values.signIn.internalUrl }}
@@ -78,10 +87,10 @@ spec:
         {{- end }}
         - name: PUBLIC_URL
           value: {{ required "signIn.publicUrl is required" .Values.signIn.publicUrl | quote }}
+        {{- end }}
         {{- with .Values.signIn.componentClientId }}
         - name: CATALOG_CLIENT_ID
           value: {{ . | quote }}
-        {{- end }}
         {{- end }}
         {{- with include "servicecatalogui.basePath" . }}
         - name: BASE_PATH

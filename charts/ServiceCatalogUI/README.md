@@ -5,7 +5,7 @@ A web interface for viewing and editing everything in a [Service Catalog Managem
 It is a **solution component**: an ODA Component that TM Forum has no specification for. It has the id `SOL-ServiceCatalogUI` in place of a TMFC number, and follows the same model as the standard components:
 
 - It declares the TMF633, TMF657 and TMF672 APIs of a Service Catalog Management component as [dependent APIs](#dependent-apis), and the Canvas gives it their addresses.
-- It is published on the Canvas gateway.
+- It is published on the Canvas gateway, with an [ExposedUI](#exposedui) resource where the Canvas has one.
 - It declares its [metrics](#metrics-and-traces), and sends traces to the Canvas.
 - The Canvas creates the [role](#who-can-use-it) that people need to open it.
 
@@ -22,7 +22,7 @@ helm install catalog-ui oda-components/servicecatalogui -n components \
   --set-string 'podAnnotations.traffic\.sidecar\.istio\.io/excludeOutboundPorts=8083'
 ```
 
-Then connect its [dependent APIs](#dependent-apis), and open https://localhost/catalog-ui-servicecatalogui/ui/.
+On a Canvas with the [ExposedUI](#exposedui) resource, leave out the `signIn` settings. Then connect its [dependent APIs](#dependent-apis), and open https://localhost/catalog-ui-servicecatalogui/ui/.
 
 Without `signIn.issuer` there is no sign-in, so anyone who can reach the gateway can change the catalog and its roles. Set `gateway.enabled=false` in that case.
 
@@ -40,7 +40,17 @@ Any role connects the interface. It calls the APIs with the token of the person 
 - The interface refuses to work if the three APIs belong to different components, because the permissions of one would then decide what people may do in another.
 - It checks the addresses every 10 seconds. When it loses one it says that it is not connected, and `kubectl logs` says which API is missing.
 
-## Sign-in
+## ExposedUI
+
+`ExposedUI` is a proposed addition to the ODA Canvas, with an operator in [TMFOP013-User-Interface-Management](https://github.com/LesterThomas/TMFOP013-User-Interface-Management). On a Canvas that has it, this chart declares an `ExposedUI` named `<component name>-ui`, and the Canvas publishes the interface, creates its Keycloak client and gives it the client's secret. You don't create a client or set `signIn` values, and everything is removed with the release:
+
+```
+kubectl get exposeduis -n components
+```
+
+On other Canvases, or with `exposedUI.enabled=false`, the chart publishes the interface with its own VirtualService, and sign-in is set up as described next. The chart decides this at each install or upgrade, so upgrade the release after adding the operator to a Canvas.
+
+## Sign-in without ExposedUI
 
 People can sign in with Keycloak and see only what their role allows. In Keycloak it needs a client for the interface, with the redirect address `<publicUrl><basePath>/auth/callback` and the post logout redirect address `<publicUrl><basePath>/`. The [sample accounts script](../../source/ServiceCatalogManagement/tests/VodafoneAndPartner/README.md#accounts-for-the-user-interface) creates that client and some users.
 
@@ -103,6 +113,8 @@ Those charts were not ODA Components. To keep an installation as it was, add `co
 | `canvas.localGatewayUrl` | `https://istio-ingress.istio-ingress.svc.cluster.local` | Used in place of `https://localhost` in those addresses, without checking the certificate |
 | `gateway.enabled` | `true` | Publishes the interface with an Istio VirtualService |
 | `gateway.name`, `gateway.host` | `canvas/component-gateway`, `*` | Istio Gateway and host name of that VirtualService |
+| `exposedUI.enabled` | `true` | Uses the `ExposedUI` resource, if the Canvas has it, in place of that VirtualService and the `signIn` settings |
+| `exposedUI.title` | `Service Catalog` | The name that people see, for example in a portal |
 | `catalog.releaseName` | `r1` | Helm release name of the component |
 | `catalog.componentName` | `<releaseName>-servicecatalogmanagement` | Name of the component |
 | `catalog.urls.serviceCatalog` | built from the names | Base URL of the TMF633 API |

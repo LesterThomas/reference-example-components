@@ -10,7 +10,12 @@ The Service Catalog UI works with the component {{ .Values.catalog.componentName
 {{- end }}
 
 To open it:
-{{- if .Values.gateway.enabled }}
+{{- if include "servicecatalogui.usesExposedUI" . }}
+
+The Canvas publishes it and sets up its sign-in. Its address and state are in:
+
+  kubectl get exposedui -n {{ .Release.Namespace }} {{ include "servicecatalogui.exposedUIName" . }}
+{{- else if .Values.gateway.enabled }}
 
   {{ trimSuffix "/" .Values.signIn.publicUrl }}{{ include "servicecatalogui.basePath" . }}/
 {{- else }}

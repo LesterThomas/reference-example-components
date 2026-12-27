@@ -42,6 +42,13 @@ gateway:
   name: canvas/component-gateway
   host: "*"
 
+# On a Canvas that has the ExposedUI resource, the Canvas publishes the interface and sets up its sign-in.
+# The VirtualService above and the "signIn" settings below, except componentClientId, are then not used.
+exposedUI:
+  enabled: true
+  # The name that people see, for example in a portal.
+  title: Service Catalog
+
 # Without a Canvas: the Service Catalog Management component that the interface works with.
 catalog:
   # Helm release name of the component.
