@@ -3,7 +3,7 @@ import http from 'node:http';
 import https from 'node:https';
 import { accessInLinks } from './access.js';
 import { tlsFor } from './dependencies.js';
-import { createLog, reasonIn, sentWith, span } from './log.js';
+import { addressOf, createLog, reasonIn, sentWith, span } from './log.js';
 import { callDuration, refusedCalls, signIns } from './metrics.js';
 import { outgoing } from './tracing.js';
 
@@ -91,7 +91,7 @@ export function createAuth({
   };
   const logins = new Map();
   const sessions = new Map();
-  const loginPath = new URL(`${realm}/protocol/openid-connect/auth`).pathname;
+  const loginUrl = `${realm}/protocol/openid-connect/auth`;
   const tokenUrl = new URL(`${backChannel}/protocol/openid-connect/token`);
 
   /** The session of a request, if it has not ended. */
@@ -166,7 +166,7 @@ export function createAuth({
     const [key, state, nonce, verifier] = [random(), random(), random(), random()];
     const page = query.get('return') || '';
     logins.set(key, { state, nonce, verifier, page: page.startsWith('#/') ? page : '', started: now, expires: now + LOGIN_MS });
-    redirect(res, `${realm}/protocol/openid-connect/auth?${new URLSearchParams({
+    redirect(res, `${loginUrl}?${new URLSearchParams({
       response_type: 'code', scope: 'openid', client_id: clientId, redirect_uri: redirectUri, state, nonce,
       code_challenge: sha256(verifier), code_challenge_method: 'S256',
     })}`, [cookie(LOGIN_COOKIE, key, LOGIN_MS / 1000)]);
@@ -199,12 +199,12 @@ export function createAuth({
       // The same person signing in again keeps their log. Anyone else starts with an empty one.
       if (old && old.subject === session.subject) Object.assign(session, { log: old.log, letExpire: old.letExpire });
       session.log.add({
-        to: 'keycloak', method: 'GET', path: loginPath, result: 'Redirect', time: pending.started,
+        to: 'keycloak', method: 'GET', url: addressOf(loginUrl), result: 'Redirect', time: pending.started,
         text: 'The browser was sent to Keycloak to sign in.',
       });
       keepTokens(session, answer);
       session.log.add({
-        to: 'keycloak', method: 'POST', path: tokenUrl.pathname, status: 200, started,
+        to: 'keycloak', method: 'POST', url: addressOf(tokenUrl), status: 200, started,
         text: `The interface exchanged the sign-in code for a token. ${lifetimes(session)}`,
       });
       const sessionId = random();
@@ -232,7 +232,7 @@ export function createAuth({
   async function refresh(session) {
     const started = Date.now();
     const left = session.accessExpires - started;
-    const call = { to: 'keycloak', method: 'POST', path: tokenUrl.pathname, started };
+    const call = { to: 'keycloak', method: 'POST', url: addressOf(tokenUrl), started };
     const old = `token ${session.token}, which ${left > 0 ? `had ${span(left)} left` : `expired ${span(-left)} ago`}`;
     try {
       const answer = await tokenRequest({ grant_type: 'refresh_token', refresh_token: session.refreshToken });
@@ -278,7 +278,7 @@ export function createAuth({
     const { accessToken } = session;
     const left = session.accessExpires - Date.now();
     const sent = sentWith(session.token, left);
-    const call = { to: 'component', method: 'GET', path: new URL(url).pathname, started: Date.now() };
+    const call = { to: 'component', method: 'GET', url: addressOf(url), started: Date.now() };
     const outgoingCall = outgoing('GET', `${service} entry point`, new URL(url).hostname);
     let status = 0;
     let text;

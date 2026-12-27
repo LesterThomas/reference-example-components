@@ -4,7 +4,7 @@ import https from 'node:https';
 import path from 'node:path';
 import { AuthError } from './auth.js';
 import { tlsFor } from './dependencies.js';
-import { reasonIn, sentWith } from './log.js';
+import { addressOf, reasonIn, sentWith } from './log.js';
 import { callDuration, refusedCalls } from './metrics.js';
 import { outgoing, traced } from './tracing.js';
 
@@ -54,7 +54,7 @@ async function authorize(auth, req, route, target) {
   const session = await auth.session(req);
   if (!session) throw new AuthError(401, 'Not signed in', 'You are not signed in.');
   const refuse = (text, message) => {
-    session.log.add({ to: 'component', method: req.method, path: target.pathname, result: 'Not sent', rejected: true, text });
+    session.log.add({ to: 'component', method: req.method, url: addressOf(target), result: 'Not sent', rejected: true, text });
     refusedCalls.inc({ by: 'interface', api: route.service });
     throw new AuthError(403, 'Access denied', message);
   };
@@ -113,7 +113,7 @@ function logCall({ auth, session, route, method, target, started, token, left, s
   else if (route.type && auth.accepted(session, left)) {
     text += ' The component accepted it anyway, so it is not checking tokens. The interface renews them early again.';
   }
-  session.log.add({ to: 'component', method, path: target.pathname, status, result: failure && 'No answer', started, rejected: Boolean(failure) || status >= 400, text });
+  session.log.add({ to: 'component', method, url: addressOf(target), status, result: failure && 'No answer', started, rejected: Boolean(failure) || status >= 400, text });
 }
 
 /** Forwards a request to the component. A person's request is sent again if only its token had expired. */

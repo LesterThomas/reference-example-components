@@ -253,8 +253,11 @@ test('logs sign-in and calls, without any secret', async () => {
   await get('/api/catalog/serviceCatalog', session);
   const log = await readLog(session);
   expect(brief(log)).toEqual([['keycloak', 'Redirect'], ['keycloak', 200], ['component', 200], ['component', 200]]);
+  expect(log.entries.slice(0, 3).map(({ url }) => url)).toEqual([
+    'http://keycloak.test/realms/r/protocol/openid-connect/auth', `${keycloak}/realms/r/protocol/openid-connect/token`, `${keycloak}/catalog/`,
+  ]);
   expect(log.entries[1].text).toMatch(/exchanged the sign-in code for a token. Token 1 is valid for (5 min|4 min 59 s|4 min 60 s)/);
-  expect(log.entries[3]).toMatchObject({ method: 'GET', path: '/catalog/serviceCatalog', text: expect.stringMatching(/^Sent with token 1, valid/) });
+  expect(log.entries[3]).toMatchObject({ method: 'GET', url: `${keycloak}/catalog/serviceCatalog`, text: expect.stringMatching(/^Sent with token 1, valid/) });
   expect(log.token.number).toBe(1);
   expect(JSON.stringify(log)).not.toMatch(/x\.ey|"refresh"|code_verifier|code=/);
   expect((await readLog(session, log.entries.at(-1).id)).entries).toEqual([]);
