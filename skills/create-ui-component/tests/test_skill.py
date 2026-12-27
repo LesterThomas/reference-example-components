@@ -2,7 +2,7 @@
 
     cd skills/create-ui-component && python -B -m unittest discover -s tests
 
-- An Inventory UI and a v5 catalog interface are generated in a temporary folder. Their own tests pass, the pages
+- An inventory interface and a v5 catalog interface are generated in a temporary folder. Their own tests pass, the pages
   build, and their charts render with and without a Canvas.
 - The scripts refuse choices that cannot work, and do not write over an interface.
 - The files that are meant to be the same as in the Service Catalog UI still are.
@@ -90,14 +90,14 @@ class Generated(unittest.TestCase):
 
     def test_inventory(self):
         repo = self.repo("inventory")
-        config = self.draft("InventoryUI", "ProductInventory=TMF637", "ServiceInventory=TMF638")
+        config = self.draft("StockUI", "ProductInventory=TMF637", "ServiceInventory=TMF638")
         refused = self.generate(repo, config, ok=False)
         self.assertIn("replace this text", refused.stderr)
         self.assertFalse((repo / "source").exists())
 
         self.generate(repo, self.written(config))
-        self.assertIn("[charts/InventoryUI](charts/InventoryUI/)", (repo / "README.md").read_text(encoding="utf-8"))
-        image = [i for i in yaml.safe_load((repo / "dockerbuild-config.yaml").read_text(encoding="utf-8"))["images"] if i["name"] == "inventoryui"]
+        self.assertIn("[charts/StockUI](charts/StockUI/)", (repo / "README.md").read_text(encoding="utf-8"))
+        image = [i for i in yaml.safe_load((repo / "dockerbuild-config.yaml").read_text(encoding="utf-8"))["images"] if i["name"] == "stockui"]
         self.assertEqual([i["organization"] for i in image], ["example"])
         for path in image[0]["paths"]:
             self.assertTrue((repo / path).exists(), path)
@@ -110,24 +110,24 @@ class Generated(unittest.TestCase):
         with self.subTest("chart"):
             if not HELM:
                 self.skipTest("helm is missing")
-            on_canvas = self.rendered(repo, "InventoryUI")
-            component = on_canvas["Component", "ui-inventoryui"]["spec"]
+            on_canvas = self.rendered(repo, "StockUI")
+            component = on_canvas["Component", "ui-stockui"]["spec"]
             for part, api in (("ProductInventory", "TMF637"), ("ServiceInventory", "TMF638")):
                 [use] = [d for d in component["coreFunction"]["dependentAPIs"] if d["id"] == api]
                 chart = "".join(f.read_text(encoding="utf-8") for f in (REPO / "charts" / part / "templates").glob("component-*.yaml"))
                 self.assertIn(use["specification"][0]["url"], chart)
-            self.assertIn(("VirtualService", "ui-inventoryui"), on_canvas)
-            with_exposed_ui = self.rendered(repo, "InventoryUI", *EXPOSED_UI)
-            self.assertIn(("ExposedUI", "ui-inventoryui-ui"), with_exposed_ui)
-            self.assertNotIn(("VirtualService", "ui-inventoryui"), with_exposed_ui)
-            alone = self.rendered(repo, "InventoryUI", "--set", "component.enabled=false,gateway.enabled=false,components.serviceinventory.releaseName=si")
+            self.assertIn(("VirtualService", "ui-stockui"), on_canvas)
+            with_exposed_ui = self.rendered(repo, "StockUI", *EXPOSED_UI)
+            self.assertIn(("ExposedUI", "ui-stockui-ui"), with_exposed_ui)
+            self.assertNotIn(("VirtualService", "ui-stockui"), with_exposed_ui)
+            alone = self.rendered(repo, "StockUI", "--set", "component.enabled=false,gateway.enabled=false,components.serviceinventory.releaseName=si")
             self.assertEqual({kind for kind, _ in alone}, {"Deployment", "Service"})
-            env = {e["name"]: e.get("value") for e in alone["Deployment", "ui-inventoryui"]["spec"]["template"]["spec"]["containers"][0]["env"]}
+            env = {e["name"]: e.get("value") for e in alone["Deployment", "ui-stockui"]["spec"]["template"]["spec"]["containers"][0]["env"]}
             self.assertEqual(json.loads(env["UPSTREAMS"])["serviceinventory"], {
                 "component": "si-serviceinventory",
                 "apis": {"tmf638": "http://si-serviceinventoryapi:8080/si-serviceinventory/tmf-api/serviceInventory/v4"}})
         with self.subTest("source"):
-            self.check_source(repo, "InventoryUI")
+            self.check_source(repo, "StockUI")
 
     def test_v5_and_permission_sets(self):
         repo = self.repo("catalog")
