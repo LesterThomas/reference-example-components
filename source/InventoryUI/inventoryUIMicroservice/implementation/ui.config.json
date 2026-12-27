@@ -84,7 +84,7 @@
           "service": "serviceinventoryapi",
           "port": 8080,
           "path": "/tmf-api/serviceInventory/v4",
-          "docs": "api-docs",
+          "docs": "/api-docs",
           "entryPoint": true,
           "resources": [
             {
