@@ -2,26 +2,34 @@
 
 This folder contains Postman collections for loading and cleaning up sample test data in a **Product Ordering Management v4** (`po1`) component instance.
 
-The test data models a Vodafone RedBrand scenario with three customer product orders and a RedBrand `PermissionSpecificationSet`.
+The test data models a Vodafone RedBrand scenario with four customer product orders and a RedBrand `PermissionSpecificationSet`.
 
 ## Collections
 
 | File | Purpose |
 |------|---------|
-| `RetailandWholesale.postman_collection.json` | Creates 3 product orders and the RedBrand PermissionSpecificationSet |
+| `RetailandWholesale.postman_collection.json` | Creates 4 product orders and the RedBrand PermissionSpecificationSet |
 | `RetailandWholesale_Cleanup.postman_collection.json` | Deletes **every** product order in the component, and the RedBrand PermissionSpecificationSet |
 
 ## Data Created
 
 ### Product Orders
 
-| Order | Products |
-|-------|---------|
-| Unlimited Max SIM Only 24-month | Unlimited Max SIM Only 24-month (×1) |
-| Fibre 900 Pro + Unlimited Lite Bundle | Fibre 900 Pro Broadband (×1), Unlimited Lite SIM Only 12-month (×1) |
-| Pay As You Go Starter | Pay As You Go Starter (×3) |
+| Order | Products | The customer's choices |
+|-------|---------|---------|
+| Unlimited Max SIM Only 24-month | Unlimited Max SIM Only 24-month (×1) | eSIM, keeps their phone number, roaming on |
+| Fibre 900 Pro and Unlimited Lite | Fibre 900 Pro Broadband (×1) | Installation address and date, static IP address, two Wi-Fi extenders |
+| | Unlimited Lite SIM Only 12-month (×1) | Physical SIM, new number |
+| Pay As You Go Starter | Pay As You Go Starter (×3) | Physical SIMs, new numbers, automatic top-up of £10 |
+| Home Broadband + Mobile Bundle | Home Broadband + Mobile Bundle (×1) | Both parts start together, mobile backup on |
+| | Fibre 100 Broadband (×1) | Installation address and date |
+| | Unlimited Lite SIM Only 12-month (×1) | eSIM, keeps their phone number |
 
-Every order is owned by `Vodafone` (`relatedParty.id` = `vodafone`), like the RedBrand catalog that its offerings come from. The component creates a product with the same owner in the Product Inventory for each order item.
+The choices are in the `product.productCharacteristic` of each order item. Their names and values come from the [product specifications](../../../ProductCatalog/tests/RetailandWholesale/README.md#product-specifications), including the values that the offering fixes, such as the speed. The component does not check them against the specification. `itemTerm` is the contract length.
+
+The bundle is one order item, and each of its parts is another. The item of the bundle refers to its parts in `productOrderItemRelationship`, with the type `bundles`. The parts are not nested inside it, because the component creates products only for the items at the top level of an order.
+
+Every order is owned by `Vodafone` (`relatedParty.id` = `vodafone`), like the RedBrand catalog that its offerings come from. The component creates a product with the same owner and characteristics in the Product Inventory for each order item.
 
 ### Permission Specification Sets
 
@@ -38,7 +46,7 @@ The rules are under [role-based access](../../README.md#role-based-access). The 
 ## Prerequisites
 
 - A running `po1` ProductOrderCaptureAndValidation component instance (see `charts/ProductOrderCaptureAndValidation`)
-- The [retail and wholesale data](../../../ProductCatalog/tests/RetailandWholesale/README.md) loaded in the Product Catalog that the component is connected to
+- The [retail and wholesale data](../../../ProductCatalog/tests/RetailandWholesale/README.md) loaded in the Product Catalog that the component is connected to, in the version that has product characteristics
 - [Newman](https://github.com/postmanlabs/newman) CLI, version 6 or later, or [Postman](https://www.postman.com/) desktop app
 
 ## Configuration
