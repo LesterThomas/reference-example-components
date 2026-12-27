@@ -38,6 +38,7 @@ In its **management function** it implements:
   ```
   rate(servicecatalogmanagement_api_counter{NotificationEvent="ServiceCatalogCreateEvent"}[5m])
   ```
+  Prometheus from the Canvas observability stack collects it when the Canvas API operator is set to `ServiceMonitor`. The operator creates the ServiceMonitor with the component, so changing that setting has no effect on a component that is already installed.
 
 * Outbound Open Telemetry events. Configure in `values.yaml`:
   ```yaml
