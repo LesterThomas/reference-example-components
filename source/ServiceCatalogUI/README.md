@@ -56,7 +56,7 @@ When editing, each characteristic has a control that follows from its definition
 
 ## About page
 
-**Help**, at the top of the menu, opens a page that describes the component, each of its TM Forum Open APIs and each resource in them. It appears on top of the current page, so a form that is being filled in is kept. The **?** next to a title or a field opens the same page at the topic that explains it.
+**Help**, at the top of the menu, opens a page that describes the component, each of its TM Forum Open APIs and each resource in them. It leaves out the Party Role Management API (TMF669), which the component only keeps for backwards compatibility. It appears on top of the current page, so a form that is being filled in is kept. The **?** next to a title or a field opens the same page at the topic that explains it.
 
 The text is in `web/src/aboutTopics.js`. The tests compare it with the API descriptions of the component's services, and fail if a resource is missing or if the page names an operation or attribute that the API does not have. They need the rest of this repository for that. The component diagram, `web/public/component-diagram.svg`, is a copy of the one in the component's chart. Copy it again when that one changes, or the tests fail.
 

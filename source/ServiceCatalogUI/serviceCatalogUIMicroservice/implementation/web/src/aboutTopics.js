@@ -15,7 +15,7 @@ const TOPICS = [
     ],
     points: [
       ['Core', 'The Service Catalog and Service Quality Management APIs, and optionally the Process Flow API. A Model Context Protocol (MCP) server also gives AI agents access to the service catalog.'],
-      ['Security', 'The User Roles and Permissions API, which says what each role may do. The component can be installed with the Party Role API instead.'],
+      ['Security', 'The User Roles and Permissions API, which says what each role may do.'],
       ['Management', 'Metrics that count each change to the catalog, and traces for monitoring.'],
     ],
     after: ['This interface is a separate application. It stores nothing itself, and reads and changes everything through the component’s APIs.'],
@@ -195,7 +195,7 @@ const TOPICS = [
   },
 
   {
-    id: 'TMF701', group: 'Optional: TMF701 and TMF669', title: 'Process Flow Management API', code: 'TMF701',
+    id: 'TMF701', group: 'Optional: TMF701', title: 'Process Flow Management API', code: 'TMF701',
     text: [
       'Follows the steps of a business process, such as approving a new service.',
       'It is off unless the component is installed with `processflow.enabled=true`. This interface has no pages for it.',
@@ -225,26 +225,6 @@ const TOPICS = [
       taskFlowRelationship: 'Links to other tasks, such as the one that comes before it.',
     },
     see: ['processFlow'],
-  },
-  {
-    id: 'TMF669', group: 'Optional: TMF701 and TMF669', title: 'Party Role Management API', code: 'TMF669',
-    text: [
-      'An alternative to the User Roles and Permissions API. The component has one or the other, and uses this one when it is installed with `permissionspec.enabled=false`.',
-      'It only names roles and cannot say what they may do. Permission sets and access by organization do not work with it, and this interface has no pages for it.',
-    ],
-    resources: ['partyRole'],
-    see: ['TMF672', 'events'],
-  },
-  {
-    id: 'partyRole', title: 'Party roles', api: 'TMF669', operations: ALL,
-    text: ['The part that a person or an organization plays, such as “catalog manager”.'],
-    attributes: {
-      name: 'The name of the role.',
-      engagedParty: 'Who plays the role.',
-      status: 'Where the role is in its life.',
-      validFor: 'The period in which the role applies.',
-    },
-    see: ['TMF672'],
   },
 
   {

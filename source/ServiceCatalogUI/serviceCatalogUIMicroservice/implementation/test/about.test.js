@@ -9,7 +9,6 @@ const FILES = {
   TMF633: 'ServiceCatalogManagement/serviceCatalogMicroservice/implementation/api/swagger.yaml',
   TMF657: 'ServiceCatalogManagement/serviceQualityManagementMicroservice/implementation/api/swagger.yaml',
   TMF701: 'ServiceCatalogManagement/processFlowMicroservice/implementation/api/swagger.yaml',
-  TMF669: 'ProductCatalog/partyRoleMicroservice/implementation/api/swagger.yaml',
   TMF672: 'ProductCatalog/permissionSpecificationSetMicroservice/implementation/api/TMF672-Roles_And_Permissions-v5.0.0.oas.yaml',
 };
 const NAMES = { get: 'View', post: 'Create', patch: 'Edit', delete: 'Delete' };
@@ -68,6 +67,12 @@ test('the authentication topics come before the ideas used throughout, and have 
   const { width, height } = topicOf('authentication').diagram;
   expect(svg).toContain(`viewBox="0 0 ${width} ${height}"`);
   expect(svg).not.toMatch(/<style|style=/); // the content security policy would block it
+});
+
+test('roles are only explained with the User Roles and Permissions API', () => {
+  // The component still offers TMF669 for backwards compatibility, but new installs should not use it.
+  const diagram = fs.readFileSync(new URL('../web/public/component-diagram.svg', import.meta.url), 'utf8');
+  for (const text of [JSON.stringify(ABOUT), diagram]) expect(text).not.toMatch(/TMF669|party ?role/i);
 });
 
 test('every link leads to a topic', () => {
