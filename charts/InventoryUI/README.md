@@ -4,7 +4,7 @@ A web interface for viewing and editing the products and services that customers
 
 It is a **solution component**: an ODA Component that TM Forum has no specification for. It has the id `SOL-InventoryUI` in place of a TMFC number, and follows the same model as the standard components. The Canvas gives it the addresses of its dependent APIs, publishes it on the gateway, collects its [metrics](#metrics-and-traces) and creates the [role](#who-can-use-it) that people need to open it.
 
-**Product Inventory, Service Inventory: no access checks.** Everyone who may open the interface can see and change everything there. So can anything else that reaches the APIs, with or without this interface. The `add-component-access-control` skill adds checks to a component. Set its `accessControl` to `true` in `ui.config.json` after that.
+Each component checks the token of the person when it is installed with `security.authorization.mode=enforce`, and the interface then only shows what their roles allow. Without that setting, everyone who may open the interface can see and change everything.
 
 ## Installation
 

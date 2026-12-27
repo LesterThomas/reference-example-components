@@ -100,7 +100,8 @@ def tokens(config, organization, folder, microservice):
     resources = [[c["title"], a["id"], f"`{r['type']}`", ", ".join({"GET": "View", "POST": "create", "PATCH": "edit", "DELETE": "delete"}[o] for o in r["operations"])]
                  for c in components for a in c["apis"] for r in a["resources"]]
     unchecked = [c["title"] for c in components if not c.get("accessControl")]
-    access = "Each component checks the token of the person, and the interface only shows what their roles allow."
+    access = ("Each component checks the token of the person when it is installed with `security.authorization.mode=enforce`, and the interface then only shows "
+              "what their roles allow. Without that setting, everyone who may open the interface can see and change everything.")
     if unchecked:
         access = (f"**{', '.join(unchecked)}: no access checks.** Everyone who may open the interface can see and change everything there. So can anything else that reaches the APIs, "
                   "with or without this interface. The `add-component-access-control` skill adds checks to a component. Set its `accessControl` to `true` in `ui.config.json` after that.")

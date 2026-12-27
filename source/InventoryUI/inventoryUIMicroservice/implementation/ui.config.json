@@ -19,7 +19,7 @@
       "code": "TMFC005",
       "title": "Product Inventory",
       "about": "Holds the products that customers have, such as a broadband subscription, with their status and price.",
-      "accessControl": false,
+      "accessControl": true,
       "apis": [
         {
           "key": "tmf637",
@@ -59,8 +59,10 @@
               "attributes": {
                 "status": "Where the product is in its life, such as active or terminated.",
                 "realizingService": "The services that deliver this product.",
-                "productOffering": "What was sold."
-              }
+                "productOffering": "What was sold.",
+                "relatedParty": "The people and organizations involved. The one with the role Owner and the referred type Organization decides which roles can see it."
+              },
+              "help": "Where access checks are on, a product without an owner is only visible to an administrator. Add the owner under Related parties when you create it."
             }
           ]
         }
@@ -71,7 +73,7 @@
       "code": "TMFC008",
       "title": "Service Inventory",
       "about": "Holds the services that deliver those products, such as an internet access line, with their state and characteristics.",
-      "accessControl": false,
+      "accessControl": true,
       "apis": [
         {
           "key": "tmf638",
@@ -111,8 +113,9 @@
                 "state": "The life cycle state of the service.",
                 "serviceSpecification": "The specification from which this service was instantiated.",
                 "serviceCharacteristic": "A list of characteristics that characterize this service.",
-                "relatedParty": "A list of related party references."
-              }
+                "relatedParty": "The people and organizations involved. The one with the role Owner and the referred type Organization decides which roles can see it."
+              },
+              "help": "Where access checks are on, a service without an owner is only visible to an administrator. Add the owner under Related parties when you create it."
             }
           ]
         }
