@@ -84,10 +84,9 @@ With `mode=enforce`, the chart also makes its Services `ClusterIP` instead of `N
 
 **What is not protected yet.** Do not rely on `enforce` alone where callers are not trusted:
 
-* The Service Catalog and Service Quality Management APIs read all permission sets on an internal port that needs no token and cannot change them. The chart's NetworkPolicy lets only those two reach the port, but Kubernetes ignores the policy if the cluster's network does not support NetworkPolicies. Anything inside such a cluster can then read the sets.
 * Anyone who can reach the TMF672 API can register a listener, because the Canvas does so without a token. Listeners learn which role changed, but not what it may do.
 * The TMF701 Process Flow Management API, which is off by default, does not check tokens.
-* MongoDB has no password, so anything inside the cluster can read it.
+* MongoDB has no password, so anything inside the cluster can read it, including the permission sets.
 
 ## Microservices
 
@@ -142,18 +141,18 @@ helm install r1 .\servicecatalogmanagement --set permissionspec.enabled=false -n
 |---|---|---|
 | `mongodb.port` | `27017` | Port for the MongoDB instance (host derived from release name) |
 | `mongodb.database` | `tmf` | Database name |
-| `svcatapi.image` | `lesterthomas/servicecatalogapi:1.0.4` | Docker image for the Service Catalog API microservice |
+| `svcatapi.image` | `lesterthomas/servicecatalogapi:1.0.5` | Docker image for the Service Catalog API microservice |
 | `svcatapi.otlp.console.enabled` | `false` | Log OpenTelemetry traces to console |
 | `svcatapi.otlp.protobuffCollector.enabled` | `true` | Send OpenTelemetry traces to the OTLP collector |
 | `svcatapi.otlp.protobuffCollector.url` | `http://observability-opentelemetry-collector...` | OTLP collector endpoint URL |
-| `svcqualapi.image` | `lesterthomas/servicequalityapi:1.0.2` | Docker image for the Service Quality Management API microservice |
+| `svcqualapi.image` | `lesterthomas/servicequalityapi:1.0.3` | Docker image for the Service Quality Management API microservice |
 | `processflow.enabled` | `false` | Deploy the TMF701 Process Flow Management API microservice |
 | `processflow.image` | `lesterthomas/processflowapi:1.0.1` | Docker image for the Process Flow API microservice |
 | `component.MCPServer.enabled` | `true` | Deploy the MCP server for AI agent access to the Service Catalog API |
 | `mcp.image` | `lesterthomas/servicecatalogmcp:1.0.2` | Docker image for the MCP server microservice |
 | `metrics.image` | `lesterthomas/servicecatalogmetrics:1.0.1` | Docker image for the open metrics microservice |
 | `permissionspec.enabled` | `true` | Use TMF672 PermissionSpecificationSet API (set `false` for TMF669 PartyRole) |
-| `permissionspec.image` | `lesterthomas/permissionspecapi:1.0.3` | Docker image for the TMF672 role management microservice |
+| `permissionspec.image` | `lesterthomas/permissionspecapi:1.0.4` | Docker image for the TMF672 role management microservice |
 | `security.authorization.mode` | `off` | Role-based access: `off`, `log` or `enforce` |
 | `security.authorization.issuer` | empty | Accepted `iss` claim of the tokens. Separate several with commas |
 | `security.authorization.jwksUrl` | empty | URL of the issuer's public keys, as reached from the cluster |

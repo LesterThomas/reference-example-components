@@ -67,43 +67,65 @@ function parsePermission(permission) {
   return { resource, write: action === 'readwrite', organizations };
 }
 
+/** What the sets allow the roles. A set without an involvementRole is for the role with its name. */
+function grantsFrom(sets, roles) {
+  const permissions = [].concat(...sets
+    .filter(set => roles.includes(set.involvementRole || set.name))
+    .map(set => set.permissionSpecification || []));
+  return new Grants(permissions.map(parsePermission).filter(Boolean));
+}
+
+const unavailable = () => new TError(TErrorEnum.SERVICE_UNAVAILABLE, 'The permissions of the role could not be read');
+
 /**
+ * Reads the permission sets from the TMF672 API with the caller's own token. That API lets everyone
+ * read the sets of their own roles, so the component needs no account of its own.
  * @param {string} url - the permissionSpecificationSet collection of the TMF672 API
- * @returns a function that gives the Grants of a list of role names
+ * @returns a function that gives the Grants of a caller, from the roles and the Authorization
+ * header of a token that has been validated
  */
 function createRoleLookup(url) {
-  let loading = null;
-  let expires = 0;
+  // By role names. Only finished lookups are kept, so a token that expires fails nobody else's, and an
+  // answer is never reused after it expires, so that a permission that was taken away does not come back.
+  const cache = new Map();
 
-  // A failed load is not kept, and an old answer is never reused after it expires,
-  // so that a permission that was taken away does not come back.
-  function permissionSets() {
-    if (!loading || Date.now() > expires) {
-      expires = Date.now() + CACHE_MS;
-      const current = axios.get(url, { timeout: TIMEOUT_MS }).then(response => {
-        if (!Array.isArray(response.data)) throw new Error('the answer is not a list');
-        return response.data;
-      });
-      current.catch(() => { if (loading === current) loading = null; });
-      loading = current;
-    }
-    return loading;
-  }
-
-  return async function grantsFor(roles) {
+  return async function grantsFor(roles, authorization) {
     if (roles.length === 0) return new Grants([]);
+    const key = JSON.stringify([...roles].sort());
+    const now = Date.now();
+    const known = cache.get(key);
+    if (known && now < known.expires) return known.grants;
+
     let sets;
     try {
-      sets = await permissionSets();
+      const response = await axios.get(url, { timeout: TIMEOUT_MS, headers: { Authorization: authorization } });
+      if (!Array.isArray(response.data)) throw new Error('the answer is not a list');
+      sets = response.data;
     } catch (error) {
+      // Never log the error itself, which holds the token
       console.log('rolePermissions: could not read ' + url + ': ' + error.message);
-      throw new TError(TErrorEnum.SERVICE_UNAVAILABLE, 'The permissions of the role could not be read');
+      // The token was valid a moment ago, so it has expired since
+      if (error.response && error.response.status === 401) {
+        throw new TError(TErrorEnum.INVALID_CREDENTIALS, 'The access token is not valid');
+      }
+      throw unavailable();
     }
-    const permissions = [].concat(...sets
-      .filter(set => roles.includes(set.involvementRole || set.name))
-      .map(set => set.permissionSpecification || []));
-    return new Grants(permissions.map(parsePermission).filter(Boolean));
+    const grants = grantsFrom(sets, roles);
+    cache.forEach((entry, name) => { if (now >= entry.expires) cache.delete(name); });
+    cache.set(key, { grants, expires: now + CACHE_MS });
+    return grants;
   };
 }
 
-module.exports = { createRoleLookup, Grants, parsePermission, ALL_ORGANIZATIONS };
+/**
+ * Reads what roles allow when their owner is not calling, and so sends no token: to decide which
+ * listeners may receive an event. The TMF672 API keeps the sets in the component's own database.
+ * If it did not, this would find none, and listeners would receive nothing.
+ * @returns a function that gives the Grants of a list of role names
+ */
+async function storedRoleLookup(db) {
+  const sets = await db.collection('PermissionSpecificationSet').find({}).toArray();
+  return roles => grantsFrom(sets, roles);
+}
+
+module.exports = { createRoleLookup, storedRoleLookup, Grants, parsePermission, ALL_ORGANIZATIONS };

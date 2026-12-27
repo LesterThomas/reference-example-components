@@ -169,7 +169,8 @@ class Chart(Base):
     def test_service_catalog_gives_the_chart_of_today(self):
         chart = self.checkout("charts/ServiceCatalogManagement", commit=BEFORE) / "charts/ServiceCatalogManagement"
         apply_chart.apply(chart, ["svcatapi", "svcqualapi"])
-        images = lambda s: re.sub(r"(?m)^(\s+(?:image|version): ).*", r"\1x", s)
+        # Chart 1.0.13 added a label for Prometheus, which has nothing to do with access
+        images = lambda s: re.sub(r"(?m)^    name: \S+-sm\n", "", re.sub(r"(?m)^(\s+(?:image|version): ).*", r"\1x", s))
         for mode in ("off", "log", "enforce"):
             self.assertEqual(images(self.render(chart, mode)), images(self.render(REPO / "charts/ServiceCatalogManagement", mode)), mode)
 
@@ -180,7 +181,7 @@ class Chart(Base):
         self.assertEqual(apply_chart.apply(chart, ["partymanagementapi"])[0], [], "second run")
 
         after = self.render(chart, "off").splitlines()
-        self.assertEqual([b.strip() for a, b in zip(before, after, strict=True) if a != b], ["path: /healthz"])
+        self.assertEqual([b.strip() for a, b in zip(before, after, strict=True) if a != b], ["path: /healthz"] * 2, "the probes of the API and of the TMF672 API")
         for mode in ("off", "log", "enforce"):
             run(HELM, "lint", str(chart), *KEYS, "--set", f"security.authorization.mode={mode}")
         docs = [d for d in yaml.safe_load_all(self.render(chart, "enforce")) if d]

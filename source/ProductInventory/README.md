@@ -130,7 +130,7 @@ The images are published to the `tmforumodacanvas` Docker Hub organization by th
 
 | Image | Dockerfile |
 |-------|------------|
-| `lesterthomas/productinventoryapi:1.0.2` | `productinventory-dockerfile` |
+| `lesterthomas/productinventoryapi:1.0.3` | `productinventory-dockerfile` |
 | `tmforumodacanvas/productinventorymetrics:1.0.0` | `openMetricsMicroservice-dockerfile` |
 | `tmforumodacanvas/productinventoryinitialization:1.0.0` | `productinventoryinitialization-dockerfile` |
 | `tmforumodacanvas/productinventory-roleinitialization:1.0.0` | `roleinitialization-dockerfile` |

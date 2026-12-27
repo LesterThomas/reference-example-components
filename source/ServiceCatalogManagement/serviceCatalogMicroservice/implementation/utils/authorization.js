@@ -1,7 +1,7 @@
 'use strict';
 
 const {createTokenValidator} = require('./accessToken');
-const {createRoleLookup, ALL_ORGANIZATIONS} = require('./rolePermissions');
+const {createRoleLookup, storedRoleLookup, ALL_ORGANIZATIONS} = require('./rolePermissions');
 const scope = require('./organizationScope');
 const {getResponseType} = require('./swaggerUtils');
 const {TError, TErrorEnum, sendError} = require('./errorUtils');
@@ -42,7 +42,7 @@ const LISTENER_PATH = /^\/listener\//;
 async function identify(req) {
   const caller = await validateToken(req.headers.authorization);
   req.caller = caller;
-  return { caller, grants: await grantsFor(caller.roles) };
+  return { caller, grants: await grantsFor(caller.roles, req.headers.authorization) };
 }
 
 const actionOf = method => method.toUpperCase() === 'GET' ? 'Read' : 'ReadWrite';
@@ -178,9 +178,11 @@ async function recipients(db, clients, type, doc) {
   }
   const limitedType = scope.RESOURCES.includes(type);
   const claims = limitedType ? await scope.claimsOn(db, type, doc) : [];
-  for (const client of clients.filter(c => c._access)) {
+  const listeners = clients.filter(c => c._access);
+  const grantsOf = listeners.length > 0 ? await storedRoleLookup(db) : null;
+  for (const client of listeners) {
     try {
-      const organizations = (await grantsFor(client._access.roles)).organizations(type, 'Read');
+      const organizations = grantsOf(client._access.roles).organizations(type, 'Read');
       if (!organizations) continue;
       if (organizations === ALL_ORGANIZATIONS) {
         result.push({ client, doc });

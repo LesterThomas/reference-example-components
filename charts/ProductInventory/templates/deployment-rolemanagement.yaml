@@ -44,21 +44,15 @@ spec:
         {{- include "productinventory.authorizationEnv" . | nindent 8 }}
         - name: AUTHORIZATION_ADMIN_ROLE
           value: {{ .Values.security.authorization.administratorRole | quote }}
-        - name: INTERNAL_PORT
-          value: "8081"
         {{- end }}
         imagePullPolicy: Always
         ports:
         - name: {{.Release.Name}}-psapi
           containerPort: 8080
-        {{- if ne $mode "off" }}
-        - name: internal
-          containerPort: 8081
-        {{- end }}
         startupProbe:
           httpGet:
-            path: /{{.Release.Name}}-{{.Values.component.name}}/rolesAndPermissionsManagement/v5/permissionSpecificationSet
-            port: {{ if eq $mode "off" }}8080{{ else }}internal{{ end }}
+            path: /healthz
+            port: 8080
           initialDelaySeconds: 10
           periodSeconds: 5
           failureThreshold: 30

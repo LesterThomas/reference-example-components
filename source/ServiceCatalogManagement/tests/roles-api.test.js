@@ -46,15 +46,15 @@ function freePort() {
 }
 
 async function start(env) {
-  const [port, internalPort] = [await freePort(), await freePort()];
-  const instance = { root: `http://127.0.0.1:${port}`, internal: `http://127.0.0.1:${internalPort}${BASE}`, output: '' };
+  const port = await freePort();
+  const instance = { root: `http://127.0.0.1:${port}`, output: '' };
   instance.url = instance.root + BASE;
   const child = spawn(process.execPath, ['index.js'], {
     cwd: service, stdio: ['ignore', 'pipe', 'pipe'],
     env: Object.assign({}, process.env, {
       PORT: String(port), COMPONENT_NAME: COMPONENT, NODE_ENV: 'production', NO_PROXY: '127.0.0.1',
       MONGODB_HOST: mongoHost, MONGODB_PORT: mongoPort, MONGODB_DATABASE: database
-    }, env && { INTERNAL_PORT: String(internalPort), AUTHORIZATION_ISSUER: ISSUER, AUTHORIZATION_JWKS_URL: supportUrl + '/certs',
+    }, env && { AUTHORIZATION_ISSUER: ISSUER, AUTHORIZATION_JWKS_URL: supportUrl + '/certs',
       AUTHORIZATION_ADMIN_ROLE: ADMIN }, env)
   });
   child.stdout.on('data', data => { instance.output += data; });
@@ -243,14 +243,13 @@ test('PATCH can change the permissions in a set', async () => {
   assert.equal((await change([{ '@type': 'PermissionSpecification', name: 'no function or action' }])).status, 400);
 });
 
-test('the internal port reads permission sets without a token and does nothing else', async () => {
-  const list = await call('GET', enforced.internal + SETS);
-  assert.equal(list.status, 200);
-  assert.ok(list.body.length > 0);
-  assert.equal((await call('GET', enforced.internal + SETS + '/' + list.body[0].id)).status, 200);
-  for (const [method, url] of [['POST', SETS], ['PATCH', SETS + '/' + list.body[0].id], ['DELETE', SETS + '/' + list.body[0].id], ['POST', '/hub']]) {
-    assert.equal((await call(method, enforced.internal + url, { body: set('x') })).status, 404, method + ' ' + url);
+test('the health check needs no token and shows no data', async () => {
+  for (const instance of [open, enforced]) {
+    const res = await call('GET', instance.root + '/healthz');
+    assert.equal(res.status, 200);
+    assert.equal(res.text, 'OK');
   }
+  assert.equal((await call('POST', enforced.root + '/healthz', { body: {} })).status, 401);
 });
 
 test('a listener can be registered without a token, and hears which role changed but not what it may do', async () => {

@@ -107,5 +107,12 @@ use an account of its own, which would give every caller that account's data. Se
 ## The TMF672 API
 
 Its source is `source/ProductCatalog/permissionSpecificationSetMicroservice`, which every component uses.
-It has its own checks. Use `permissionspecapi` 1.0.3 or later: that version keeps changes to the
-administrator role, and lets people read the sets of their own roles. Do not run the script on it, or on `partyRoleMicroservice`.
+It has its own checks. Use `permissionspecapi` 1.0.4 or later: it keeps changes to the
+administrator role, lets people read the sets of their own roles, and has a `/healthz` for the startup probe.
+
+The other APIs read the caller's permission sets from it with the caller's own token, so nothing needs a
+port without a token. An event has no such token: whoever registered the listener is not there when
+somebody else changes a resource. For events only, `rolePermissions.js` reads the listener's sets from the
+`PermissionSpecificationSet` collection, so the API and the TMF672 API must share a database, as the
+charts of `create-oda-component` do.
+ Do not run the script on it, or on `partyRoleMicroservice`.

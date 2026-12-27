@@ -14,7 +14,7 @@ They cover create, list, retrieve, patch and delete for every resource of the TM
 
 `authorization.test.js` covers role-based access to the TMF633 and TMF657 APIs: refused tokens, what each role sees and may change, which operations the entry point shows, and which events reach a listener. It signs its own tokens and stands in for Keycloak and the TMF672 API.
 
-`roles-api.test.js` covers the TMF672 API: who may read and change the permission sets, reading those of your own roles, the entry point, the internal port, and what listeners are told.
+`roles-api.test.js` covers the TMF672 API: who may read and change the permission sets, reading those of your own roles, the entry point, the health check, and what listeners are told.
 
 To check a running component with a real Keycloak, use the data and the script in [`AccessControl/`](AccessControl/). To do it from Postman, use the collections in [`TokenTests/`](TokenTests/).
 

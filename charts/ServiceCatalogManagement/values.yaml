@@ -63,8 +63,8 @@ mongodb:
   database: tmf
 
 svcatapi:
-  image: lesterthomas/servicecatalogapi:1.0.4
-  versionLabel: servicecatalogapi-1.0.4
+  image: lesterthomas/servicecatalogapi:1.0.5
+  versionLabel: servicecatalogapi-1.0.5
   otlp:
     console:
       enabled: false
@@ -73,8 +73,8 @@ svcatapi:
       url: http://observability-opentelemetry-collector.monitoring.svc.cluster.local:4318/v1/traces
 
 svcqualapi:
-  image: lesterthomas/servicequalityapi:1.0.2
-  versionLabel: servicequalityapi-1.0.2
+  image: lesterthomas/servicequalityapi:1.0.3
+  versionLabel: servicequalityapi-1.0.3
   otlp:
     console:
       enabled: false
@@ -105,8 +105,8 @@ partyrole:
   versionLabel: partyroleapi-1.0.1
 
 permissionspec:
-  image: lesterthomas/permissionspecapi:1.0.3
-  versionLabel: permissionspecapi-1.0.3
+  image: lesterthomas/permissionspecapi:1.0.4
+  versionLabel: permissionspecapi-1.0.4
   enabled: true
 
 canvasinfo:

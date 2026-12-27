@@ -36,7 +36,7 @@ images:
     republishedFrom: lesterthomas/partyroleapi:1.1
   - name: permissionspecapi
     organization: lesterthomas
-    version: 1.0.3
+    version: 1.0.4
     context: source/ProductCatalog
     dockerfile: permissionspec-dockerfile
     paths:
@@ -140,7 +140,7 @@ images:
   # ProductInventory
   - name: productinventoryapi
     organization: lesterthomas
-    version: 1.0.2
+    version: 1.0.3
     context: source/ProductInventory
     dockerfile: productinventory-dockerfile
     paths:
@@ -216,7 +216,7 @@ images:
   # ServiceCatalogManagement
   - name: servicecatalogapi
     organization: lesterthomas
-    version: 1.0.4
+    version: 1.0.5
     context: source/ServiceCatalogManagement
     dockerfile: svcatapi-dockerfile
     paths:
@@ -225,7 +225,7 @@ images:
     republishedFrom: lesterthomas/servicecatalogapi:0.2
   - name: servicequalityapi
     organization: lesterthomas
-    version: 1.0.2
+    version: 1.0.3
     context: source/ServiceCatalogManagement
     dockerfile: svcqualapi-dockerfile
     paths:
@@ -291,7 +291,7 @@ images:
   # ServiceInventory
   - name: serviceinventoryapi
     organization: lesterthomas
-    version: 1.0.2
+    version: 1.0.3
     context: source/ServiceInventory
     dockerfile: serviceinventory-dockerfile
     paths:

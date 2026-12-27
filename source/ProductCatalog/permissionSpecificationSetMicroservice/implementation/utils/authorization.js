@@ -107,7 +107,7 @@ function readable(req, criteria) {
   return enforcing && req.ownSetsOnly ? { $and: [criteria, setsOf(req.caller.roles)] } : criteria;
 }
 
-/** Middleware for the public port. It must come before everything that reads or changes data. */
+/** Middleware for every request. It must come before everything that reads or changes data. */
 function middleware(basePath) {
   return (req, res, next) => {
     if (mode === 'off' || isOpen(req, basePath)) return next();
@@ -159,14 +159,6 @@ function entrypoint(basePath) {
   };
 }
 
-/** Middleware for the internal port, which can only read permission sets. */
-function internalOnly(basePath) {
-  return (req, res, next) => {
-    if (req.method === 'GET' && isPermissionSets(pathOf(req), basePath)) return next();
-    sendError(res, new TError(TErrorEnum.RESOURCE_NOT_FOUND, 'This port can only read permission sets'));
-  };
-}
-
 // Never logs the token, or the query, which can hold data
 function log(req, outcome) {
   const { client, subject, roles } = req.caller || { roles: [] };
@@ -192,4 +184,4 @@ function eventContent(event) {
   return result;
 }
 
-module.exports = { middleware, entrypoint, internalOnly, readable, eventContent };
+module.exports = { middleware, entrypoint, readable, eventContent };

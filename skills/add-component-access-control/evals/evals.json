@@ -24,7 +24,7 @@
         "The access test ran and its result is reported",
         "The chart was rendered or linted in all three modes",
         "permissionspec.image was changed to a build that checks tokens",
-        "The answer names MongoDB without a password and port 8081 as unprotected",
+        "The answer names MongoDB without a password as unprotected",
         "Nothing was installed on a cluster"
       ]
     },

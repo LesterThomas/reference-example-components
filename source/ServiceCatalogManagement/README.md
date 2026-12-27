@@ -143,7 +143,8 @@ The TMF672 API (`permissionspecapi`, whose source is in [`ProductCatalog`](../Pr
 - With `enforce`, the Component declares this role and the Canvas role as static roles, because the job that creates the Canvas role has no token.
 - The entry point lists every operation for the administrator role, and only the GET operations for other roles. Otherwise it follows the same rules as the ones of the other two APIs.
 - Registering a listener needs no token, because the Canvas registers one without it. Listeners are told the id, name and role of the set that changed, and not its permissions.
-- The Service Catalog and Service Quality Management APIs read the permission sets on a second port, 8081, which needs no token and can only read. It has its own Service, the gateway has no route to it, and a NetworkPolicy lets only those two connect to it. Other applications, such as the [user interface](../ServiceCatalogUI/), use the TMF672 API with the person's token.
+- The Service Catalog and Service Quality Management APIs read the permission sets of the caller's roles from this API with the caller's own token, like other applications such as the [user interface](../ServiceCatalogUI/). An event has no token of the listener, so to decide who receives it they read the listener's sets from the component's database.
+- `/healthz` needs no token. It is for the startup probe and shows no data.
 
 Other components use the same image. Without `AUTHORIZATION_MODE` it needs no token, as before.
 
@@ -158,8 +159,8 @@ The images are published to Docker Hub, in the `tmforumodacanvas` organization o
 
 | Image | Dockerfile |
 |-------|------------|
-| `lesterthomas/servicecatalogapi:1.0.4` | `svcatapi-dockerfile` |
-| `lesterthomas/servicequalityapi:1.0.2` | `svcqualapi-dockerfile` |
+| `lesterthomas/servicecatalogapi:1.0.5` | `svcatapi-dockerfile` |
+| `lesterthomas/servicequalityapi:1.0.3` | `svcqualapi-dockerfile` |
 | `lesterthomas/processflowapi:1.0.1` | `procflowapi-dockerfile` |
 | `lesterthomas/servicecatalogmetrics:1.0.1` | `openMetricsMicroservice-dockerfile` |
 | `lesterthomas/servicecatalogmcp:1.0.2` | `svcatmcp-dockerfile` |

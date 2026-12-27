@@ -44,7 +44,7 @@ Where the APIs of the component read what each role may do. Empty when the mode 
 {{- define "@@CHART@@.permissionsEnv" -}}
 {{- if ne (include "@@CHART@@.authorizationMode" .) "off" -}}
 - name: AUTHORIZATION_PERMISSIONS_URL
-  value: http://{{ .Release.Name }}-permissionspecapi-internal:8081/{{ .Release.Name }}-{{ .Values.component.name }}/rolesAndPermissionsManagement/v5/permissionSpecificationSet
+  value: http://{{ .Release.Name }}-permissionspecapi:8080/{{ .Release.Name }}-{{ .Values.component.name }}/rolesAndPermissionsManagement/v5/permissionSpecificationSet
 {{- end -}}
 {{- end -}}
 

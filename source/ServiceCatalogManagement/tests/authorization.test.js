@@ -103,6 +103,26 @@ function role(name, action, organizations, functions = [...CATALOG_CONTENT, ...S
   };
 }
 
+// Sets what the roles may do: for the TMF672 stand-in, and in the database, where the services look for events
+async function setPermissions(sets) {
+  permissionSets = sets;
+  const collection = mongoClient.db(database).collection('PermissionSpecificationSet');
+  await collection.deleteMany({});
+  await collection.insertMany(sets.map(set => ({ ...set })));
+}
+
+// Like the TMF672 API: only with a token, and only the sets of its own roles
+async function readPermissions(req) {
+  const [, bearer] = /^Bearer (.+)$/.exec(req.headers.authorization || '') || [];
+  try {
+    const { payload } = await jose.jwtVerify(bearer, keys.publicKey, { issuer: ISSUER });
+    const { roles } = payload.resource_access[COMPONENT];
+    return [permissionsStatus, permissionSets.filter(set => roles.includes(set.name))];
+  } catch (error) {
+    return [401, {}];
+  }
+}
+
 const owner = id => [{ id, role: 'Owner', '@referredType': 'Organization' }];
 const refs = (...ids) => ids.map(id => ({ id }));
 
@@ -148,9 +168,8 @@ before(async () => {
     req.on('end', () => {
       res.setHeader('Content-Type', 'application/json');
       if (req.url === '/certs') return res.end(JSON.stringify({ keys: [jwk] }));
-      if (req.url === '/permissionSpecificationSet') {
-        res.statusCode = permissionsStatus;
-        return res.end(JSON.stringify(permissionSets));
+      if (req.url.split('?')[0] === '/permissionSpecificationSet') {
+        return readPermissions(req).then(([status, sets]) => { res.statusCode = status; res.end(JSON.stringify(sets)); });
       }
       events.push({ listener: req.url, ...JSON.parse(data) });
       res.statusCode = 204;
@@ -163,6 +182,7 @@ before(async () => {
   mongoClient = await serviceRequire('mongodb').MongoClient.connect(`mongodb://${mongoHost}:${mongoPort}`,
     { useNewUrlParser: true, useUnifiedTopology: true, serverSelectionTimeoutMS: 5000 });
   db = mongoClient.db(database);
+  await setPermissions(permissionSets);
   for (const org of ['a', 'b']) {
     for (const [type, docs] of Object.entries(content(org))) await db.collection(type).insertMany(docs);
   }
@@ -425,6 +445,41 @@ test('A listener gets only the events that its role may read', async () => {
   assert.equal((await call('DELETE', `${hub}/${b.body.id}`, { roles: ['b-viewer'] })).status, 204);
 });
 
+test('A listener gets no events after its role lost the permission', async () => {
+  const sets = permissionSets;
+  await setPermissions([...sets, role('leaver', 'Read', ['a'])]);
+  const hub = await call('POST', enforced + '/hub', { roles: ['leaver'], body: { callback: supportUrl + '/leaver' } });
+  assert.equal(hub.status, 201, hub.text);
+  const received = [];
+  const announce = async () => {
+    const res = await call('POST', enforced + '/serviceSpecification', { roles: ['a-editor'], body: { name: 'Announced' } });
+    const about = () => events.filter(e => e.eventType === 'ServiceSpecificationCreateEvent' && e.event.serviceSpecification.id === res.body.id);
+    await until('the event', () => about().some(e => e.listener === '/metrics'));
+    await sleep(300);
+    received.push(about().some(e => e.listener === '/leaver'));
+  };
+  await announce();
+  await setPermissions([...sets, role('leaver', 'Read', ['b'])]);
+  await announce();
+  await setPermissions(sets);
+  await announce();
+  assert.deepEqual(received, [true, false, false]);
+});
+
+test('Callers with different roles never share what was looked up, and a token that TMF672 refuses gets a 401', async () => {
+  const list = roles => call('GET', enforced + '/serviceCatalog', { roles });
+  const [a, b, nobody] = await Promise.all([list(['a-viewer']), list(['b-viewer']), list(['unknown'])]);
+  assert.deepEqual([ids(a), ids(b), nobody.status], [['a-catalog'], ['b-catalog'], 403]);
+  permissionsStatus = 401;
+  try {
+    const res = await list(['a-viewer', 'not-looked-up-yet']);
+    assert.equal(res.status, 401);
+    assert.match(res.headers.get('www-authenticate'), /invalid_token/);
+  } finally {
+    permissionsStatus = 200;
+  }
+});
+
 // --- Service Quality Management ----------------------------------------------------------------
 
 const objective = { name: 'New', conformanceComparator: '>=', conformanceTarget: '99', serviceLevelObjectiveParameter: { name: 'Availability' } };
@@ -562,7 +617,7 @@ test('Log mode refuses nothing, and never logs the token', async () => {
 test('A changed permission applies to tokens already issued, and access stops when permissions cannot be read', async () => {
   const bearer = await token(['a-viewer']);
   const get = () => call('GET', enforced + '/serviceCatalog', { bearer });
-  permissionSets[0] = role('a-viewer', 'Read', ['b']);
+  await setPermissions([role('a-viewer', 'Read', ['b']), ...permissionSets.slice(1)]);
   await until('the new permission', async () => { const res = await get(); return ids(res).join() === 'b-catalog'; });
   permissionsStatus = 500;
   await until('the refusal', async () => (await get()).status === 503);

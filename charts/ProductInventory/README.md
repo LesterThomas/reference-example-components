@@ -65,10 +65,9 @@ With `mode=enforce`, the chart also makes its Services `ClusterIP` instead of `N
 
 **What is not protected yet.** Do not rely on `enforce` alone where callers are not trusted:
 
-* The Product Inventory API reads all permission sets on an internal port that needs no token and cannot change them. The chart's NetworkPolicy lets only that API reach the port, but Kubernetes ignores the policy if the cluster's network does not support NetworkPolicies.
 * Anyone who can reach the TMF672 API can register a listener, because the Canvas does so without a token. Listeners learn which role changed, but not what it may do.
 * The metrics endpoint needs no token. It shows how many events there were, and nothing about the products.
-* MongoDB has no password, so anything inside the cluster can read it.
+* MongoDB has no password, so anything inside the cluster can read it, including the permission sets.
 
 ## Microservices
 
@@ -120,13 +119,13 @@ helm install r1 .\productinventory --set permissionspec.enabled=false -n compone
 |---|---|---|
 | `mongodb.port` | `27017` | Port for the MongoDB instance (host derived from release name) |
 | `mongodb.database` | `tmf` | Database name |
-| `api.image` | `lesterthomas/productinventoryapi:1.0.2` | Docker image for the Product Inventory API microservice |
+| `api.image` | `lesterthomas/productinventoryapi:1.0.3` | Docker image for the Product Inventory API microservice |
 | `api.otlp.console.enabled` | `false` | Log OpenTelemetry traces to console |
 | `api.otlp.protobuffCollector.enabled` | `true` | Send OpenTelemetry traces to the OTLP collector |
 | `api.otlp.protobuffCollector.url` | `http://observability-opentelemetry-collector...` | OTLP collector endpoint URL |
 | `metrics.image` | `tmforumodacanvas/productinventorymetrics:1.0.0` | Docker image for the open metrics microservice |
 | `permissionspec.enabled` | `true` | Use TMF672 PermissionSpecificationSet API (set `false` for TMF669 PartyRole) |
-| `permissionspec.image` | `lesterthomas/permissionspecapi:1.0.3` | Docker image for the TMF672 role management microservice |
+| `permissionspec.image` | `lesterthomas/permissionspecapi:1.0.4` | Docker image for the TMF672 role management microservice |
 | `security.authorization.mode` | `off` | Role-based access: `off`, `log` or `enforce` |
 | `security.authorization.issuer` | empty | Accepted `iss` claim of the tokens. Separate several with commas |
 | `security.authorization.jwksUrl` | empty | URL of the issuer's public keys, as reached from the cluster |

@@ -63,8 +63,8 @@ mongodb:
   port: 27017
   database: tmf
 api:
-  image: lesterthomas/serviceinventoryapi:1.0.2
-  versionLabel: serviceinventoryapi-1.0.2
+  image: lesterthomas/serviceinventoryapi:1.0.3
+  versionLabel: serviceinventoryapi-1.0.3
   otlp:
     console:
       enabled: false
@@ -78,8 +78,8 @@ partyrole:
   image: tmforumodacanvas/partyroleapi:1.0.0
   versionLabel: partyroleapi-1.0.0
 permissionspec:
-  image: lesterthomas/permissionspecapi:1.0.3
-  versionLabel: permissionspecapi-1.0.3
+  image: lesterthomas/permissionspecapi:1.0.4
+  versionLabel: permissionspecapi-1.0.4
   # Set to true to use permissionspec API (TMF672) instead of partyrole API (TMF669)
   enabled: true
 canvasinfo:

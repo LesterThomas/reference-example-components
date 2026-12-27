@@ -96,6 +96,26 @@ async function call(method, url, { roles, bearer, body } = {}) {
   return { status: res.status, headers: res.headers, body: json, text };
 }
 
+// Sets what the roles may do: for the TMF672 stand-in, and in the database, where the services look for events
+async function setPermissions(sets) {
+  permissionSets = sets;
+  const collection = mongoClient.db(database).collection('PermissionSpecificationSet');
+  await collection.deleteMany({});
+  await collection.insertMany(sets.map(set => ({ ...set })));
+}
+
+// Like the TMF672 API: only with a token, and only the sets of its own roles
+async function readPermissions(req) {
+  const [, bearer] = /^Bearer (.+)$/.exec(req.headers.authorization || '') || [];
+  try {
+    const { payload } = await jose.jwtVerify(bearer, keys.publicKey, { issuer: ISSUER });
+    const { roles } = payload.resource_access[COMPONENT];
+    return [permissionsStatus, permissionSets.filter(set => roles.includes(set.name))];
+  } catch (error) {
+    return [401, {}];
+  }
+}
+
 function role(name, action, organizations) {
   return {
     name, involvementRole: name,
@@ -131,8 +151,8 @@ before(async () => {
   keys = await jose.generateKeyPair('RS256');
   otherKeys = await jose.generateKeyPair('RS256');
   const jwk = { ...await jose.exportJWK(keys.publicKey), kid: 'k1', alg: 'RS256', use: 'sig' };
-  permissionSets = [role('a-viewer', 'Read', ['a']), role('a-editor', 'ReadWrite', ['a']), role('b-viewer', 'Read', ['b']),
-    role('b-editor', 'ReadWrite', ['b']), role('administrator', 'ReadWrite', ['*']), role('no-limit', 'ReadWrite', undefined)];
+  await setPermissions([role('a-viewer', 'Read', ['a']), role('a-editor', 'ReadWrite', ['a']), role('b-viewer', 'Read', ['b']),
+    role('b-editor', 'ReadWrite', ['b']), role('administrator', 'ReadWrite', ['*']), role('no-limit', 'ReadWrite', undefined)]);
 
   support = http.createServer((req, res) => {
     let data = '';
@@ -140,9 +160,8 @@ before(async () => {
     req.on('end', () => {
       res.setHeader('Content-Type', 'application/json');
       if (req.url === '/certs') return res.end(JSON.stringify({ keys: [jwk] }));
-      if (req.url === '/permissionSpecificationSet') {
-        res.statusCode = permissionsStatus;
-        return res.end(JSON.stringify(permissionSets));
+      if (req.url.split('?')[0] === '/permissionSpecificationSet') {
+        return readPermissions(req).then(([status, sets]) => { res.statusCode = status; res.end(JSON.stringify(sets)); });
       }
       events.push({ listener: req.url, ...JSON.parse(data) });
       res.statusCode = 204;
