@@ -52,6 +52,12 @@ test.each(Object.entries(FILES))('%s: every resource is described, with its oper
   }
 });
 
+test('the component diagram is the one in the component’s chart', () => {
+  const read = (path) => fs.readFileSync(new URL(path, source), 'utf8').replaceAll('\r\n', '\n');
+  expect(read('ServiceCatalogUI/serviceCatalogUIMicroservice/implementation/web/public/component-diagram.svg'))
+    .toBe(read('../charts/ServiceCatalogManagement/ServiceCatalogManagement-architecture.svg'));
+});
+
 test('every link leads to a topic', () => {
   const ids = ABOUT.map(({ id }) => id);
   expect(new Set(ids).size).toBe(ids.length);

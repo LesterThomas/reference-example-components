@@ -18,6 +18,11 @@ const TOPICS = [
       ['Management', 'Metrics that count each change to the catalog, and traces for monitoring.'],
     ],
     after: ['This interface is a separate application. It stores nothing itself, and reads and changes everything through the component’s APIs.'],
+    diagram: {
+      src: './component-diagram.svg',
+      alt: 'Component diagram. The component’s microservices are in the middle, the APIs it depends on are on the left, and the APIs it exposes are on the right: TMF633, TMF657, TMF701, the MCP server, metrics and TMF672.',
+      caption: 'The component with its optional parts switched on. It uses the APIs on the left and exposes the ones on the right.',
+    },
     link: ['TMFC006 on the TM Forum website', 'https://www.tmforum.org/oda/directory/components-map/production/TMFC006'],
   },
   {
