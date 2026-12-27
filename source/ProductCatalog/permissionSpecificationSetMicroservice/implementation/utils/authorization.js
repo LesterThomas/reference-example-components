@@ -13,7 +13,8 @@ const {TError, TErrorEnum, sendError} = require('./errorUtils');
  * Only the role in AUTHORIZATION_ADMIN_ROLE can change permission sets, because whoever can
  * change them can give any role any access. Everyone can read the sets of their own roles, and
  * a permission with the function PermissionSpecificationSet and the action Read or ReadWrite
- * allows reading them all.
+ * allows reading them all. So does the role in AUTHORIZATION_READER_ROLE, which the component's own
+ * client has: its other APIs look up what the listeners of their events may see.
  */
 const RESOURCE = 'PermissionSpecificationSet';
 const MODES = ['off', 'log', 'enforce'];
@@ -22,6 +23,7 @@ if (!MODES.includes(mode)) throw new Error('AUTHORIZATION_MODE must be one of ' 
 
 const enforcing = mode === 'enforce';
 const adminRole = process.env.AUTHORIZATION_ADMIN_ROLE;
+const readerRole = process.env.AUTHORIZATION_READER_ROLE;
 let validateToken;
 
 if (mode !== 'off') {
@@ -31,7 +33,8 @@ if (mode !== 'off') {
   };
   const clientId = process.env.AUTHORIZATION_CLIENT_ID || required('COMPONENT_NAME');
   validateToken = createTokenValidator({
-    issuers: required('AUTHORIZATION_ISSUER').split(',').map(issuer => issuer.trim()).filter(Boolean),
+    // The component signs in through an address inside the cluster, which gives its tokens another issuer
+    issuers: [required('AUTHORIZATION_ISSUER'), process.env.AUTHORIZATION_COMPONENT_ISSUER || ''].join(',').split(',').map(issuer => issuer.trim()).filter(Boolean),
     jwksUrl: required('AUTHORIZATION_JWKS_URL'),
     audience: process.env.AUTHORIZATION_AUDIENCE || clientId,
     clientId
@@ -88,6 +91,8 @@ async function authorize(req, basePath) {
 
   const denied = new TError(TErrorEnum.ACCESS_DENIED, 'Your roles do not allow this operation');
   if (req.method !== 'GET' && req.method !== 'HEAD') throw denied;
+
+  if (readerRole && caller.roles.includes(readerRole) && isPermissionSets(pathOf(req), basePath)) return;
 
   let sets;
   try {

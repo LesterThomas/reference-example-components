@@ -58,6 +58,13 @@ security:
     audience: ""
     # The only role that may change the permission sets in the TMF672 API. It can always read them all
     administratorRole: permissionsAdministrator
+    # The role of the component's own Keycloak client. It can read every permission set, and change none
+    readerRole: permissionsReader
+    # Where the APIs sign in as that client. Defaults to jwksUrl with /token instead of /certs
+    tokenUrl: ""
+    # The Kubernetes Secret with the client's secret, under the key client-secret. Without it,
+    # registered listeners receive no events. Defaults to <release name>-<component name>-keycloak-client
+    clientSecretName: ""
 mongodb:
   port: 27017
   database: tmf

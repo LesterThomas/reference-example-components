@@ -1,7 +1,8 @@
 'use strict';
 
 const {createTokenValidator} = require('./accessToken');
-const {createRoleLookup, storedRoleLookup, ALL_ORGANIZATIONS} = require('./rolePermissions');
+const {createComponentToken} = require('./componentToken');
+const {createRoleLookup, ALL_ORGANIZATIONS} = require('./rolePermissions');
 const scope = require('./organizationScope');
 const {getResponseType} = require('./swaggerUtils');
 const {TError, TErrorEnum, sendError} = require('./errorUtils');
@@ -17,7 +18,7 @@ const mode = process.env.AUTHORIZATION_MODE || 'off';
 if (!MODES.includes(mode)) throw new Error('AUTHORIZATION_MODE must be one of ' + MODES.join(', '));
 
 const enforcing = mode === 'enforce';
-let validateToken, grantsFor;
+let validateToken, grantsFor, componentAuthorization;
 
 if (mode !== 'off') {
   const required = name => {
@@ -32,6 +33,10 @@ if (mode !== 'off') {
     clientId
   });
   grantsFor = createRoleLookup(required('AUTHORIZATION_PERMISSIONS_URL'));
+  // Without the secret everything works, except that registered listeners receive no events
+  const clientSecret = process.env.AUTHORIZATION_CLIENT_SECRET;
+  if (!clientSecret) console.log('authorization: AUTHORIZATION_CLIENT_SECRET is not set, so registered listeners receive no events');
+  componentAuthorization = createComponentToken({ tokenUrl: required('AUTHORIZATION_TOKEN_URL'), clientId, clientSecret });
 }
 console.log('authorization: mode is ' + mode);
 
@@ -166,7 +171,8 @@ function subscriberOf(req) {
 
 /**
  * The listeners that may receive an event about the resource, each with the resource as that
- * listener may see it. The roles are looked up for every event, so a changed permission applies.
+ * listener may see it. The roles are looked up for the event, with the component's own token, so a
+ * changed permission applies within seconds.
  * @returns {Array} of { client, doc }
  */
 async function recipients(db, clients, type, doc) {
@@ -179,10 +185,10 @@ async function recipients(db, clients, type, doc) {
   const limitedType = scope.RESOURCES.includes(type);
   const claims = limitedType ? await scope.claimsOn(db, type, doc) : [];
   const listeners = clients.filter(c => c._access);
-  const grantsOf = listeners.length > 0 ? await storedRoleLookup(db) : null;
   for (const client of listeners) {
     try {
-      const organizations = grantsOf(client._access.roles).organizations(type, 'Read');
+      const grants = await grantsFor(client._access.roles, await componentAuthorization());
+      const organizations = grants.organizations(type, 'Read');
       if (!organizations) continue;
       if (organizations === ALL_ORGANIZATIONS) {
         result.push({ client, doc });

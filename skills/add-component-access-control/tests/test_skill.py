@@ -188,7 +188,7 @@ class Chart(Base):
         self.assertFalse([d for d in docs if d["kind"] == "Job"])
         self.assertEqual({d["spec"]["type"] for d in docs if d["kind"] == "Service"}, {"ClusterIP"})
         roles = next(d for d in docs if d["kind"] == "Component")["spec"]["securityFunction"]["componentRole"]
-        self.assertEqual([r["name"] for r in roles], ["canvasRole", "permissionsAdministrator"])
+        self.assertEqual([r["name"] for r in roles], ["canvasRole", "permissionsAdministrator", "permissionsReader"])
 
         for more in (["--set", "permissionspec.enabled=false"], ["--set", "security.authorization.issuer="], ["--set", "security.authorization.mode=on"]):
             self.assertNotEqual(self.render(chart, "enforce", *more, ok=False).returncode, 0, more)

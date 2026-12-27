@@ -16,6 +16,7 @@ const jose = serviceRequire('jose');
 const COMPONENT = 'test-servicecatalogmanagement';
 const BASE = `/${COMPONENT}/rolesAndPermissionsManagement/v5`;
 const ISSUER = 'http://keycloak.test/realms/odari';
+const INTERNAL_ISSUER = 'http://keycloak.internal/realms/odari';
 const ADMIN = 'permissionsAdministrator';
 const mongoHost = process.env.MONGODB_HOST || '127.0.0.1';
 const mongoPort = process.env.MONGODB_PORT || '27017';
@@ -55,7 +56,7 @@ async function start(env) {
       PORT: String(port), COMPONENT_NAME: COMPONENT, NODE_ENV: 'production', NO_PROXY: '127.0.0.1',
       MONGODB_HOST: mongoHost, MONGODB_PORT: mongoPort, MONGODB_DATABASE: database
     }, env && { AUTHORIZATION_ISSUER: ISSUER, AUTHORIZATION_JWKS_URL: supportUrl + '/certs',
-      AUTHORIZATION_ADMIN_ROLE: ADMIN }, env)
+      AUTHORIZATION_ADMIN_ROLE: ADMIN, AUTHORIZATION_READER_ROLE: 'permissionsReader', AUTHORIZATION_COMPONENT_ISSUER: INTERNAL_ISSUER }, env)
   });
   child.stdout.on('data', data => { instance.output += data; });
   child.stderr.on('data', data => { instance.output += data; });
@@ -241,6 +242,26 @@ test('PATCH can change the permissions in a set', async () => {
   assert.equal((await change([{ '@type': 'PermissionSpecificationRef', id: 'another' }])).status, 200);
   assert.equal((await change([])).status, 200);
   assert.equal((await change([{ '@type': 'PermissionSpecification', name: 'no function or action' }])).status, 400);
+});
+
+test('the component\'s own client can read every set, and change none', async () => {
+  const own = (roles, client = COMPONENT, issuer = INTERNAL_ISSUER) => new jose.SignJWT({ typ: 'Bearer', azp: client, resource_access: { [COMPONENT]: { roles } } })
+    .setProtectedHeader({ alg: 'RS256', kid: 'k1' }).setIssuer(issuer).setAudience('account')
+    .setSubject('service-account').setIssuedAt().setExpirationTime('5m').sign(keys.privateKey);
+  const send = async (method, url, bearer, body) => fetch(enforced.url + url, { method, body: body && JSON.stringify(body),
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + bearer } });
+  const target = await create('for-the-component', permission('ServiceCatalog', 'Read', limit('a')));
+
+  const reader = await own(['permissionsReader']);
+  const list = await send('GET', SETS, reader);
+  assert.equal(list.status, 200);
+  assert.ok((await list.json()).some(item => item.id === target.id && item.permissionSpecification.length === 1));
+  assert.equal((await send('POST', SETS, reader, set('made by the component'))).status, 403);
+  assert.equal((await send('PATCH', SETS + '/' + target.id, reader, { '@type': 'PermissionSpecificationSet', description: 'x' })).status, 403);
+  assert.equal((await send('DELETE', SETS + '/' + target.id, reader)).status, 403);
+  assert.deepEqual(await (await send('GET', SETS, await own([]))).json(), [], 'without the role');
+  assert.equal((await send('GET', SETS, await own(['permissionsReader'], 'another-client'))).status, 401, 'another client, without the audience');
+  assert.equal((await send('GET', SETS, await own(['permissionsReader'], COMPONENT, 'http://elsewhere.test/realms/odari'))).status, 401, 'another issuer');
 });
 
 test('the health check needs no token and shows no data', async () => {

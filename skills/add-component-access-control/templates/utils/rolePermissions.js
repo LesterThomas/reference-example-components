@@ -78,11 +78,12 @@ function grantsFrom(sets, roles) {
 const unavailable = () => new TError(TErrorEnum.SERVICE_UNAVAILABLE, 'The permissions of the role could not be read');
 
 /**
- * Reads the permission sets from the TMF672 API with the caller's own token. That API lets everyone
- * read the sets of their own roles, so the component needs no account of its own.
+ * Reads the permission sets from the TMF672 API with the caller's own token, because that API lets
+ * everyone read the sets of their own roles. For a listener, who is not there when an event is sent,
+ * it takes the listener's roles and the component's own token (componentToken.js).
  * @param {string} url - the permissionSpecificationSet collection of the TMF672 API
- * @returns a function that gives the Grants of a caller, from the roles and the Authorization
- * header of a token that has been validated
+ * @returns a function that gives the Grants of a caller, from the roles and an Authorization
+ * header that may read their sets
  */
 function createRoleLookup(url) {
   // By role names. Only finished lookups are kept, so a token that expires fails nobody else's, and an
@@ -117,15 +118,4 @@ function createRoleLookup(url) {
   };
 }
 
-/**
- * Reads what roles allow when their owner is not calling, and so sends no token: to decide which
- * listeners may receive an event. The TMF672 API keeps the sets in the component's own database.
- * If it did not, this would find none, and listeners would receive nothing.
- * @returns a function that gives the Grants of a list of role names
- */
-async function storedRoleLookup(db) {
-  const sets = await db.collection('PermissionSpecificationSet').find({}).toArray();
-  return roles => grantsFrom(sets, roles);
-}
-
-module.exports = { createRoleLookup, storedRoleLookup, Grants, parsePermission, ALL_ORGANIZATIONS };
+module.exports = { createRoleLookup, Grants, parsePermission, ALL_ORGANIZATIONS };

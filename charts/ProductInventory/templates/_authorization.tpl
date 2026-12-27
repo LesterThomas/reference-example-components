@@ -45,7 +45,28 @@ Where the APIs of the component read what each role may do. Empty when the mode 
 {{- if ne (include "productinventory.authorizationMode" .) "off" -}}
 - name: AUTHORIZATION_PERMISSIONS_URL
   value: http://{{ .Release.Name }}-permissionspecapi:8080/{{ .Release.Name }}-{{ .Values.component.name }}/rolesAndPermissionsManagement/v5/permissionSpecificationSet
+# The APIs sign in as the component, to look up what the listeners of their events may see
+- name: AUTHORIZATION_TOKEN_URL
+  value: {{ include "productinventory.tokenUrl" . | quote }}
+- name: AUTHORIZATION_CLIENT_SECRET
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.security.authorization.clientSecretName | default (printf "%s-%s-keycloak-client" .Release.Name .Values.component.name) }}
+      key: client-secret
+      optional: true
 {{- end -}}
+{{- end -}}
+
+{{/*
+Keycloak's token endpoint, next to its public keys unless it is set.
+*/}}
+{{- define "productinventory.tokenUrl" -}}
+{{- $auth := .Values.security.authorization -}}
+{{- $url := $auth.tokenUrl | default (regexReplaceAll "/certs/?$" $auth.jwksUrl "/token") -}}
+{{- if and (not $auth.tokenUrl) (eq $url $auth.jwksUrl) -}}
+{{- fail "security.authorization.tokenUrl is required, because jwksUrl does not end in /certs" -}}
+{{- end -}}
+{{- $url -}}
 {{- end -}}
 
 {{/*

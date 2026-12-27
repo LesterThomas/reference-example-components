@@ -26,10 +26,11 @@ const root = path.join(__dirname, '..');
 const config = require('./access.test.config.json');
 const COMPONENT = 'test-component';
 const ISSUER = 'http://keycloak.test/realms/odari';
+const CLIENT_SECRET = 'the-secret-of-the-component';
 const mongoHost = process.env.MONGODB_HOST || '127.0.0.1';
 const mongoPort = process.env.MONGODB_PORT || '27017';
 const database = 'access_test_' + process.pid;
-const SHARED = ['accessToken', 'authorization', 'rolePermissions', 'organizationScope', 'ownership', 'listResource',
+const SHARED = ['accessToken', 'authorization', 'componentToken', 'rolePermissions', 'organizationScope', 'ownership', 'listResource',
   'retrieveResource', 'writeResource', 'notificationUtils', 'entrypoint'];
 
 const children = [], events = [], outputs = [];
@@ -64,7 +65,8 @@ async function start(service, mode) {
       PORT: String(port), COMPONENT_NAME: COMPONENT, NODE_ENV: 'production', NO_PROXY: '127.0.0.1',
       MONGODB_HOST: mongoHost, MONGODB_PORT: mongoPort, MONGODB_DATABASE: database,
       AUTHORIZATION_MODE: mode, AUTHORIZATION_ISSUER: ISSUER, AUTHORIZATION_JWKS_URL: supportUrl + '/certs',
-      AUTHORIZATION_PERMISSIONS_URL: supportUrl + '/permissionSpecificationSet'
+      AUTHORIZATION_PERMISSIONS_URL: supportUrl + '/permissionSpecificationSet',
+      AUTHORIZATION_TOKEN_URL: supportUrl + '/token', AUTHORIZATION_CLIENT_SECRET: CLIENT_SECRET
     })
   });
   const output = { text: '' };
@@ -96,21 +98,21 @@ async function call(method, url, { roles, bearer, body } = {}) {
   return { status: res.status, headers: res.headers, body: json, text };
 }
 
-// Sets what the roles may do: for the TMF672 stand-in, and in the database, where the services look for events
-async function setPermissions(sets) {
-  permissionSets = sets;
-  const collection = mongoClient.db(database).collection('PermissionSpecificationSet');
-  await collection.deleteMany({});
-  await collection.insertMany(sets.map(set => ({ ...set })));
+// Like Keycloak: a token for the component itself, which does not have the component in its audience
+async function signIn(form) {
+  const given = Object.fromEntries(new URLSearchParams(form));
+  if (given.grant_type !== 'client_credentials' || given.client_id !== COMPONENT || given.client_secret !== CLIENT_SECRET) return [401, {}];
+  const access_token = await token(['permissionsReader'], { audience: 'account', claims: { azp: COMPONENT } });
+  return [200, { access_token, expires_in: 300 }];
 }
 
-// Like the TMF672 API: only with a token, and only the sets of its own roles
+// Like the TMF672 API: only with a token, and only the sets of its own roles, except for the component itself
 async function readPermissions(req) {
   const [, bearer] = /^Bearer (.+)$/.exec(req.headers.authorization || '') || [];
   try {
     const { payload } = await jose.jwtVerify(bearer, keys.publicKey, { issuer: ISSUER });
     const { roles } = payload.resource_access[COMPONENT];
-    return [permissionsStatus, permissionSets.filter(set => roles.includes(set.name))];
+    return [permissionsStatus, permissionSets.filter(set => roles.includes(set.name) || roles.includes('permissionsReader'))];
   } catch (error) {
     return [401, {}];
   }
@@ -151,8 +153,8 @@ before(async () => {
   keys = await jose.generateKeyPair('RS256');
   otherKeys = await jose.generateKeyPair('RS256');
   const jwk = { ...await jose.exportJWK(keys.publicKey), kid: 'k1', alg: 'RS256', use: 'sig' };
-  await setPermissions([role('a-viewer', 'Read', ['a']), role('a-editor', 'ReadWrite', ['a']), role('b-viewer', 'Read', ['b']),
-    role('b-editor', 'ReadWrite', ['b']), role('administrator', 'ReadWrite', ['*']), role('no-limit', 'ReadWrite', undefined)]);
+  permissionSets = [role('a-viewer', 'Read', ['a']), role('a-editor', 'ReadWrite', ['a']), role('b-viewer', 'Read', ['b']),
+    role('b-editor', 'ReadWrite', ['b']), role('administrator', 'ReadWrite', ['*']), role('no-limit', 'ReadWrite', undefined)];
 
   support = http.createServer((req, res) => {
     let data = '';
@@ -160,6 +162,7 @@ before(async () => {
     req.on('end', () => {
       res.setHeader('Content-Type', 'application/json');
       if (req.url === '/certs') return res.end(JSON.stringify({ keys: [jwk] }));
+      if (req.url === '/token') return signIn(data).then(([status, body]) => { res.statusCode = status; res.end(JSON.stringify(body)); });
       if (req.url.split('?')[0] === '/permissionSpecificationSet') {
         return readPermissions(req).then(([status, sets]) => { res.statusCode = status; res.end(JSON.stringify(sets)); });
       }

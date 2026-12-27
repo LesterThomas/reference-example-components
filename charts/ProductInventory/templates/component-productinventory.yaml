@@ -73,6 +73,8 @@ spec:
       description: The role of the Canvas
     - name: {{ required "security.authorization.administratorRole is required" .Values.security.authorization.administratorRole }}
       description: May read and change the permission sets of every role
+    - name: {{ required "security.authorization.readerRole is required" .Values.security.authorization.readerRole }}
+      description: May read the permission sets of every role. It is for the component's own client
     {{- end }}
     exposedAPIs: 
     {{- if .Values.permissionspec.enabled }}

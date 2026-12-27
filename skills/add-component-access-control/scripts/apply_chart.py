@@ -77,6 +77,10 @@ def edit_role_deployment(s, chart):
         f'        {{{{- include "{chart}.authorizationEnv" . | nindent 8 }}}}\n'
         "        - name: AUTHORIZATION_ADMIN_ROLE\n"
         "          value: {{ .Values.security.authorization.administratorRole | quote }}\n"
+        "        - name: AUTHORIZATION_READER_ROLE\n"
+        "          value: {{ .Values.security.authorization.readerRole | quote }}\n"
+        "        - name: AUTHORIZATION_COMPONENT_ISSUER\n"
+        f'          value: {{{{ include "{chart}.tokenUrl" . | trimSuffix "/protocol/openid-connect/token" | quote }}}}\n'
         "        {{- end }}\n") + m[0], where + "imagePullPolicy after env")
     first = replace(first, r"(startupProbe:\s*\n\s*httpGet:\s*\n\s*path: )[^\n]*", lambda m: m[1] + "/healthz",
                     where + "startupProbe.httpGet.path")
@@ -102,6 +106,8 @@ def edit_component(s, chart):
       description: The role of the Canvas
     - name: {{{{ required "security.authorization.administratorRole is required" .Values.security.authorization.administratorRole }}}}
       description: May read and change the permission sets of every role
+    - name: {{{{ required "security.authorization.readerRole is required" .Values.security.authorization.readerRole }}}}
+      description: May read the permission sets of every role. It is for the component's own client
     {{{{- end }}}}
 """
     return replace(s, r"    canvasSystemRole:[^\n]*\n", lambda m: m[0] + roles, "the Component: securityFunction.canvasSystemRole")

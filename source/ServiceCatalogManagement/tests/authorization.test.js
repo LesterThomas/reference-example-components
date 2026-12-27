@@ -18,6 +18,7 @@ const jose = serviceRequire('jose');
 
 const COMPONENT = 'test-servicecatalogmanagement';
 const ISSUER = 'http://keycloak.test/realms/odari';
+const CLIENT_SECRET = 'the-secret-of-the-component';
 const mongoHost = process.env.MONGODB_HOST || '127.0.0.1';
 const mongoPort = process.env.MONGODB_PORT || '27017';
 const database = 'svcat_authz_test_' + process.pid;
@@ -57,7 +58,8 @@ async function start(name, env, cwd = service, api = 'serviceCatalogManagement')
       PORT: String(port), COMPONENT_NAME: COMPONENT, NODE_ENV: 'production', NO_PROXY: '127.0.0.1',
       MONGODB_HOST: mongoHost, MONGODB_PORT: mongoPort, MONGODB_DATABASE: database,
       AUTHORIZATION_ISSUER: ISSUER, AUTHORIZATION_JWKS_URL: supportUrl + '/certs',
-      AUTHORIZATION_PERMISSIONS_URL: supportUrl + '/permissionSpecificationSet'
+      AUTHORIZATION_PERMISSIONS_URL: supportUrl + '/permissionSpecificationSet',
+      AUTHORIZATION_TOKEN_URL: supportUrl + '/token', AUTHORIZATION_CLIENT_SECRET: CLIENT_SECRET
     }, env)
   });
   outputs[name] = '';
@@ -103,21 +105,21 @@ function role(name, action, organizations, functions = [...CATALOG_CONTENT, ...S
   };
 }
 
-// Sets what the roles may do: for the TMF672 stand-in, and in the database, where the services look for events
-async function setPermissions(sets) {
-  permissionSets = sets;
-  const collection = mongoClient.db(database).collection('PermissionSpecificationSet');
-  await collection.deleteMany({});
-  await collection.insertMany(sets.map(set => ({ ...set })));
+// Like Keycloak: a token for the component itself, which does not have the component in its audience
+async function signIn(form) {
+  const given = Object.fromEntries(new URLSearchParams(form));
+  if (given.grant_type !== 'client_credentials' || given.client_id !== COMPONENT || given.client_secret !== CLIENT_SECRET) return [401, {}];
+  const access_token = await token(['permissionsReader'], { audience: 'account', claims: { azp: COMPONENT } });
+  return [200, { access_token, expires_in: 300 }];
 }
 
-// Like the TMF672 API: only with a token, and only the sets of its own roles
+// Like the TMF672 API: only with a token, and only the sets of its own roles, except for the component itself
 async function readPermissions(req) {
   const [, bearer] = /^Bearer (.+)$/.exec(req.headers.authorization || '') || [];
   try {
     const { payload } = await jose.jwtVerify(bearer, keys.publicKey, { issuer: ISSUER });
     const { roles } = payload.resource_access[COMPONENT];
-    return [permissionsStatus, permissionSets.filter(set => roles.includes(set.name))];
+    return [permissionsStatus, permissionSets.filter(set => roles.includes(set.name) || roles.includes('permissionsReader'))];
   } catch (error) {
     return [401, {}];
   }
@@ -168,6 +170,7 @@ before(async () => {
     req.on('end', () => {
       res.setHeader('Content-Type', 'application/json');
       if (req.url === '/certs') return res.end(JSON.stringify({ keys: [jwk] }));
+      if (req.url === '/token') return signIn(data).then(([status, body]) => { res.statusCode = status; res.end(JSON.stringify(body)); });
       if (req.url.split('?')[0] === '/permissionSpecificationSet') {
         return readPermissions(req).then(([status, sets]) => { res.statusCode = status; res.end(JSON.stringify(sets)); });
       }
@@ -182,7 +185,6 @@ before(async () => {
   mongoClient = await serviceRequire('mongodb').MongoClient.connect(`mongodb://${mongoHost}:${mongoPort}`,
     { useNewUrlParser: true, useUnifiedTopology: true, serverSelectionTimeoutMS: 5000 });
   db = mongoClient.db(database);
-  await setPermissions(permissionSets);
   for (const org of ['a', 'b']) {
     for (const [type, docs] of Object.entries(content(org))) await db.collection(type).insertMany(docs);
   }
@@ -445,25 +447,33 @@ test('A listener gets only the events that its role may read', async () => {
   assert.equal((await call('DELETE', `${hub}/${b.body.id}`, { roles: ['b-viewer'] })).status, 204);
 });
 
-test('A listener gets no events after its role lost the permission', async () => {
+test('A listener gets no events after its role lost the permission, or when the component cannot sign in', async () => {
   const sets = permissionSets;
-  await setPermissions([...sets, role('leaver', 'Read', ['a'])]);
-  const hub = await call('POST', enforced + '/hub', { roles: ['leaver'], body: { callback: supportUrl + '/leaver' } });
-  assert.equal(hub.status, 201, hub.text);
-  const received = [];
-  const announce = async () => {
-    const res = await call('POST', enforced + '/serviceSpecification', { roles: ['a-editor'], body: { name: 'Announced' } });
+  permissionSets = [...sets, role('leaver', 'Read', ['a'])];
+  const announce = async (url, listener) => {
+    const res = await call('POST', url + '/serviceSpecification', { roles: ['a-editor'], body: { name: 'Announced' } });
     const about = () => events.filter(e => e.eventType === 'ServiceSpecificationCreateEvent' && e.event.serviceSpecification.id === res.body.id);
     await until('the event', () => about().some(e => e.listener === '/metrics'));
     await sleep(300);
-    received.push(about().some(e => e.listener === '/leaver'));
+    return about().some(e => e.listener === listener);
   };
-  await announce();
-  await setPermissions([...sets, role('leaver', 'Read', ['b'])]);
-  await announce();
-  await setPermissions(sets);
-  await announce();
-  assert.deepEqual(received, [true, false, false]);
+  const hub = await call('POST', enforced + '/hub', { roles: ['leaver'], body: { callback: supportUrl + '/leaver' } });
+  assert.equal(hub.status, 201, hub.text);
+  assert.equal(await announce(enforced, '/leaver'), true);
+
+  // Another instance on the same database, whose secret is wrong or missing. Requests still work.
+  for (const secret of ['wrong', '']) {
+    const name = 'secret-' + (secret || 'missing');
+    const unable = await start(name, { AUTHORIZATION_MODE: 'enforce', INTERNAL_LISTENER_URL: supportUrl + '/metrics', AUTHORIZATION_CLIENT_SECRET: secret });
+    assert.equal(await announce(unable, '/leaver'), false, name);
+    assert.match(outputs[name], /no event sent to listener/);
+  }
+
+  permissionSets = [...sets, role('leaver', 'Read', ['b'])];
+  await until('the end of the events', async () => !await announce(enforced, '/leaver'));
+  await until('the listener to be removed', async () => (await call('DELETE', `${enforced}/hub/${hub.body.id}`, { roles: ['leaver'] })).status === 204);
+  permissionSets = sets;
+  for (const output of Object.values(outputs)) assert.ok(!output.includes(CLIENT_SECRET));
 });
 
 test('Callers with different roles never share what was looked up, and a token that TMF672 refuses gets a 401', async () => {
@@ -486,7 +496,7 @@ const objective = { name: 'New', conformanceComparator: '>=', conformanceTarget:
 
 test('Both APIs have the same access rules', () => {
   // The images are built from separate folders, so each has its own copy of these files
-  for (const file of ['accessToken', 'authorization', 'rolePermissions', 'organizationScope', 'listResource', 'retrieveResource', 'writeResource', 'notificationUtils', 'entrypoint']) {
+  for (const file of ['accessToken', 'authorization', 'componentToken', 'rolePermissions', 'organizationScope', 'listResource', 'retrieveResource', 'writeResource', 'notificationUtils', 'entrypoint']) {
     const [catalog, copy] = [service, qualityService].map(dir => fs.readFileSync(path.join(dir, 'utils', file + '.js'), 'utf8'));
     assert.equal(copy, catalog, `utils/${file}.js differs. Copy the changed one to the other service`);
   }
@@ -617,7 +627,7 @@ test('Log mode refuses nothing, and never logs the token', async () => {
 test('A changed permission applies to tokens already issued, and access stops when permissions cannot be read', async () => {
   const bearer = await token(['a-viewer']);
   const get = () => call('GET', enforced + '/serviceCatalog', { bearer });
-  await setPermissions([role('a-viewer', 'Read', ['b']), ...permissionSets.slice(1)]);
+  permissionSets[0] = role('a-viewer', 'Read', ['b']);
   await until('the new permission', async () => { const res = await get(); return ids(res).join() === 'b-catalog'; });
   permissionsStatus = 500;
   await until('the refusal', async () => (await get()).status === 503);
