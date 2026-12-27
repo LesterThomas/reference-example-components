@@ -81,7 +81,7 @@ const WORDS = { url: 'URL', id: 'ID', href: 'Link', serviceLevelObjectiveParamet
   relatedServiceLevelObjective: 'Service level objectives', category: 'Categories', serviceCandidate: 'Service candidates',
   specCharacteristic: 'Characteristics', serviceSpecRelationship: 'Related specifications', characteristicValueSpecification: 'Possible values',
   serviceLevelSpecification: 'Service level specifications', attachment: 'Attachments', constraint: 'Constraints',
-  resourceSpecification: 'Resource specifications', featureSpecification: 'Features', entitySpecRelationship: 'Related entity specifications',
+  resourceSpecification: 'Resource specifications', featureSpecification: 'Features', featureSpecCharacteristic: 'Characteristics', entitySpecRelationship: 'Related entity specifications',
   relatedParty: 'Related parties', relatedEntity: 'Related entities', '@referredType': 'Referred type' };
 
 /** "conformanceTarget" becomes "Conformance target". */

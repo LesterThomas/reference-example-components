@@ -1,4 +1,5 @@
 // Turns the component's Swagger definitions into form fields, and form values into requests.
+import { isCharacteristic, validateCharacteristics, valuesKeyOf } from './characteristics.js';
 import { refTarget } from './resources.js';
 
 const nameOf = (ref) => ref.split('/').pop();
@@ -32,7 +33,7 @@ export function describe(spec, name, property) {
 }
 
 const SERVER_FIELDS = ['id', 'href', 'lastUpdate'];
-const ORDER = ['name', 'url', 'description', 'lifecycleStatus', 'version', 'startDateTime', 'endDateTime'];
+const ORDER = ['name', 'url', 'description', 'lifecycleStatus', 'version', 'startDateTime', 'endDateTime', 'isBundle', 'specCharacteristic'];
 
 /**
  * The fields of a definition, in display order. "@" fields are for schema extension, so they
@@ -70,8 +71,11 @@ export function prune(value) {
   return value;
 }
 
-/** Returns { "path.to.field": message } for everything the API would refuse. */
-export function validate(spec, schema, value, { nested = false, path = '' } = {}) {
+/**
+ * Returns { "path.to.field": message } for everything the API would refuse, and for
+ * characteristics that contradict themselves. Those are only checked where they differ from "original".
+ */
+export function validate(spec, schema, value, { nested = false, path = '', original } = {}) {
   const errors = {};
   for (const field of fieldsOf(spec, schema, { nested })) {
     const at = path ? `${path}.${field.name}` : field.name;
@@ -80,17 +84,20 @@ export function validate(spec, schema, value, { nested = false, path = '' } = {}
       if (field.required) errors[at] = 'Required';
       continue;
     }
-    Object.assign(errors, validateField(spec, field, current, at));
+    Object.assign(errors, validateField(spec, field, current, at, original?.[field.name]));
   }
   return errors;
 }
 
-function validateField(spec, field, value, at) {
+function validateField(spec, field, value, at, original) {
   if (field.kind === 'list') {
+    const { definitionName } = field.item;
+    const start = isCharacteristic(definitionName)
+      ? Object.fromEntries(Object.entries(validateCharacteristics(value, valuesKeyOf(definitionName), original)).map(([key, message]) => [`${at}.${key}`, message])) : {};
     return value.reduce((all, item, i) => (
-      isBlank(prune(item)) ? all : Object.assign(all, validateField(spec, field.item, item, `${at}.${i}`))), {});
+      isBlank(prune(item)) ? all : Object.assign(all, validateField(spec, field.item, item, `${at}.${i}`, original?.[i]))), start);
   }
-  if (field.kind === 'object') return validate(spec, field.schema, value, { nested: true, path: at });
+  if (field.kind === 'object') return validate(spec, field.schema, value, { nested: true, path: at, original });
   if (field.kind === 'url' && !URL.canParse(value)) return { [at]: 'Enter a full URL, such as https://example.com/catalog.json' };
   if (field.kind === 'number' && field.integer && !Number.isInteger(value)) return { [at]: 'Enter a whole number' };
   return {};

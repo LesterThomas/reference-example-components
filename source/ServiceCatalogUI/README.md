@@ -24,11 +24,33 @@ Event subscriptions (`/hub`) and the optional TMF701 Process Flow API are not in
 |---|---|
 | `server/` | A Node.js server with no npm dependencies. It serves the pages and forwards `/api/catalog`, `/api/quality` and `/api/permissions` to the component, so the browser needs no CORS configuration. Only the resources in the table above are forwarded. |
 | `web/` | The React pages, built with Vite. |
-| `test/` | Unit tests for the forms, permission sets, catalog map, server, sign-in, API log and About page. |
+| `test/` | Unit tests for the forms, characteristics, permission sets, catalog map, server, sign-in, API log and About page. |
 
 **Forms follow the API.** The forms for TMF633 and TMF657 resources are generated in the browser from the `api-docs` that the running component publishes, using the `<Resource>_Create` and `<Resource>_Update` definitions. A field added to the component's `swagger.yaml` appears without a change here. `web/src/resources.js` holds the labels and list columns.
 
 **Edits send only what changed.** The API merges a PATCH field by field and refuses `null`, so a field is cleared by sending its empty value.
+
+## Characteristics
+
+A specification shows each characteristic as one row: its name, the values it can have and the default. The usual case, exactly one value, is not mentioned. Anything else is, such as “Optional” or “1 to 5 values”.
+
+When editing, each characteristic has a control that follows from its definition:
+
+| Characteristic | Control for the default |
+|---|---|
+| Boolean | Yes, No or No default |
+| List of values | A menu, or checkboxes if a service can have several values |
+| One listed value | A field for that value, because it is the only one possible |
+| Range | A number field with its unit, checked against the range |
+| No listed values | A text, number or date field |
+
+**Definition** holds the name, type, allowed values and number of values. The value of a characteristic for one customer belongs to the service that is ordered, so it is not in the catalog.
+
+- A default for a characteristic without listed values is stored with `extensible: true`. Without that, it would be the only value allowed.
+- A characteristic that the short form cannot hold, such as one with an unknown `valueType`, two ranges or different units, gets the form generated from the API instead. The page that shows it adds the attributes that have no short form.
+- A characteristic is only checked if it was changed, so older data does not block other edits.
+
+`web/src/characteristics.js` holds these rules.
 
 ## About page
 

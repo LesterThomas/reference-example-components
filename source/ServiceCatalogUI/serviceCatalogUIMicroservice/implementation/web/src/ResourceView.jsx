@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { AboutLink } from './About.jsx';
 import { ATTRIBUTE_TOPICS } from './aboutTopics.js';
 import { reload, remove, useAccess, useDocument, useLists } from './api.js';
+import { CHARACTERISTIC_LISTS, valuesKeyOf } from './characteristics.js';
+import { CharacteristicTable } from './Characteristics.jsx';
 import { findUses } from './graph.js';
 import { ALL_ORGANIZATIONS, ORGANIZATION_LIMIT, characteristicValues, ownersOf } from './permissions.js';
 import { RESOURCES, label, titleOf } from './resources.js';
@@ -103,6 +105,9 @@ function Value({ name, value, find }) {
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   if (looksLikeDate(value)) return <time dateTime={value}>{formatDate(value)}</time>;
   if (name === 'parentId' && find(value)) return <ResourceLink {...find(value)} />;
+  if (Array.isArray(value) && Object.hasOwn(CHARACTERISTIC_LISTS, name)) {
+    return <CharacteristicTable list={value} valuesKey={valuesKeyOf(CHARACTERISTIC_LISTS[name])} renderRest={(rest) => <Value value={rest} find={find} />} />;
+  }
   if (Array.isArray(value)) {
     return <ul className="values">{value.map((entry, i) => <li key={i}><Value name={name} value={entry} find={find} /></li>)}</ul>;
   }

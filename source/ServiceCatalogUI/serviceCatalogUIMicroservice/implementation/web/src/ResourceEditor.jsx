@@ -41,7 +41,7 @@ function Form({ type, id, spec, original: loaded, onDone }) {
   const fixed = id ? fixedFields(spec, createSchema, updateSchema) : [];
 
   const change = id ? buildPatch(spec, schema, original, value) : { patch: prune(value), errors: {} };
-  const found = { ...change.errors, ...validate(spec, schema, value) };
+  const found = { ...change.errors, ...validate(spec, schema, value, { original }) };
   const errors = submitted ? found : {};
 
   function submit(event) {

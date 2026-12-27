@@ -42,7 +42,7 @@ The interface can then also show an [API log](../../source/ServiceCatalogUI/READ
 
 | Variable Name | Default | Explanation |
 |---|---|---|
-| `image` | `lesterthomas/servicecatalogui:1.4.0` | Docker image |
+| `image` | `lesterthomas/servicecatalogui:1.5.0` | Docker image |
 | `catalog.releaseName` | `r1` | Helm release name of the component |
 | `catalog.componentName` | `<releaseName>-servicecatalogmanagement` | Name of the component |
 | `catalog.urls.serviceCatalog` | built from the names | Base URL of the TMF633 API |
