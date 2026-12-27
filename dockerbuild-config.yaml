@@ -324,13 +324,13 @@ images:
 
   # ServiceOrderManagement
   - name: serviceorderapi
-    version: 1.0.0
+    organization: lesterthomas
+    version: 1.0.1
     context: source/ServiceOrderManagement
     dockerfile: serviceordermanagement-dockerfile
     paths:
       - source/ServiceOrderManagement/serviceordermanagement-dockerfile
       - source/ServiceOrderManagement/serviceOrderManagementMicroservice
-    republishedFrom: lesterthomas/serviceorderapi:0.1
   - name: serviceordermanagementmetrics
     version: 1.0.0
     context: source/ServiceOrderManagement
@@ -363,3 +363,14 @@ images:
       - source/ServiceOrderManagement/roleinitialization-dockerfile
       - source/ServiceOrderManagement/roleInitializationMicroservice
     republishedFrom: lesterthomas/roleinitialization:0.6
+
+  # InventoryUI
+  - name: inventoryui
+    organization: lesterthomas
+    version: 1.0.0
+    context: source/InventoryUI
+    dockerfile: inventoryui-dockerfile
+    paths:
+      - source/InventoryUI/inventoryui-dockerfile
+      - source/InventoryUI/inventoryui-dockerfile.dockerignore
+      - source/InventoryUI/inventoryUIMicroservice
