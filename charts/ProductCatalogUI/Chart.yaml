@@ -1,0 +1,6 @@
+apiVersion: v2
+name: productcatalogui
+description: "A solution component with a user interface for Product Catalog"
+type: application
+version: 1.0.0
+appVersion: "1.0.0"

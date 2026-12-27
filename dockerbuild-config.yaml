@@ -380,6 +380,17 @@ images:
       - source/InventoryUI/inventoryui-dockerfile.dockerignore
       - source/InventoryUI/inventoryUIMicroservice
 
+  # ProductCatalogUI
+  - name: productcatalogui
+    organization: lesterthomas
+    version: 1.0.0
+    context: source/ProductCatalogUI
+    dockerfile: productcatalogui-dockerfile
+    paths:
+      - source/ProductCatalogUI/productcatalogui-dockerfile
+      - source/ProductCatalogUI/productcatalogui-dockerfile.dockerignore
+      - source/ProductCatalogUI/productCatalogUIMicroservice
+
   # ProductOrderCaptureUI
   - name: productordercaptureui
     organization: lesterthomas

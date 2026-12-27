@@ -44,15 +44,25 @@ function typeOf(definition, api) {
   return found.find((type) => RESOURCES[type].api === api) || found[0];
 }
 
-/** For a relationship object whose "id" is another listed resource, such as ServiceSpecRelationship. */
+/** For a relationship or bundle entry whose "id" is another listed resource, such as ServiceSpecRelationship or BundledProductOffering. */
 export function relationshipTarget(definitionName, api) {
-  const [, base] = plainName(definitionName).match(/^(.+)Relationship$/) || [];
-  return base && typeOf(base.replace(/Spec$/, 'Specification'), api);
+  const name = plainName(definitionName);
+  const base = name.replace(/^Bundled/, '').replace(/Relationship$/, '');
+  return base !== name && typeOf(base.replace(/Spec$/, 'Specification'), api);
 }
 
 export function titleOf(type, item) {
   return item[RESOURCES[type].titleField] || item.name || item.id;
 }
+
+/** An amount with its unit, such as a price of { value: 28, unit: 'GBP' }, as text. Nothing for anything else. */
+export function amountText(value) {
+  if (value === null || typeof value !== 'object' || typeof value.value !== 'number') return undefined;
+  return Object.keys(value).every((key) => ['value', 'unit'].includes(key) || key.startsWith('@')) ? [value.value, value.unit].filter((part) => part !== undefined && part !== '').join(' ') : undefined;
+}
+
+/** Whether an attribute holds characteristics of a specification or offering, such as productSpecCharacteristic. */
+export const hasCharacteristics = (name) => /(Spec|Offering)Characteristic$/.test(name);
 
 const WORDS = { url: 'URL', id: 'ID', href: 'Link', startDateTime: 'Start', endDateTime: 'End', validFor: 'Valid for', isBundle: 'Bundle',
   lastUpdate: 'Last updated', involvementRole: 'Role', permissionSpecification: 'Permissions', specCharacteristic: 'Characteristics',

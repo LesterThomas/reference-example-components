@@ -34,6 +34,11 @@ group('fields', () => {
   test('recognise references to listed resources', () => {
     expect(describe(spec, 'category', schema.properties.category)).toMatchObject({ kind: 'list', item: { kind: 'ref', target: 'serviceCategory' } });
   });
+  test('offer the type of what a nested reference is to, although the API does not require it', () => {
+    const party = { properties: { id: {}, '@type': {}, '@referredType': { type: 'string' }, '@schemaLocation': {} } };
+    expect(fieldsOf(spec, party, { nested: true }).map((f) => f.name)).toEqual(['id', '@referredType']);
+    expect(fieldsOf(spec, party)).toEqual([]);
+  });
   test('report what an update cannot change', () => {
     expect(fixedFields(spec, schema, { properties: { name: {}, description: {} } })).toContain('validFor');
   });
@@ -139,5 +144,11 @@ group('descriptions', () => {
       '@type': 'Service', name: 'a', serviceSpecification: { '@type': 'ServiceSpecificationRef', id: 's' },
       characteristic: [{ '@type': 'StringCharacteristic', value: 'x' }, { '@type': 'IntegerCharacteristic', value: 5 }],
     });
+  });
+  test('a type that was stored is kept, unless the value was changed to one that it cannot hold', () => {
+    const typesOf = (...characteristic) => addTypes(v5, v5.bodies['post /service'], { characteristic }).characteristic.map((each) => each['@type']);
+    expect(typesOf({ '@type': 'IntegerCharacteristic', value: 6 }, { '@type': 'NumberCharacteristic', value: 6 }, { '@type': 'Special', value: 6 }))
+      .toEqual(['IntegerCharacteristic', 'NumberCharacteristic', 'Special']);
+    expect(typesOf({ '@type': 'IntegerCharacteristic', value: 'six' }, { '@type': 'StringCharacteristic', value: 6 })).toEqual(['StringCharacteristic', 'IntegerCharacteristic']);
   });
 });
