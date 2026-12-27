@@ -139,13 +139,13 @@ images:
 
   # ProductInventory
   - name: productinventoryapi
-    version: 1.0.0
+    organization: lesterthomas
+    version: 1.0.1
     context: source/ProductInventory
     dockerfile: productinventory-dockerfile
     paths:
       - source/ProductInventory/productinventory-dockerfile
       - source/ProductInventory/productInventoryMicroservice
-    republishedFrom: lesterthomas/productinventoryapi:0.4
   - name: productinventorymetrics
     version: 1.0.0
     context: source/ProductInventory
@@ -290,13 +290,13 @@ images:
 
   # ServiceInventory
   - name: serviceinventoryapi
-    version: 1.0.0
+    organization: lesterthomas
+    version: 1.0.1
     context: source/ServiceInventory
     dockerfile: serviceinventory-dockerfile
     paths:
       - source/ServiceInventory/serviceinventory-dockerfile
       - source/ServiceInventory/serviceInventoryMicroservice
-    republishedFrom: lesterthomas/serviceinventoryapi:0.4
   - name: serviceinventorymetrics
     version: 1.0.0
     context: source/ServiceInventory
@@ -324,13 +324,13 @@ images:
 
   # ServiceOrderManagement
   - name: serviceorderapi
-    version: 1.0.0
+    organization: lesterthomas
+    version: 1.0.1
     context: source/ServiceOrderManagement
     dockerfile: serviceordermanagement-dockerfile
     paths:
       - source/ServiceOrderManagement/serviceordermanagement-dockerfile
       - source/ServiceOrderManagement/serviceOrderManagementMicroservice
-    republishedFrom: lesterthomas/serviceorderapi:0.1
   - name: serviceordermanagementmetrics
     version: 1.0.0
     context: source/ServiceOrderManagement
