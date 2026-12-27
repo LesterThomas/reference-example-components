@@ -41,10 +41,20 @@ spec:
     publishedEvents: []
     subscribedEvents: []
   managementFunction:
-    exposedAPIs: []
+    exposedAPIs:
+    - name: metrics
+      apiType: prometheus
+      implementation: {{ .Release.Name }}-svcatui-metrics
+      path: {{ include "servicecatalogui.metricsPath" . }}
+      port: {{ .Values.metrics.port }}
     dependentAPIs: []
   securityFunction:
     canvasSystemRole: {{ .Values.security.canvasSystemRole }}
+    {{- with .Values.security.userRole }}
+    componentRole:
+    - name: {{ . }}
+      description: May use the Service Catalog interface. Access to catalogs comes from the roles of the Service Catalog Management component
+    {{- end }}
     exposedAPIs: []
     dependentAPIs:
     - name: userrolesandpermissions

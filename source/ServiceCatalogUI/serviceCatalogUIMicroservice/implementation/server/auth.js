@@ -4,6 +4,8 @@ import https from 'node:https';
 import { accessInLinks } from './access.js';
 import { tlsFor } from './dependencies.js';
 import { createLog, reasonIn, sentWith, span } from './log.js';
+import { callDuration, refusedCalls, signIns } from './metrics.js';
+import { outgoing } from './tracing.js';
 
 // Sign-in with Keycloak: OpenID Connect authorization code flow with PKCE. The tokens stay in
 // this server's memory. The browser only holds a cookie with a random session id.
@@ -60,18 +62,21 @@ function claimsOf(token) {
  * @param {string} internalUrl - the realm as this server reaches it, if that differs
  * @param {string} publicUrl - where browsers reach this interface, without the base path
  * @param {string} [componentClientId] - the Keycloak client that holds the component's roles, if it is not named after the component
+ * @param {string} [requiredRole] - the role that a person needs to use the interface at all
+ * @param {string} [ownClientId] - the Keycloak client that holds that role
  * @param {object} connection - the component's name, and the base URLs of its APIs: catalog, quality and permissions
  * @param {object} resources - the types of resource in each of those APIs
  */
 export function createAuth({
-  issuer, internalUrl, clientId, clientSecret, publicUrl, prefix = '', componentClientId, connection, resources,
+  issuer, internalUrl, clientId, clientSecret, publicUrl, prefix = '', componentClientId, requiredRole, ownClientId, connection, resources,
 }) {
   const realm = issuer.replace(/\/+$/, '');
   const backChannel = (internalUrl || realm).replace(/\/+$/, '');
   const home = `${new URL(publicUrl).origin}${prefix}`;
   const redirectUri = `${home}/auth/callback`;
   const secure = home.startsWith('https:') ? '; Secure' : '';
-    const entryPoint = (service, name) => ({
+  const entryPoint = (service, name) => ({
+    service,
     get url() { return `${connection.upstreams[service].replace(/\/+$/, '')}/`; }, what: `the entry point of the ${name} API`,
     accessIn: (answer) => accessInLinks(answer._links, resources[service]),
   });
@@ -106,11 +111,13 @@ export function createAuth({
   /** Calls Keycloak's token endpoint. The Host header makes Keycloak issue tokens for the public address. */
   function tokenRequest(fields) {
     const body = new URLSearchParams({ client_id: clientId, ...(clientSecret && { client_secret: clientSecret }), ...fields }).toString();
+    const call = outgoing('POST', `keycloak token ${fields.grant_type}`, tokenUrl.hostname);
     return new Promise((resolve, reject) => {
       const req = (tokenUrl.protocol === 'https:' ? https : http).request(tokenUrl, {
         method: 'POST', agent: false,
-        headers: { Host: new URL(realm).host, 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(body) },
+        headers: { ...call.headers, Host: new URL(realm).host, 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(body) },
       }, (res) => {
+        call.end(res.statusCode);
         let text = '';
         res.setEncoding('utf8');
         res.on('data', (chunk) => { text += chunk; });
@@ -125,7 +132,7 @@ export function createAuth({
         });
       });
       req.setTimeout(TIMEOUT_MS, () => req.destroy(new Error('timeout')));
-      req.on('error', reject);
+      req.on('error', (error) => { call.end(0); reject(error); });
       req.end(body);
     });
   }
@@ -139,7 +146,9 @@ export function createAuth({
     session.idToken = answer.id_token || session.idToken;
     session.accessExpires = now + answer.expires_in * 1000;
     session.expires = now + (answer.refresh_expires_in || answer.expires_in) * 1000;
-    const roles = claimsOf(answer.access_token).resource_access?.[componentClientId || connection.component]?.roles;
+    const { resource_access: access } = claimsOf(answer.access_token);
+    session.mayUse = !requiredRole || Boolean(access?.[ownClientId]?.roles?.includes(requiredRole));
+    const roles = access?.[componentClientId || connection.component]?.roles;
     const before = session.roles;
     session.roles = Array.isArray(roles) ? roles : [];
     if (String(before) !== String(session.roles)) session.access = {};
@@ -196,9 +205,11 @@ export function createAuth({
       });
       const sessionId = random();
       sessions.set(sessionId, session);
+      signIns.inc({ result: session.mayUse ? 'succeeded' : 'without_role' });
       redirect(res, `${home}/${pending.page}`, [cookie(SESSION_COOKIE, sessionId), cookie(LOGIN_COOKIE, '', 0)]);
     } catch (error) {
       console.error(`Sign-in failed: ${error.message}`);
+      signIns.inc({ result: 'failed' });
       redirect(res, `${home}/?signin=failed`, [cookie(LOGIN_COOKIE, '', 0)]);
     }
   }
@@ -258,23 +269,29 @@ export function createAuth({
   }
 
   /** Reads what the person may do from the component, with their own token, and once more if only that token had expired. */
-  async function read(session, { url, what }, mayRetry = true) {
+  async function read(session, source, mayRetry = true) {
+    const { service, url, what } = source;
     const { accessToken } = session;
     const left = session.accessExpires - Date.now();
     const sent = sentWith(session.token, left);
     const call = { to: 'component', method: 'GET', path: new URL(url).pathname, started: Date.now() };
-    let status;
+    const outgoingCall = outgoing('GET', `${service} entry point`, new URL(url).hostname);
+    let status = 0;
     let text;
     try {
-      ({ status, text } = await getText(url, { headers: { Authorization: `Bearer ${accessToken}` }, ...tlsFor(url, connection.localGatewayUrl) }));
+      ({ status, text } = await getText(url, { headers: { ...outgoingCall.headers, Authorization: `Bearer ${accessToken}` }, ...tlsFor(url, connection.localGatewayUrl) }));
     } catch (error) {
       session.log.add({ ...call, result: 'No answer', rejected: true, text: `The interface could not read ${what}. ${sent}` });
       throw error;
+    } finally {
+      outgoingCall.end(status);
+      callDuration.observe({ api: service, method: 'GET', status }, (Date.now() - call.started) / 1000);
+      if (status === 401 || status === 403) refusedCalls.inc({ by: 'component', api: service });
     }
     if (status !== 200) {
       const reason = reasonIn(text).replace(/\.$/, '') || `status ${status}`;
       session.log.add({ ...call, status, rejected: true, text: `The component rejected the call for ${what}: ${reason}. ${sent}` });
-      if (status === 401 && mayRetry && await renewAfter(session, accessToken)) return read(session, { url, what }, false);
+      if (status === 401 && mayRetry && await renewAfter(session, accessToken)) return read(session, source, false);
       throw new Error(`status ${status}`);
     }
     const unchecked = accepted(session, left) ? ' The component accepted it anyway, so it is not checking tokens. The interface renews them early again.' : '';
@@ -340,6 +357,11 @@ export function createAuth({
       if (session.accessExpires - Date.now() >= REFRESH_BEFORE_MS || session.letExpire) return session;
       return await renew(session) ? session : null;
     },
+
+    requiredRole,
+    /** Whether a person has the role to use the interface at all. It says nothing about the catalog. */
+    mayUse: (session) => session.mayUse,
+    sessions: () => [...sessions.values()].filter(({ ended, expires }) => !ended && expires > Date.now()).length,
 
     renewAfter,
     accepted,

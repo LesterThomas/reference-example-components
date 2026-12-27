@@ -78,7 +78,7 @@ beforeAll(async () => {
     state.tokenRequests.push({ host: req.headers.host, ...form });
     if (state.refuse) { res.writeHead(400); return res.end('{"error":"invalid_grant"}'); }
     return res.end(JSON.stringify({
-      access_token: jwt({ n: state.tokenRequests.length, resource_access: { [COMPONENT]: { roles: state.roles } } }),
+      access_token: jwt({ n: state.tokenRequests.length, resource_access: { [COMPONENT]: { roles: state.roles }, 'ui-servicecatalogui': { roles: state.ownRoles } } }),
       refresh_token: 'refresh', expires_in: state.expiresIn, refresh_expires_in: 1800,
       id_token: jwt({ iss: 'http://keycloak.test/realms/r', aud: 'ui', nonce: state.nonce, name: 'Ann', ...state.claims }),
     }));
@@ -87,11 +87,11 @@ beforeAll(async () => {
   ui = await listen((...args) => state.handler(...args));
   state = {};
   const connection = fixedConnection(COMPONENT, { catalog: `${keycloak}/catalog`, quality: `${keycloak}/quality`, permissions: `${keycloak}/permissions` });
-  open.makeHandler = () => createHandler({
+  open.makeHandler = (requiredRole) => createHandler({
     staticDir, basePath: '/ui', connection,
     auth: createAuth({
       issuer: 'http://keycloak.test/realms/r', internalUrl: `${keycloak}/realms/r`, clientId: 'ui', publicUrl: 'https://ui.test/', prefix: '/ui',
-      connection, resources: RESOURCES,
+      connection, resources: RESOURCES, requiredRole, ownClientId: 'ui-servicecatalogui',
     }),
   });
 });
@@ -128,6 +128,21 @@ test('signs in with PKCE and keeps the tokens on the server', async () => {
   expect(config).toEqual({ component: COMPONENT, signIn: 'https://ui.test/ui/auth/login', user: { name: 'Ann', access: { serviceCatalog: 'Read', permissionSpecificationSet: 'Read' } } });
   await get('/api/catalog/serviceCatalog', session, { headers: { Authorization: 'Bearer other' } });
   expect(state.calls).toEqual([{ method: 'GET', authorization: expect.stringMatching(/^Bearer x\./) }]);
+});
+
+test('turns away people without the role to use the interface', async () => {
+  state.handler = open.makeHandler('catalogUIUser');
+  const configOf = async (cookie) => (await get('/config.json', cookie)).json();
+  const { session } = await signIn();
+  expect((await configOf(session)).user).toEqual({ name: 'Ann', access: {}, missingRole: 'catalogUIUser' });
+  expect((await get('/api/catalog/serviceCatalog', session)).status).toBe(403);
+  expect((await get('/api/catalog/api-docs', session)).status).toBe(403);
+  expect([state.calls, state.accessReads]).toEqual([[], []]);
+
+  state.ownRoles = ['catalogUIUser'];
+  const { session: allowed } = await signIn();
+  expect((await configOf(allowed)).user).toMatchObject({ access: { serviceCatalog: 'Read' } });
+  expect((await get('/api/catalog/serviceCatalog', allowed)).status).toBe(200);
 });
 
 test('only returns to a page of the interface', async () => {

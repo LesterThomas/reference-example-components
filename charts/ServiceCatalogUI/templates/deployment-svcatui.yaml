@@ -87,9 +87,23 @@ spec:
         - name: BASE_PATH
           value: {{ . | quote }}
         {{- end }}
+        {{- if and .Values.component.enabled .Values.security.userRole }}
+        - name: REQUIRED_ROLE
+          value: {{ .Values.security.userRole | quote }}
+        {{- end }}
+        - name: METRICS_PORT
+          value: {{ .Values.metrics.port | quote }}
+        - name: METRICS_PATH
+          value: {{ include "servicecatalogui.metricsPath" . }}
+        {{- if .Values.tracing.enabled }}
+        - name: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
+          value: {{ .Values.tracing.url | quote }}
+        {{- end }}
         ports:
         - name: http
           containerPort: 8080
+        - name: metrics
+          containerPort: {{ .Values.metrics.port }}
         readinessProbe:
           httpGet:
             path: /healthz

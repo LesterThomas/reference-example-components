@@ -8,3 +8,7 @@
 {{- $path := .Values.basePath | default (ternary (printf "%s/ui" (include "servicecatalogui.componentName" .)) "" .Values.component.enabled) | trimAll "/" -}}
 {{- with $path }}/{{ . }}{{ end -}}
 {{- end }}
+
+{{- define "servicecatalogui.metricsPath" -}}
+{{ if .Values.component.enabled }}/{{ include "servicecatalogui.componentName" . }}{{ end }}/metrics
+{{- end }}

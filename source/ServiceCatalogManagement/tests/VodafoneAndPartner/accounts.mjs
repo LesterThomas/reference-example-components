@@ -25,6 +25,9 @@ const CLIENT_ID = setting('AUTHORIZATION_CLIENT_ID', COMPONENT);
 const ADMINISTRATOR_ROLE = setting('ADMINISTRATOR_ROLE', 'permissionsAdministrator');
 const UI_CLIENT_ID = setting('UI_CLIENT_ID', 'service-catalog-ui');
 const UI_URL = setting('UI_URL', 'http://localhost:8080');
+// The interface as an ODA Component. Everyone gets its role, which opens the interface.
+const UI_COMPONENT_NAME = (process.env.UI_COMPONENT_NAME || '').trim();
+const UI_ROLE = setting('UI_ROLE', 'catalogUIUser');
 const PASSWORD_FILE = setting('PASSWORD_FILE');
 
 function permissionSet(name, description, action, organization, functions) {
@@ -126,6 +129,8 @@ async function setUp() {
   else await kc('POST', '/clients', uiClient);
   console.log(`${known ? 'Updated' : 'Created'} the sign-in client ${UI_CLIENT_ID}`);
 
+  const ui = UI_COMPONENT_NAME && await only(kc, `/clients?clientId=${encodeURIComponent(UI_COMPONENT_NAME)}`, `client ${UI_COMPONENT_NAME}`);
+
   for (const { username, firstName, lastName, roles } of accounts) {
     const find = `/users?exact=true&username=${username}`;
     if ((await kc('GET', find)).length > 0) {
@@ -143,6 +148,7 @@ async function setUp() {
     const mappings = [];
     for (const role of roles) mappings.push(await clientRole(kc, component, role));
     await kc('POST', `/users/${user.id}/role-mappings/clients/${component.id}`, mappings);
+    if (ui) await kc('POST', `/users/${user.id}/role-mappings/clients/${ui.id}`, [await clientRole(kc, ui, UI_ROLE)]);
   }
 }
 

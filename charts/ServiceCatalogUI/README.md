@@ -6,6 +6,8 @@ It is a **solution component**: an ODA Component that TM Forum has no specificat
 
 - It declares the TMF633, TMF657 and TMF672 APIs of a Service Catalog Management component as [dependent APIs](#dependent-apis), and the Canvas gives it their addresses.
 - It is published on the Canvas gateway.
+- It declares its [metrics](#metrics-and-traces), and sends traces to the Canvas.
+- The Canvas creates the [role](#who-can-use-it) that people need to open it.
 
 You can also [install it without a Canvas](#without-an-oda-canvas).
 
@@ -49,6 +51,28 @@ People can sign in with Keycloak and see only what their role allows. In Keycloa
 
 The interface can then also show an [API log](../../source/ServiceCatalogUI/README.md#api-log) of its calls to Keycloak and the component.
 
+### Who can use it
+
+People need the role `catalogUIUser` on the interface's own Keycloak client, such as `catalog-ui-servicecatalogui`. The Canvas creates the role, and you assign it to people or groups. It only opens the interface: what they may do there comes from their roles in the Service Catalog Management component. Set `security.userRole` to an empty value to let in everyone who can sign in.
+
+The role is checked at sign-in and each time that the token is renewed.
+
+## Metrics and traces
+
+The component declares its metrics as a management API at `/<component name>/metrics`, on port 4000. The Canvas has Prometheus collect them.
+
+| Metric | Type | Labels | Meaning |
+|---|---|---|---|
+| `servicecatalogui_sign_ins_total` | Counter | `result`: `succeeded`, `without_role`, `failed` | Sign-ins |
+| `servicecatalogui_refused_calls_total` | Counter | `by`: `interface`, `component`; `api` | Calls that a role or token did not allow |
+| `servicecatalogui_api_call_duration_seconds` | Histogram | `api`, `method`, `status` | How long the component's APIs took. Status 0 means no answer |
+| `servicecatalogui_connected` | Gauge | | 1 if all the dependent APIs are resolved |
+| `servicecatalogui_sessions` | Gauge | | People who are signed in |
+
+The usual Node.js process metrics are included. No label names a person or a resource. Like the metrics of the other reference components, the Canvas also publishes them on its gateway, without a sign-in.
+
+Each request from a browser starts a trace, which continues into Keycloak and the Service Catalog Management component with B3 headers. Traces go to the OpenTelemetry collector at `tracing.url`, and hold no tokens, ids or names. Set `tracing.enabled=false` on a Canvas without a collector.
+
 ## Without an ODA Canvas
 
 ```
@@ -68,10 +92,13 @@ Those charts were not ODA Components. To keep an installation as it was, add `co
 
 | Variable Name | Default | Explanation |
 |---|---|---|
-| `image` | `lesterthomas/servicecatalogui:1.8.0` | Docker image |
+| `image` | `lesterthomas/servicecatalogui:1.9.0` | Docker image |
 | `component.enabled` | `true` | Installs it as an ODA Component. The `catalog` values are only used without it |
 | `component.id`, `component.name` | `SOL-ServiceCatalogUI`, `servicecatalogui` | Identity of the solution component |
 | `security.canvasSystemRole` | `canvasRole` | Keycloak role that the Canvas creates for its own use |
+| `security.userRole` | `catalogUIUser` | Role that people need to use the interface. Empty lets in everyone who can sign in |
+| `metrics.port` | `4000` | Port of the metrics |
+| `tracing.enabled`, `tracing.url` | `true`, the collector of the Canvas observability stack | Where traces are sent, with OTLP over HTTP |
 | `canvas.infoUrl` | `http://info.canvas.svc.cluster.local` | Canvas information service, which has the addresses of the dependent APIs |
 | `canvas.localGatewayUrl` | `https://istio-ingress.istio-ingress.svc.cluster.local` | Used in place of `https://localhost` in those addresses, without checking the certificate |
 | `gateway.enabled` | `true` | Publishes the interface with an Istio VirtualService |

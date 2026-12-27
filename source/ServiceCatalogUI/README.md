@@ -22,9 +22,9 @@ Event subscriptions (`/hub`) and the optional TMF701 Process Flow API are not in
 
 | Folder | Description |
 |---|---|
-| `server/` | A Node.js server with no npm dependencies. It serves the pages and forwards `/api/catalog`, `/api/quality` and `/api/permissions` to the component, so the browser needs no CORS configuration. Only the resources in the table above are forwarded. |
+| `server/` | A Node.js server. Its only npm dependencies are for metrics (`metrics.js`) and traces (`tracing.js`). It serves the pages and forwards `/api/catalog`, `/api/quality` and `/api/permissions` to the component, so the browser needs no CORS configuration. Only the resources in the table above are forwarded. |
 | `web/` | The React pages, built with Vite. |
-| `test/` | Unit tests for the forms, characteristics, permission sets, catalog map, server, sign-in, API log and About page. |
+| `test/` | Unit tests for the forms, characteristics, permission sets, catalog map, server, sign-in, API log, metrics, traces and About page. |
 
 **The Canvas provides the addresses.** When `CANVAS_INFO_URL` is set, `server/dependencies.js` reads the addresses of the component's APIs from the Canvas information service, and keeps following them. They must all belong to one component. Without it, they are built from the component's name.
 
@@ -151,6 +151,9 @@ The component enforces these permissions when its chart is installed with `secur
 | `OIDC_CLIENT_SECRET` | empty | Its secret, if it is confidential |
 | `PUBLIC_URL` | required with sign-in | Where browsers reach the interface, without `BASE_PATH` |
 | `CATALOG_CLIENT_ID` | the component's name | Keycloak client that holds the component's roles |
+| `REQUIRED_ROLE` | empty | Role on the Keycloak client `COMPONENT_NAME` that people need to use the interface |
+| `METRICS_PORT`, `METRICS_PATH` | none, `/metrics` | Where metrics are served. Without a port there are none |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | empty | Where traces are sent. Empty means no traces |
 | `BASE_PATH` | empty | Path the interface is served under |
 | `PORT` | `8080` | Port the server listens on |
 

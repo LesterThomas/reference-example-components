@@ -5,6 +5,8 @@ import path from 'node:path';
 import { AuthError } from './auth.js';
 import { tlsFor } from './dependencies.js';
 import { reasonIn, sentWith } from './log.js';
+import { callDuration, refusedCalls } from './metrics.js';
+import { outgoing, traced } from './tracing.js';
 
 // Only these resources are reachable through the UI. Everything else the services
 // expose, such as /hub, stays private to the cluster.
@@ -51,14 +53,18 @@ function sendError(res, status, reason, message, headers) {
 async function authorize(auth, req, route, target) {
   const session = await auth.session(req);
   if (!session) throw new AuthError(401, 'Not signed in', 'You are not signed in.');
+  const refuse = (text, message) => {
+    session.log.add({ to: 'component', method: req.method, path: target.pathname, result: 'Not sent', rejected: true, text });
+    refusedCalls.inc({ by: 'interface', api: route.service });
+    throw new AuthError(403, 'Access denied', message);
+  };
+  if (!auth.mayUse(session)) {
+    refuse('The interface stopped this call, because you do not have the role to use the interface.', 'Your account may not use this interface.');
+  }
   if (route.type) {
     const level = (await auth.accessToService(session, route.service))[route.type];
     if (!level || (req.method !== 'GET' && level !== 'ReadWrite')) {
-      session.log.add({
-        to: 'component', method: req.method, path: target.pathname, result: 'Not sent', rejected: true,
-        text: 'The interface stopped this call before it reached the component, because your role does not allow it.',
-      });
-      throw new AuthError(403, 'Access denied', 'Your role does not allow this.');
+      refuse('The interface stopped this call before it reached the component, because your role does not allow it.', 'Your role does not allow this.');
     }
   }
   return session;
@@ -121,6 +127,14 @@ function proxy(req, res, { target, tls, timeoutMs, auth, session, route, body })
 
   function send(mayRetry) {
     const sent = { auth, session, route, method: req.method, target, started: Date.now() };
+    const call = outgoing(req.method, `${route.service} ${route.type || 'api-docs'}`, target.hostname);
+    const observe = (status) => {
+      call.end(status);
+      callDuration.observe({ api: route.service, method: req.method, status }, (Date.now() - sent.started) / 1000);
+      if (status === 401 || status === 403) refusedCalls.inc({ by: 'component', api: route.service });
+    };
+    // Without tracing, a trace that the caller started is passed on as it is.
+    Object.assign(headers, call.headers);
     const accessToken = session?.accessToken;
     if (session) {
       Object.assign(sent, { token: session.token, left: session.accessExpires - Date.now() });
@@ -129,6 +143,7 @@ function proxy(req, res, { target, tls, timeoutMs, auth, session, route, body })
     }
 
     async function answer(reply) {
+      observe(reply.statusCode);
       if (reply.statusCode === 401 && session && mayRetry) {
         const text = Buffer.concat(await reply.toArray());
         logCall({ ...sent, status: 401, answer: text });
@@ -165,6 +180,7 @@ function proxy(req, res, { target, tls, timeoutMs, auth, session, route, body })
         ETIMEDOUT: [504, 'Gateway timeout', 'The component did not answer in time.'],
         ECONNRESET: [502, 'Connection lost', 'The component closed the connection before it answered.'],
       }[err.code] || [502, 'Component unreachable', 'The component could not be reached.'];
+      if (!upstream.res) observe(0);
       logCall({ ...sent, failure: res.destroyed ? 'The browser cancelled the call.' : message });
       if (res.headersSent) return res.destroy();
       return sendError(res, status, reason, message);
@@ -256,7 +272,10 @@ export function createHandler({ connection, staticDir, basePath = '', timeoutMs 
       const session = await auth.session(req);
       let user;
       try {
-        if (session) user = { name: session.name, access: await auth.accessOf(session) };
+        if (session) {
+          const allowed = auth.mayUse(session);
+          user = { name: session.name, access: allowed ? await auth.accessOf(session) : {}, ...(!allowed && { missingRole: auth.requiredRole }) };
+        }
       } catch (error) {
         if (!session.ended) throw error; // otherwise the person has to sign in again
       }
@@ -265,8 +284,20 @@ export function createHandler({ connection, staticDir, basePath = '', timeoutMs 
     return serveStatic(res, staticDir, pathname, req.method === 'HEAD');
   }
 
+  /** The span name of a request that is worth tracing, which pages and health checks are not. */
+  function traceName(req) {
+    const pathname = req.url.split('?')[0].slice(prefix.length);
+    if (pathname.startsWith('/api/')) {
+      const route = resolveApiPath(pathname, req.method);
+      return route.service && `/api/${route.service}/${route.type || 'api-docs'}${pathname.split('/').length > 4 ? '/{id}' : ''}`;
+    }
+    return ['/config.json', '/auth/login', '/auth/callback', '/auth/logout'].find((path) => path === pathname);
+  }
+
   return (req, res) => {
-    handle(req, res).catch((error) => {
+    const name = traceName(req);
+    const run = () => handle(req, res);
+    (name ? traced(req, res, name, run) : run()).catch((error) => {
       if (!(error instanceof AuthError)) {
         console.error(error);
         if (res.headersSent) return res.destroy();

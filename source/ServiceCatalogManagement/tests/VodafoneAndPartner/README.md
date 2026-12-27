@@ -161,6 +161,7 @@ KEYCLOAK_URL=http://localhost:8083/auth PASSWORD_FILE=~/catalog-accounts.txt nod
 | `AUTHORIZATION_CLIENT_ID` | the component's name | Keycloak client that holds the component's roles |
 | `ADMINISTRATOR_ROLE` | `permissionsAdministrator` | The chart's `security.authorization.administratorRole` |
 | `UI_URL` | `http://localhost:8080` | Where browsers reach the interface |
+| `UI_COMPONENT_NAME`, `UI_ROLE` | none, `catalogUIUser` | The interface's own component, such as `catalog-ui-servicecatalogui`. Every account gets this role on it, which it needs to open the interface |
 | `UI_CLIENT_ID`, `UI_CLIENT_SECRET` | `service-catalog-ui`, none | The interface's client. With a secret it is confidential |
 
 Running it again adds what is missing and leaves existing users and passwords as they are. It changes an existing permission set only if that has no permissions on service levels with an `organizationId`, which versions of this script before chart 1.0.12 did not write, and then only adds those. It updates the interface's client to the settings given. To remove an account, delete the user in Keycloak and the permission set in the interface.

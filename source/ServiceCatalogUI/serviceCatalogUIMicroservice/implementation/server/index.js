@@ -4,13 +4,20 @@ import { fileURLToPath } from 'node:url';
 import { createAuth } from './auth.js';
 import { createDiscovery, fixedConnection } from './dependencies.js';
 import { RESOURCES, createHandler } from './handler.js';
+import { reportState, serveMetrics } from './metrics.js';
+import { startTracing } from './tracing.js';
+
+const componentName = process.env.COMPONENT_NAME;
+
+const tracesUrl = process.env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT;
+const tracing = tracesUrl && startTracing({ serviceName: componentName || 'servicecatalogui', url: tracesUrl });
 
 let connection;
 let discovery;
 if (process.env.CANVAS_INFO_URL) {
   discovery = createDiscovery({
     infoUrl: process.env.CANVAS_INFO_URL,
-    componentName: process.env.COMPONENT_NAME,
+    componentName,
     // As in the Component resource of the Helm chart.
     names: { catalog: 'servicecatalogmanagement', quality: 'servicequalitymanagement', permissions: 'userrolesandpermissions' },
     localGatewayUrl: process.env.LOCAL_GATEWAY_URL,
@@ -44,6 +51,8 @@ if (issuer) {
     publicUrl: process.env.PUBLIC_URL,
     prefix: basePath.replace(/^\/*|\/*$/g, '').replace(/^(?=.)/, '/'),
     componentClientId: process.env.CATALOG_CLIENT_ID,
+    requiredRole: process.env.REQUIRED_ROLE,
+    ownClientId: componentName,
     connection,
     resources: RESOURCES,
   });
@@ -55,6 +64,9 @@ const handler = createHandler({
   basePath,
   staticDir: path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist'),
 });
+
+reportState({ connection, sessions: () => auth?.sessions() ?? 0 });
+const metricsServer = process.env.METRICS_PORT && serveMetrics(Number(process.env.METRICS_PORT), process.env.METRICS_PATH || '/metrics');
 
 const port = Number(process.env.PORT || 8080);
 const server = http.createServer(handler);
@@ -68,7 +80,11 @@ server.listen(port, () => {
 // Node as PID 1 ignores SIGTERM unless it is handled, which would delay pod shutdown.
 for (const signal of ['SIGTERM', 'SIGINT']) {
   process.on(signal, () => {
-    server.close(() => process.exit(0));
+    metricsServer?.close();
+    server.close(async () => {
+      await tracing?.shutdown().catch((error) => console.error(`The last traces were not sent: ${error.message}`));
+      process.exit(0);
+    });
     server.closeIdleConnections();
   });
 }
