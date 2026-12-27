@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react';
+import { AboutLink } from './About.jsx';
 import { reload, useList } from './api.js';
 import { Labelled } from './fields.jsx';
 import {
@@ -54,8 +55,8 @@ function Form({ type, id, original: loaded, onDone }) {
           render={(ids) => <input type="text" {...ids} value={form.involvementRole} placeholder={form.name} onChange={set('involvementRole')} />} />
         <Labelled title="Description" render={(ids) => <textarea rows={2} {...ids} value={form.description} onChange={set('description')} />} />
 
-        <fieldset className="group">
-          <legend>Access to resources</legend>
+        <fieldset className="group" aria-label="Access to resources">
+          <legend>Access to resources<AboutLink topic="permissionSpecificationSet" /></legend>
           {errors.permissions && <p className="error">{errors.permissions}</p>}
           <table className="grid">
             <thead><tr><th scope="col">Resource</th>{LEVELS.map((l) => <th scope="col" key={l.title}>{l.title}</th>)}</tr></thead>
@@ -159,8 +160,8 @@ function OrganizationChoice({ title, values, error, onChange }) {
     setOther('');
   }
   return (
-    <fieldset className="group choices">
-      <legend>{title}</legend>
+    <fieldset className="group choices" aria-label={title}>
+      <legend>{title}<AboutLink topic="ownership" /></legend>
       {error && <p className="error">{error}</p>}
       <label><input type="radio" name={group} checked={all} onChange={() => { setPicking(false); onChange([ALL_ORGANIZATIONS]); }} />All organizations, including ones added later</label>
       <label><input type="radio" name={group} checked={picking && !all} onChange={() => { setPicking(true); onChange([]); }} />Only these organizations</label>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AboutLink } from './About.jsx';
 import { reload, useAccess, useList } from './api.js';
 import { RESOURCES, label, titleOf } from './resources.js';
 import { paths } from './router.js';
@@ -32,7 +33,7 @@ export default function ResourceList({ type }) {
   return (
     <>
       <header className="heading">
-        <div><h1 tabIndex={-1}>{many}</h1><p>{about}</p></div>
+        <div><div className="titled"><h1 tabIndex={-1}>{many}</h1><AboutLink topic={type} /></div><p>{about}</p></div>
         {canWrite(type) && <div className="actions"><a className="button primary" href={paths.create(type)}>Create {one}</a></div>}
       </header>
       {error && <Problem title={`${many} could not be loaded`} error={error} onRetry={() => reload(type)} />}

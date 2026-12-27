@@ -48,11 +48,12 @@ export const RESOURCES = {
   },
 };
 
+/** The menu. "about" is the topic of the About page that explains the group. */
 export const NAVIGATION = [
-  { title: 'Catalog', types: ['serviceCatalog', 'serviceCategory', 'serviceCandidate', 'serviceSpecification'] },
-  { title: 'Service levels', types: ['serviceLevelObjective', 'serviceLevelSpecification'] },
-  { title: 'Jobs', types: ['importJob', 'exportJob'] },
-  { title: 'Access', types: ['permissionSpecificationSet'] },
+  { title: 'Catalog', about: 'TMF633', types: ['serviceCatalog', 'serviceCategory', 'serviceCandidate', 'serviceSpecification'] },
+  { title: 'Service levels', about: 'TMF657', types: ['serviceLevelObjective', 'serviceLevelSpecification'] },
+  { title: 'Jobs', about: 'importJob', types: ['importJob', 'exportJob'] },
+  { title: 'Access', about: 'TMF672', types: ['permissionSpecificationSet'] },
 ];
 
 /** Suggested values for lifecycleStatus. The API accepts any text. */

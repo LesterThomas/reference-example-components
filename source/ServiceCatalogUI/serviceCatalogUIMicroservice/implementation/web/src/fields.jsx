@@ -1,15 +1,17 @@
 import { useId, useState } from 'react';
+import { AboutLink } from './About.jsx';
+import { ATTRIBUTE_TOPICS } from './aboutTopics.js';
 import { useList } from './api.js';
 import { LIFECYCLE, RELATIONSHIPS, RESOURCES, label, titleOf } from './resources.js';
 import { fieldsOf, formatAny, parseAny } from './schema.js';
 
 /** A labelled control. "render" receives the ids that tie the control to its label and messages. */
-export function Labelled({ title, required, help, error, render }) {
+export function Labelled({ title, required, help, error, about, render }) {
   const id = useId();
   const describedBy = [help && `${id}-help`, error && `${id}-error`].filter(Boolean).join(' ') || undefined;
   return (
     <div className="field">
-      <label htmlFor={id}>{title}{required && <span className="required"> (required)</span>}</label>
+      <div className="field-title"><label htmlFor={id}>{title}{required && <span className="required"> (required)</span>}</label><AboutLink topic={about} /></div>
       {render({ id, 'aria-describedby': describedBy, 'aria-invalid': error ? true : undefined })}
       {error && <p className="error" id={`${id}-error`}>{error}</p>}
       {help && <p className="help" id={`${id}-help`}>{help}</p>}
@@ -30,6 +32,8 @@ export function SchemaFields({ spec, schema, value = {}, onChange, errors, neste
 function Field({ spec, field, value, onChange, errors, path, self, pointsTo, onPick }) {
   const title = label(field.name);
   const error = errors[path];
+  // Nested fields can share a name with an attribute that means something else.
+  const about = path === field.name ? ATTRIBUTE_TOPICS[field.name] : undefined;
 
   if (field.kind === 'object') {
     return (
@@ -42,12 +46,12 @@ function Field({ spec, field, value, onChange, errors, path, self, pointsTo, onP
       </fieldset>
     );
   }
-  if (field.kind === 'list') return <ListField {...{ spec, field, title, value, onChange, errors, path, self }} />;
+  if (field.kind === 'list') return <ListField {...{ spec, field, title, about, value, onChange, errors, path, self }} />;
 
   // A category stores its parent as a plain id, so the schema cannot say what it points to.
   const parent = field.name === 'parentId' && field.kind === 'text';
   return (
-    <Labelled title={title} required={field.required} help={field.help} error={error} render={(ids) => (
+    <Labelled title={title} required={field.required} help={field.help} error={error} about={about} render={(ids) => (
       parent ? <RefPicker ids={ids} target="serviceCategory" exclude={self} value={value && { id: value }} onChange={(ref) => onChange(ref?.id || '')} />
         : pointsTo ? <RefPicker ids={ids} target={pointsTo} schema={{ properties: { href: {}, name: {} } }} exclude={self} value={value && { id: value }} onChange={onPick} />
           : <Control ids={ids} field={field} value={value} onChange={onChange} />
@@ -116,15 +120,15 @@ function RefPicker({ ids, target, schema, value, onChange, exclude, used = [] })
   );
 }
 
-function ListField({ spec, field, title, value, onChange, errors, path, self }) {
+function ListField({ spec, field, title, about, value, onChange, errors, path, self }) {
   const items = Array.isArray(value) ? value : [];
   const { item } = field;
   const set = (i, next) => onChange(items.map((old, j) => (j === i ? next : old)));
   const blank = item.kind === 'object' || item.kind === 'ref' ? {} : undefined;
   const noun = item.kind === 'ref' ? RESOURCES[item.target].one : 'entry';
   return (
-    <fieldset className="group">
-      <legend>{title}{field.required && <span className="required"> (required)</span>}</legend>
+    <fieldset className="group" aria-label={title}>
+      <legend>{title}{field.required && <span className="required"> (required)</span>}<AboutLink topic={about} /></legend>
       {field.help && <p className="help">{field.help}</p>}
       {errors[path] && <p className="error">{errors[path]}</p>}
       {items.map((entry, i) => (
