@@ -139,7 +139,7 @@ helm install r1 .\productinventory --set permissionspec.enabled=false -n compone
 | `permissionspec.enabled` | `true` | Use TMF672 PermissionSpecificationSet API (set `false` for TMF669 PartyRole) |
 | `permissionspec.image` | `lesterthomas/permissionspecapi:1.0.4` | Docker image for the TMF672 role management microservice |
 | `security.authorization.mode` | `off` | Role-based access: `off`, `log` or `enforce` |
-| `security.authorization.issuer` | empty | Accepted `iss` claim of the tokens. Separate several with commas. The issuer at the address of `jwksUrl` is accepted too, for tokens of other components |
+| `security.authorization.issuer` | empty | Accepted `iss` claim of the tokens. Separate several with commas. The issuer at the address of `jwksUrl` is accepted too, with and without its port, for tokens of other components |
 | `security.authorization.jwksUrl` | empty | URL of the issuer's public keys, as reached from the cluster |
 | `security.authorization.clientId` | `<release name>-<component name>` | Keycloak client whose roles apply |
 | `security.authorization.audience` | the client id | Value that the `aud` claim must contain |

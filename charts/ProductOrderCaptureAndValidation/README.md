@@ -171,7 +171,7 @@ You can configure the following aspects of the component by changing the values 
 | `component.dependentAPIs.enabled` | `true` | When `true`, declares the TMF620 and TMF637 dependent APIs in the Component CRD so the Canvas can wire up downstream connections. Both are mandatory for order validation and inventory creation. |
 | `component.dependentAPIs.rejectUnauthorizedCertificates` | `false` | When `true`, the API microservice will reject self-signed TLS certificates from downstream APIs. |
 | `security.authorization.mode` | `off` | Role-based access: `off`, `log` or `enforce` |
-| `security.authorization.issuer` | empty | Accepted `iss` claim of the tokens. Separate several with commas. The issuer at the address of `jwksUrl` is accepted too, for tokens of other components |
+| `security.authorization.issuer` | empty | Accepted `iss` claim of the tokens. Separate several with commas. The issuer at the address of `jwksUrl` is accepted too, with and without its port, for tokens of other components |
 | `security.authorization.jwksUrl` | empty | URL of the issuer's public keys, as reached from the cluster |
 | `security.authorization.clientId` | `<release name>-<component name>` | Keycloak client whose roles apply |
 | `security.authorization.audience` | the client id | Value that the `aud` claim must contain |

@@ -59,8 +59,8 @@ security:
     # "off", "log" (record what enforcing would do, and refuse nothing) or "enforce"
     mode: "off"
     # The "iss" claim of the tokens, for example https://keycloak.example.com/realms/odari.
-    # Separate several values with commas. The issuer at jwksUrl's address is accepted too, because
-    # other components sign in there.
+    # Separate several values with commas. The issuer at jwksUrl's address, with
+    # and without its port, is accepted too, because other components sign in there.
     issuer: ""
     # Where the API can read the issuer's public keys, for example
     # http://<keycloak service>:<port>/realms/odari/protocol/openid-connect/certs
