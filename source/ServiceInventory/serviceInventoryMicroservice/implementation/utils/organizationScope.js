@@ -7,7 +7,8 @@ const {OWNERSHIP, OWNER_ROLE} = require('./ownership');
  * Works out which organization a resource belongs to, from the rules in ownership.js. This file
  * is the same for every API: change ownership.js, not this.
  *
- * An owner is the related party with the role OWNER_ROLE that refers to an Organization. A
+ * An owner is the related party with the role OWNER_ROLE that refers to an Organization. The party
+ * is the item of relatedParty itself, or its partyOrPartyRole in APIs of TM Forum's version 5. A
  * resource also belongs to the owners of whatever contains it. One that is created before it is
  * linked to anything carries the organization of its creator in _organization, which is never
  * sent to clients.
@@ -51,16 +52,23 @@ const flat = lists => [].concat(...lists);
 const exactly = text => new RegExp('^' + text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$', 'i');
 const ROLE = exactly(OWNER_ROLE), ORGANIZATION = exactly('Organization');
 
+const PARTY = 'partyOrPartyRole';
+
 /** The ids of the organizations that a resource names as its owner. */
 function ownersOf(doc) {
   return asList(doc.relatedParty)
-    .filter(party => ROLE.test(party.role || '') && ORGANIZATION.test(party['@referredType'] || ''))
-    .map(party => party.id);
+    .map(related => ({ role: related.role, party: related[PARTY] || related }))
+    .filter(({ role, party }) => ROLE.test(role || '') && ORGANIZATION.test(party['@referredType'] || ''))
+    .map(({ party }) => party.id);
 }
 
-const ownedBy = organizations => ({
-  relatedParty: { $elemMatch: { id: { $in: organizations }, role: ROLE, '@referredType': ORGANIZATION } }
-});
+const ownedBy = organizations => {
+  const named = party => ({ [party + 'id']: { $in: organizations }, role: ROLE, [party + '@referredType']: ORGANIZATION });
+  return { $or: [
+    { relatedParty: { $elemMatch: { ...named(''), [PARTY]: { $exists: false } } } },
+    { relatedParty: { $elemMatch: named(PARTY + '.') } }
+  ] };
+};
 
 // The attribute holds an id, a reference with an id, or a list of either
 const pointsTo = (attribute, ids) => ({ $or: [{ [attribute + '.id']: { $in: ids } }, { [attribute]: { $in: ids } }] });

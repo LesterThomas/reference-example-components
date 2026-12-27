@@ -12,7 +12,7 @@ The service is one that create-oda-component writes (swagger-tools, utils/, serv
 3. points create, patch and delete in service/*Service.js at utils/writeResource.js, and any list
    and retrieve that read the database themselves at utils/listResource.js and retrieveResource.js;
 4. adds /healthz, the access middleware and the limited entry point to index.js, getResourceId
-   to utils/swaggerUtils.js, and jose to package.json.
+   to utils/swaggerUtils.js, and jose and axios to package.json.
 
 If a place for an edit is missing, it says which and changes nothing. Run it again on a service
 that has the checks and it changes nothing, except for a new --ownership.
@@ -28,7 +28,7 @@ import yaml
 TEMPLATES = Path(__file__).resolve().parent.parent / "templates"
 WRITE_REQUIRE = "const {createResource, patchResource, deleteResource} = require('../utils/writeResource');\n"
 READ_REQUIRES = {op: f"const {{{op}Resource}} = require('../utils/{op}Resource');\n" for op in ("list", "retrieve")}
-JOSE = "^4.15.9"
+NEEDS = {"jose": "^4.15.9", "axios": "^1.7.3"}
 
 
 class CannotApply(Exception):
@@ -106,9 +106,10 @@ def edit_service(s, name):
 
 def edit_package(s):
     pkg = json.loads(s)
-    if "jose" in pkg.get("dependencies", {}):
+    missing = {name: version for name, version in NEEDS.items() if name not in pkg.get("dependencies", {})}
+    if not missing:
         return s
-    pkg["dependencies"] = dict(sorted({**pkg.get("dependencies", {}), "jose": JOSE}.items()))
+    pkg["dependencies"] = dict(sorted({**pkg.get("dependencies", {}), **missing}.items()))
     return json.dumps(pkg, indent=2) + "\n"
 
 

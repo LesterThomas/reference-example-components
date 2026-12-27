@@ -84,6 +84,13 @@ take that part out again (`source/ProductInventory` is an example), or an upgrad
 - In create and patch: call `checkPayload` on the payload in the stored format, and `checkStored` before
   a patch or delete. `writeResource.js` shows the order.
 - `_organization` and `_access` must survive the translation and the migration, and never reach a client.
+  Drop attributes that start with `_` from what a client sends, or a client can name its own organization.
+- TMF v5 names a party inside `partyOrPartyRole`. `organizationScope.js` reads the owner from there and from
+  the related party itself, so one `ownership.js` serves both formats.
+- A version may lose attributes when it translates. Compare the stored document before and after a change by a
+  limited caller, so that what the version cannot show is neither lost nor refused. `utils/limitedChange.js` in
+  `source/ProductCatalog/productCatalogV4Microservice/implementation` does this.
+- `source/ProductCatalog` is a finished example of both services.
 - Send events of both versions through `authorization.recipients`.
 
 Both versions need the checks before `enforce` means anything. Run the access test on both.

@@ -46,6 +46,9 @@ The main API microservice lives in `productOrderingMicroservice/implementation/`
 | `service/NotificationListenersClientSideService.js` | Stub implementations for incoming notification listener endpoints |
 | `utils/downstreamAPI.js` | Extended downstream API client — supports multiple named dependency URLs (parameterised by `dependencyName`) and both GET and POST operations |
 | `utils/componentClient.js` | Signs in as the component's own Keycloak client, and adds the token to the calls to the catalog and the inventory |
+| `utils/authorization.js`, `accessToken.js`, `rolePermissions.js`, `organizationScope.js` | Role-based access, see below |
+| `utils/ownership.js` | Who owns what in this API |
+| `utils/writeResource.js` | Generic create, patch and delete |
 | `utils/listResource.js` | Local-only list query (no downstream federation for orders) |
 | `utils/retrieveResource.js` | Local-only retrieve by ID (no downstream federation for orders) |
 | `utils/notificationUtils.js` | Hub subscription management and event dispatch to registered listeners |
@@ -71,9 +74,46 @@ The main API microservice lives in `productOrderingMicroservice/implementation/`
 2. Calls `retrieveFromDownstreamAPI('downstreamproductcatalog', 'productOffering', id)` for each — returns HTTP 422 if any offering is not found.
 3. Sets `state: 'acknowledged'` and `orderDate` on the order, then persists it to MongoDB.
 4. For each order item with `action: 'add'`, calls `createInDownstreamAPI('downstreamproductinventory', 'product', productPayload)` to create the product instance.
-5. Publishes a `ProductOrderCreationNotification` event to registered listeners.
+5. Publishes a `ProductOrderCreateEvent` event to registered listeners.
 
 The two downstream dependency names (`downstreamproductcatalog` and `downstreamproductinventory`) are declared in the Component CRD and resolved at runtime by the Canvas into actual URLs, which are discovered via the Canvas Info Service Inventory API.
+
+## Role-based access
+
+The TMF622 API can check every request against the roles in the caller's token. The files are the ones of the `add-component-access-control` skill. Only `utils/ownership.js` is specific to this API. The chart's `security.authorization.mode` sets `AUTHORIZATION_MODE`: `off` (the default), `log` or `enforce`. The [chart README](../../charts/ProductOrderCaptureAndValidation/README.md#role-based-access) says how to turn it on and what it does not cover yet.
+
+1. **Token.** The signature, issuer, expiry and audience are checked with the issuer's public keys. The roles are the ones under `resource_access.<client id>.roles`.
+2. **Permissions.** Each role is the `involvementRole` of a TMF672 `PermissionSpecificationSet`. A permission has the `function` `ProductOrder` or `CancelProductOrder`, the `action` `Read` or `ReadWrite`, and a characteristic named `organizationId`, with the ids of the organizations the role covers or `*` for all. Without that limit it grants nothing.
+3. **Organization.** An order belongs to the organization in its `relatedParty` that has the role `Owner` and the `@referredType` `Organization`. A cancellation belongs to the owner of its `productOrder`. Another party that they name, such as the customer, gets no access from that.
+
+```json
+"relatedParty": [{ "id": "vodafone", "name": "Vodafone", "role": "Owner", "@referredType": "Organization" }]
+```
+
+| Case | Response |
+|---|---|
+| No token, or one that is invalid, expired or for another audience | 401 |
+| No role that allows the operation | 403 |
+| A list | 200 with only the permitted orders, and `X-Total-Count` for those |
+| An order of another organization | 404 |
+| A new order without an owner that the role covers | 403, before the catalog or the inventory is called |
+| The keys or the permission sets cannot be read | 503 |
+
+**Calls to the catalog and the inventory** carry a token of the component's own Keycloak client, and not the caller's. That client needs a role in each of them:
+
+| Component | Permission |
+|---|---|
+| Product Catalog | `Read` on `ProductOffering` |
+| Product Inventory | `ReadWrite` on `Product` |
+
+### Tests
+
+[`tests/access.test.js`](tests/access.test.js) and [`tests/orders.test.js`](tests/orders.test.js) start the API with a real MongoDB on port 27017, and stand-ins for Keycloak, the catalog and the inventory. Install the API's packages first:
+
+```bash
+(cd productOrderingMicroservice/implementation && npm install)
+cd tests && npm test
+```
 
 ## Building Docker Images
 

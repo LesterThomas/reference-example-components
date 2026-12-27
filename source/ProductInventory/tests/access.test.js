@@ -250,7 +250,7 @@ for (const service of config.services) {
         assert.equal((await call('POST', url, { roles: ['a-editor'], body: bodyFor(service, resource, 'b') })).status, 403, 'owned by another');
         assert.equal((await call('POST', url, { roles: ['a-editor'], body: resource.create })).status, 403, 'without an owner');
         if (resource.patch) {
-          assert.equal((await call('PATCH', `${url}/${made.a}`, { roles: ['a-editor'], body: { relatedParty: ownedBy(service, 'b') } })).status, 403, 'given away');
+          assert.equal((await call('PATCH', `${url}/${made.a}`, { roles: ['a-editor'], body: { ...resource.patch, relatedParty: ownedBy(service, 'b') } })).status, 403, 'given away');
         }
       }
 

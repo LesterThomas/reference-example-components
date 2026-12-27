@@ -47,13 +47,19 @@ spec:
           value: "{{.Values.canvasinfo.basepath}}" 
         {{- with include "productordercaptureandvalidation.componentClientEnv" . }}{{ . | trim | nindent 8 }}{{- end }}
         {{- with include "productordercaptureandvalidation.componentClientMount" . }}{{ . | trim | nindent 8 }}{{- end }}
+        {{- if ne (include "productordercaptureandvalidation.authorizationMode" .) "off" }}
+        {{- include "productordercaptureandvalidation.authorizationEnv" . | nindent 8 }}
+        {{- include "productordercaptureandvalidation.permissionsEnv" . | nindent 8 }}
+        - name: INTERNAL_LISTENER_URL
+          value: http://{{.Release.Name}}-{{.Values.component.name}}-sm:4000/listener
+        {{- end }}
         imagePullPolicy: Always
         ports:
         - name: {{.Release.Name}}-poapi
           containerPort: 8080
         startupProbe:
           httpGet:
-            path: /{{.Release.Name}}-{{.Values.component.name}}/tmf-api/productOrderingManagement/v4/productOrder
+            path: /healthz
             port: 8080
           initialDelaySeconds: 10
           periodSeconds: 5

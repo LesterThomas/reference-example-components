@@ -91,7 +91,8 @@ images:
       - source/ProductCatalog/shared/tmf620-compat
     republishedFrom: lesterthomas/productcatalogapi:1.6
   - name: productcatalogapiv5
-    version: 1.0.0
+    organization: lesterthomas
+    version: 1.0.1
     context: source/ProductCatalog
     dockerfile: prodcat-v5-dockerfile
     paths:
@@ -115,7 +116,8 @@ images:
       - source/ProductCatalog/MCPServerMicroservice
     republishedFrom: lesterthomas/productcatalogmcp:0.14
   - name: promotionmgmtapi
-    version: 1.0.0
+    organization: lesterthomas
+    version: 1.0.1
     context: source/ProductCatalog
     dockerfile: promotionmgmt-dockerfile
     paths:

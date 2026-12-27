@@ -42,7 +42,7 @@ The reference Canvas includes a Prometheus observability service that can scrape
 
 ```
 # Rate of ProductOrder creation events over the last 5 minutes
-rate(r1-productordercaptureandvalidation_api_counter{NotificationEvent="ProductOrderCreationNotification"}[5m])
+rate(r1-productordercaptureandvalidation_api_counter{NotificationEvent="ProductOrderCreateEvent"}[5m])
 
 # Current number of pending (acknowledged) orders
 r1-productordercaptureandvalidation_pending_orders
@@ -67,12 +67,44 @@ r1-productordercaptureandvalidation_completed_orders
 In its **security function** it implements:
 * The *optional* TMF672 User Roles and Permissions or the TMF669 Party Role Management Open API for dynamically managed roles. The default is to use TMF672 (TMF669 will be deprecated in the future). The API to use is set in the values file `permissionspec.enabled=true`.
 
+### Role-based access
+
+The TMF622 API and the TMF672 API can check the token of every caller, and limit each caller to the orders of the organizations that their role covers. This is **off by default**, so existing installations keep working. It needs the TMF672 API (`permissionspec.enabled=true`).
+
+```
+helm upgrade <release name> oda-components/productordercaptureandvalidation -n components \
+  --set security.authorization.mode=enforce \
+  --set security.authorization.issuer=https://<keycloak host>/realms/<realm> \
+  --set security.authorization.jwksUrl=http://<keycloak service>:<port>/realms/<realm>/protocol/openid-connect/certs
+```
+
+1. Give each order an owner: a `relatedParty` with the role `Owner` and the `@referredType` `Organization`. Until then, only a role for all organizations sees it. A cancellation belongs to the owner of the order that it cancels.
+2. Create a permission set for each role in the component's TMF672 API, limited by `organizationId`. While the mode is not `enforce`, this needs no token. The [source README](../../source/ProductOrderCaptureAndValidation/README.md#role-based-access) has the format and the rules.
+3. If callers already use the API, install with `mode=log` first. The APIs then write what they would refuse to their logs, and refuse nothing.
+4. Change to `mode=enforce`.
+5. In Keycloak, give the role `permissionsAdministrator` on the component's client to whoever manages the permission sets. If the component was already installed, add the role to the client yourself first: the Canvas's component operator does not pass on roles that an upgrade adds.
+
+`issuer` must equal the `iss` claim of the tokens, which depends on the host name that clients use to reach Keycloak. `jwksUrl` can be a different, in-cluster address. The token's `aud` must contain the component's Keycloak client. Keycloak adds it when a user signs in through another client and has a role on this one.
+
+With `mode=enforce`, the chart also makes its Services `ClusterIP` instead of `NodePort`, because a NodePort lets callers go around the gateway. To turn the checks off again, set the mode to `off`, after deleting the permission set of the Canvas role: the job that creates it runs again.
+
+**Events.** A listener receives only the events that the roles of whoever registered it may read. The component looks these roles up for each event, with a token of its own Keycloak client, as [Calling other components](#calling-other-components) describes. Until the Canvas's credentials operator has created the Secret, registered listeners receive nothing. Requests and the component's own metrics do not depend on it.
+
+**What is not protected yet.** Do not rely on `enforce` alone where callers are not trusted:
+
+* The component reads the catalog and writes to the inventory as itself. It checks that the caller may create the order, and not that the caller may see the offerings in it, so the reply tells a caller whether an offering id exists.
+* The order processor works directly on the component's database. It has no API, and changes only the state of an order.
+* Anyone who can reach the TMF672 API can register a listener, because the Canvas does so without a token. Listeners learn which role changed, but not what it may do.
+* The metrics endpoint needs no token. It shows how many events and orders there are, and nothing about them.
+* MongoDB has no password, so anything inside the cluster can read it, including the permission sets.
+* The TMF669 API (`permissionspec.enabled=false`) has no checks. The chart refuses to turn the checks on with it.
+
 ### Calling other components
 
 The component calls the APIs that it depends on as itself, and not as the person whose request it is handling. The Canvas creates a Keycloak client for every component, and its [credentials operator](https://github.com/tmforum-oda/oda-canvas/tree/main/source/operators/TMFOP004-Credentials-Management) writes that client's id and secret to the Secret `<release name>-<component name>-secret`. The component signs in with them, and adds the token to its calls.
 
 1. Install the credentials operator. It has its own Helm chart.
-2. Set `security.componentClient.tokenUrl` to Keycloak's token endpoint, as the pods reach it: `http://<keycloak service>:<port>/realms/<realm>/protocol/openid-connect/token`. Use the same address as the `jwksUrl` of the component that it calls, because Keycloak names that address as the issuer of the token.
+2. With `security.authorization` set, there is nothing to configure: the token endpoint is next to `jwksUrl`. Otherwise set `security.componentClient.tokenUrl` to Keycloak's token endpoint, as the pods reach it: `http://<keycloak service>:<port>/realms/<realm>/protocol/openid-connect/token`. Use the same address as the `jwksUrl` of the component that it calls, because Keycloak names that address as the issuer of the token.
 3. In Keycloak, give the service account of this component's client a role on the client of the component that it calls. That role needs a permission set in the other component. With the Canvas's Keycloak-based dependency operator, giving the role also connects the two components.
 
 The other component decides what this component may do, and does not see who the person is, so this component must check what the person may ask for. Without a token endpoint or the Secret, calls have no token, and a component that checks tokens refuses them. The Secret can be created later: the pods do not need a restart.
@@ -134,11 +166,17 @@ You can configure the following aspects of the component by changing the values 
 | `processor.replicas` | `1` | The number of processor replicas to deploy. Uses MongoDB atomic operations to ensure orders are processed exactly once across multiple replicas. |
 | `metrics.image` | `tmforumodacanvas/productordercaptureandvalidationmetrics:1.0.0` | The image for the OpenMetrics microservice. |
 | `permissionspec.enabled` | `true` | When `true`, deploys the TMF672 Permission Specification Set API. When `false`, deploys the TMF669 Party Role API. |
-| `permissionspec.image` | `tmforumodacanvas/permissionspecapi:1.0.0` | The image for the TMF672 Permission Specification Set microservice. |
+| `permissionspec.image` | `lesterthomas/permissionspecapi:1.0.4` | The image for the TMF672 Permission Specification Set microservice. |
 | `partyrole.image` | `tmforumodacanvas/partyroleapi:1.0.0` | The image for the TMF669 Party Role microservice (used when `permissionspec.enabled=false`). |
 | `component.dependentAPIs.enabled` | `true` | When `true`, declares the TMF620 and TMF637 dependent APIs in the Component CRD so the Canvas can wire up downstream connections. Both are mandatory for order validation and inventory creation. |
 | `component.dependentAPIs.rejectUnauthorizedCertificates` | `false` | When `true`, the API microservice will reject self-signed TLS certificates from downstream APIs. |
-| `security.componentClient.tokenUrl` | empty | Keycloak's token endpoint, as the pods reach it. Without it, calls to other components have no token |
+| `security.authorization.mode` | `off` | Role-based access: `off`, `log` or `enforce` |
+| `security.authorization.issuer` | empty | Accepted `iss` claim of the tokens. Separate several with commas. The issuer at the address of `jwksUrl` is accepted too, for tokens of other components |
+| `security.authorization.jwksUrl` | empty | URL of the issuer's public keys, as reached from the cluster |
+| `security.authorization.clientId` | `<release name>-<component name>` | Keycloak client whose roles apply |
+| `security.authorization.audience` | the client id | Value that the `aud` claim must contain |
+| `security.authorization.administratorRole` | `permissionsAdministrator` | The only role that may change the permission sets. It can always read them all |
+| `security.componentClient.tokenUrl` | next to `jwksUrl` | Keycloak's token endpoint, as the pods reach it. Without it, calls to other components have no token |
 | `security.componentClient.secretName` | `<release name>-<component name>-secret` | Secret with `client_id` and `client_secret` of the component's own Keycloak client |
 | `canvasinfo.host` | `info.canvas.svc.cluster.local` | The Canvas Info service hostname used to discover dependent API URLs at runtime. |
 | `canvasinfo.basepath` | `/` | The base path for the Canvas Info Service Inventory API. |

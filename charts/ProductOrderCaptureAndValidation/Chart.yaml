@@ -4,7 +4,8 @@ description: A reference example TMFC002-ProductOrderCaptureAndValidation ODA Co
 
 type: application
 
-version: 0.2.3
+version: 0.3.0
+# version: 0.3.0 - Role-based access to the TMF622 and TMF672 APIs (security.authorization, off by default; productorderingapi 1.0.1, permissionspecapi 1.0.4)
 # version: 0.2.3 - Calls to other components can carry a token of the component's own Keycloak client (security.componentClient; productorderingapi 1.0.1)
 # version: 0.2.2 - Images moved to the tmforumodacanvas Docker Hub organization as 1.0.0 (issue 84)
 # version: 0.2.1 - Fixed TMF672 specification URL (issue 63)
