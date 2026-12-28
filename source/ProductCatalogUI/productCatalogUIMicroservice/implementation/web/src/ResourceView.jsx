@@ -4,7 +4,7 @@ import { attributeTopic } from './aboutTopics.js';
 import { reload, remove, useAccess, useList, useLists } from './api.js';
 import { CHARACTERISTIC_LISTS, valuesKeyOf } from './characteristics.js';
 import { CharacteristicTable, nameText, valueText } from './Characteristics.jsx';
-import { findUses } from './graph.js';
+import { findUses, isNamedReference } from './graph.js';
 import { ALL_ORGANIZATIONS, ORGANIZATION_LIMIT, characteristicValues, ownersOf } from './permissions.js';
 import { LINKABLE, RESOURCES, amountText, hasCharacteristics, isPermissionSet, label, titleOf } from './resources.js';
 import { navigate, paths } from './router.js';
@@ -115,13 +115,14 @@ function Value({ name, value, find }) {
   }
   if (typeof value === 'object') {
     const target = value.id && find(value.id);
-    const hidden = ['@type', '@baseType', '@schemaLocation', ...(target ? ['id', 'href', 'name', 'version', '@referredType'] : [])];
+    const named = target ? <ResourceLink {...target} /> : isNamedReference(name, value) && value.name;
+    const hidden = ['@type', '@baseType', '@schemaLocation', ...(named ? ['id', 'href', 'name', 'version', '@referredType'] : [])];
     const entries = Object.entries(value).filter(([key]) => !hidden.includes(key));
-    if (target && !entries.length) return <ResourceLink {...target} />;
+    if (named && !entries.length) return named;
     if (!entries.length) return <span className="unset">Not set</span>;
     return (
       <dl className="nested">
-        {target && <div><dd><ResourceLink {...target} /></dd></div>}
+        {named && <div><dd>{named}</dd></div>}
         {entries.map(([key, entry]) => <div key={key}><dt>{label(key)}</dt><dd><Value name={key} value={entry} find={find} /></dd></div>)}
       </dl>
     );

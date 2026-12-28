@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { buildLinks, connected, findUses } from '../web/src/graph.js';
+import { buildLinks, connected, findUses, isNamedReference } from '../web/src/graph.js';
 
 const COLUMNS = ['serviceCatalog', 'serviceCategory', 'serviceCandidate', 'serviceSpecification', 'service'];
 const lists = {
@@ -28,4 +28,15 @@ test('a loop in the data does not hang the trace', () => {
 test('uses include parents by id, but not the resource itself', () => {
   expect(findUses(lists, 'serviceCategory', 'root').map((u) => u.item.id)).toEqual(['cat', 'sub']);
   expect(findUses(lists, 'serviceSpecification', 'spec').map((u) => u.item.id)).toEqual(['cand', 'live']);
+});
+
+test('a reference to a named record is told apart from other entries', () => {
+  const spec = { id: 's', name: 'Fibre Line', version: '1.0', href: '/serviceSpecification/s' };
+  expect(isNamedReference('serviceSpecification', spec)).toBe(true);
+  expect(isNamedReference('serviceSpecification', { id: 's', name: 'Fibre Line', '@type': 'ServiceSpecificationRef' })).toBe(true);
+  expect(isNamedReference('serviceSpecRelationship', { ...spec, relationshipType: 'dependency' })).toBe(true);
+  expect(isNamedReference('serviceSpecification', { id: 's', href: spec.href })).toBe(false); // only the id is left to show
+  expect(isNamedReference('attachment', { id: 'a', name: 'Leaflet', url: 'https://example.com/a.pdf' })).toBe(false);
+  expect(isNamedReference('relatedParty', { id: 'vodafone', name: 'Vodafone', role: 'Owner', '@referredType': 'Organization' })).toBe(false);
+  expect(isNamedReference('billingAccount', { id: 'BA-1', name: 'Household', '@referredType': 'BillingAccount' })).toBe(false);
 });
