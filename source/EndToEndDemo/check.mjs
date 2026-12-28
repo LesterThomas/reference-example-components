@@ -1,11 +1,10 @@
 #!/usr/bin/env node
 // Checks what each demo user can see and change in running components that enforce access. It uses the
-// roles that the user has in Keycloak, not the password, and deletes the records that it creates. See README.md.
-import { call, only } from '../ServiceCatalogManagement/tests/keycloak.mjs';
-import { components, connect, main, withToken } from './connection.mjs';
-import { COMPONENTS, MVNO, PARTNER, permissionSet, users, VODAFONE } from './users.mjs';
+// roles that the user has in Keycloak, not the password, and deletes the records that it creates. See USERS.md.
+import { call } from '../ServiceCatalogManagement/tests/keycloak.mjs';
+import { asUser, components, connect, main } from './connection.mjs';
+import { COMPONENTS, LOADER, MVNO, PARTNER, permissionSet, users, VODAFONE } from './users.mjs';
 
-const LOADER = 'catalog-administrator';
 const ORGANIZATIONS = [VODAFONE, PARTNER, MVNO];
 
 let passed = 0;
@@ -18,11 +17,7 @@ const owned = (body, id) => ({ ...body, relatedParty: [{ id, name: id, role: 'Ow
 
 await main(async () => {
   const kc = await connect();
-  /** Gives the function a token with the roles that the user has now. */
-  async function as(username, action) {
-    const { id } = await only(kc, `/users?exact=true&username=${username}`, `user ${username}. Run setup.mjs first`);
-    return withToken(kc, async ({ id: client }) => (await kc('GET', `/users/${id}/role-mappings/clients/${client}`)).map(role => role.name), action);
-  }
+  const as = (username, action) => asUser(kc, username, action);
 
   await as(LOADER, async loader => {
     const made = [];

@@ -9,7 +9,7 @@ component:
   enabled: true
   id: SOL-ProductOrderCaptureUI
   name: productordercaptureui
-  functionalBlock: CoreCommerce
+  functionalBlock: EngagementManagement
   publicationDate: 2026-12-28T00:00:00.000Z
 
 security:

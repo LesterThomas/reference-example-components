@@ -16,13 +16,13 @@ You can also [install it without a Canvas](#without-an-oda-canvas).
 This installs the interface on an ODA Canvas on `localhost`, next to a Service Catalog Management component with [`security.authorization.mode=enforce`](../ServiceCatalogManagement/README.md#role-based-access) and chart 1.0.12 or later:
 
 ```
-helm install catalog-ui oda-components/servicecatalogui -n components \
+helm install scui oda-components/servicecatalogui -n components \
   --set signIn.issuer=http://localhost:8083/auth/realms/odari \
   --set signIn.internalUrl=http://canvas-keycloak.canvas.svc.cluster.local:8083/auth/realms/odari \
   --set-string 'podAnnotations.traffic\.sidecar\.istio\.io/excludeOutboundPorts=8083'
 ```
 
-On a Canvas with the [ExposedUI](#exposedui) resource, leave out the `signIn` settings. Then connect its [dependent APIs](#dependent-apis), and open https://localhost/catalog-ui-servicecatalogui/ui/.
+On a Canvas with the [ExposedUI](#exposedui) resource, leave out the `signIn` settings. Then connect its [dependent APIs](#dependent-apis), and open https://localhost/scui-servicecatalogui/ui/.
 
 Without `signIn.issuer` there is no sign-in, so anyone who can reach the gateway can change the catalog and its roles. Set `gateway.enabled=false` in that case.
 
@@ -32,7 +32,7 @@ The component stays at `In-Progress-DepApi` until the Canvas has resolved all th
 
 | Operator | What to do |
 |---|---|
-| [Keycloak authorization](https://github.com/tmforum-oda/oda-canvas/tree/main/source/operators/TMFOP005-Dependency-Management/dependency-management-using-keycloak-authorization) | In Keycloak, open the client named after this component, such as `catalog-ui-servicecatalogui`. Under **Service account roles**, assign a role of the Service Catalog Management component that it should work with. Remove the role to disconnect it. |
+| [Keycloak authorization](https://github.com/tmforum-oda/oda-canvas/tree/main/source/operators/TMFOP005-Dependency-Management/dependency-management-using-keycloak-authorization) | In Keycloak, open the client named after this component, such as `scui-servicecatalogui`. Under **Service account roles**, assign a role of the Service Catalog Management component that it should work with. Remove the role to disconnect it. |
 | [Simple](https://github.com/tmforum-oda/oda-canvas/tree/main/source/operators/TMFOP005-Dependency-Management/simple-dependency-management) | Nothing. It takes the first API that matches, which can belong to another component if there are several. |
 
 Any role connects the interface. It calls the APIs with the token of the person who is signed in, never with its own service account, so choose a role that grants nothing, without a permission set.
@@ -52,7 +52,7 @@ On other Canvases, or with `exposedUI.enabled=false`, the chart publishes the in
 
 ## Sign-in without ExposedUI
 
-People can sign in with Keycloak and see only what their role allows. In Keycloak it needs a client for the interface, with the redirect address `<publicUrl><basePath>/auth/callback` and the post logout redirect address `<publicUrl><basePath>/`. The [demo users script](../../source/DemoUsers/README.md#a-service-catalog-interface-without-the-canvass-sign-in) creates that client and some users.
+People can sign in with Keycloak and see only what their role allows. In Keycloak it needs a client for the interface, with the redirect address `<publicUrl><basePath>/auth/callback` and the post logout redirect address `<publicUrl><basePath>/`. The [demo users script](../../source/EndToEndDemo/USERS.md#a-service-catalog-interface-without-the-canvass-sign-in) creates that client and some users.
 
 - `signIn.issuer` must be the address that browsers use, and an issuer that the component accepts.
 - `podAnnotations` is for namespaces with Istio sidecars, which otherwise change the host name that Keycloak puts in the tokens.
@@ -63,7 +63,7 @@ The interface can then also show an [API log](../../source/ServiceCatalogUI/READ
 
 ### Who can use it
 
-People need the role `catalogUIUser` on the interface's own Keycloak client, such as `catalog-ui-servicecatalogui`. The Canvas creates the role, and you assign it to people or groups. It only opens the interface: what they may do there comes from their roles in the Service Catalog Management component. Set `security.userRole` to an empty value to let in everyone who can sign in.
+People need the role `catalogUIUser` on the interface's own Keycloak client, such as `scui-servicecatalogui`. The Canvas creates the role, and you assign it to people or groups. It only opens the interface: what they may do there comes from their roles in the Service Catalog Management component. Set `security.userRole` to an empty value to let in everyone who can sign in.
 
 The role is checked at sign-in and each time that the token is renewed.
 
@@ -90,10 +90,10 @@ The Canvas deletes the component's Keycloak client with it, along with the role 
 ## Without an ODA Canvas
 
 ```
-helm install catalog-ui oda-components/servicecatalogui -n components \
+helm install scui oda-components/servicecatalogui -n components \
   --set component.enabled=false --set gateway.enabled=false \
   --set catalog.releaseName=r1 --set signIn.publicUrl=http://localhost:8080
-kubectl port-forward -n components svc/catalog-ui-svcatui 8080:8080
+kubectl port-forward -n components svc/scui-svcatui 8080:8080
 ```
 
 Then open http://localhost:8080. The interface builds the addresses of the APIs from the release name of the component, or takes them from `catalog.urls`.

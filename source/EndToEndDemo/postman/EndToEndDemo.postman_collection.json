@@ -1,0 +1,1394 @@
+{
+  "info": {
+    "name": "End-to-end demo",
+    "description": "The calls behind the demo in README.md. Select the environment, fill in the passwords, and send the folders in order.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "0. Prepare",
+      "description": "Adds a Keycloak client that Postman can sign in with. A browser uses the sign-in page instead, and never gives a password to an application.",
+      "item": [
+        {
+          "name": "Token for the Keycloak administrator",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('keycloakAdminPassword')) throw new Error('Select the environment and fill in keycloakAdminPassword first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Keycloak gives a token', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('keycloakToken', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{keycloakUrl}}/realms/master/protocol/openid-connect/token",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "admin-cli",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "{{keycloakAdmin}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{keycloakAdminPassword}}",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Add a client for Postman",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('The client exists now', () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{keycloakUrl}}/admin/realms/{{realm}}/clients",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{keycloakToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clientId\": \"{{clientId}}\",\n  \"name\": \"End-to-end demo in Postman\",\n  \"publicClient\": true,\n  \"directAccessGrantsEnabled\": true,\n  \"standardFlowEnabled\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Get tokens",
+      "description": "One for each user of the demo. A token lasts five minutes. After that, every call answers 401 until you send this folder again.",
+      "item": [
+        {
+          "name": "Token for vodafone-service-designer",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('serviceDesignerPassword')) throw new Error('Select the environment and fill in serviceDesignerPassword first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Keycloak gives a token', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('designerToken', pm.response.json().access_token);",
+                  "// Shows what the token says, under Visualize in the response. The signature is left out.",
+                  "const decode = part => JSON.parse(require('buffer').Buffer.from(part, 'base64').toString());",
+                  "const [header, claims] = pm.response.json().access_token.split('.').slice(0, 2).map(decode);",
+                  "console.log(claims.preferred_username, claims);",
+                  "pm.visualizer.set('<h3>Header</h3><pre>{{header}}</pre><h3>Claims</h3><pre>{{claims}}</pre>', {",
+                  "    header: JSON.stringify(header, null, 2), claims: JSON.stringify(claims, null, 2)",
+                  "});",
+                  "",
+                  "// The same token with the roles of an administrator. Its signature no longer matches.",
+                  "const parts = pm.response.json().access_token.split('.');",
+                  "claims.resource_access[pm.variables.get('serviceCatalog')].roles = ['catalog-administrator', 'permissionsAdministrator'];",
+                  "parts[1] = require('buffer').Buffer.from(JSON.stringify(claims)).toString('base64').replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');",
+                  "pm.collectionVariables.set('alteredToken', parts.join('.'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{keycloakUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Choose **Visualize** in the response to see what the token says. `resource_access` has the roles of the user, for each component.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{clientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "vodafone-service-designer",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{serviceDesignerPassword}}",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Token for partner-service-manager",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('partnerPassword')) throw new Error('Select the environment and fill in partnerPassword first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Keycloak gives a token', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('partnerToken', pm.response.json().access_token);",
+                  "// Shows what the token says, under Visualize in the response. The signature is left out.",
+                  "const decode = part => JSON.parse(require('buffer').Buffer.from(part, 'base64').toString());",
+                  "const [header, claims] = pm.response.json().access_token.split('.').slice(0, 2).map(decode);",
+                  "console.log(claims.preferred_username, claims);",
+                  "pm.visualizer.set('<h3>Header</h3><pre>{{header}}</pre><h3>Claims</h3><pre>{{claims}}</pre>', {",
+                  "    header: JSON.stringify(header, null, 2), claims: JSON.stringify(claims, null, 2)",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{keycloakUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Choose **Visualize** in the response to see what the token says. `resource_access` has the roles of the user, for each component.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{clientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "partner-service-manager",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{partnerPassword}}",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Token for vodafone-operations",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('operationsPassword')) throw new Error('Select the environment and fill in operationsPassword first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Keycloak gives a token', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('operationsToken', pm.response.json().access_token);",
+                  "// Shows what the token says, under Visualize in the response. The signature is left out.",
+                  "const decode = part => JSON.parse(require('buffer').Buffer.from(part, 'base64').toString());",
+                  "const [header, claims] = pm.response.json().access_token.split('.').slice(0, 2).map(decode);",
+                  "console.log(claims.preferred_username, claims);",
+                  "pm.visualizer.set('<h3>Header</h3><pre>{{header}}</pre><h3>Claims</h3><pre>{{claims}}</pre>', {",
+                  "    header: JSON.stringify(header, null, 2), claims: JSON.stringify(claims, null, 2)",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{keycloakUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Choose **Visualize** in the response to see what the token says. `resource_access` has the roles of the user, for each component.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{clientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "vodafone-operations",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{operationsPassword}}",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Token for vodafone-sales-agent",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('salesAgentPassword')) throw new Error('Select the environment and fill in salesAgentPassword first');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Keycloak gives a token', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('salesToken', pm.response.json().access_token);",
+                  "// Shows what the token says, under Visualize in the response. The signature is left out.",
+                  "const decode = part => JSON.parse(require('buffer').Buffer.from(part, 'base64').toString());",
+                  "const [header, claims] = pm.response.json().access_token.split('.').slice(0, 2).map(decode);",
+                  "console.log(claims.preferred_username, claims);",
+                  "pm.visualizer.set('<h3>Header</h3><pre>{{header}}</pre><h3>Claims</h3><pre>{{claims}}</pre>', {",
+                  "    header: JSON.stringify(header, null, 2), claims: JSON.stringify(claims, null, 2)",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{keycloakUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Choose **Visualize** in the response to see what the token says. `resource_access` has the roles of the user, for each component.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{clientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "vodafone-sales-agent",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{salesAgentPassword}}",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Service Catalog: the component checks the token",
+      "description": "The same calls as the Service Catalog interface makes.",
+      "item": [
+        {
+          "name": "Without a token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/{{serviceCatalog}}/tmf-api/serviceCatalogManagement/v4/serviceCatalog",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "With a token whose roles were changed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/{{serviceCatalog}}/tmf-api/serviceCatalogManagement/v4/serviceCatalog",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{alteredToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "The token of `vodafone-service-designer` with the roles of an administrator written into it. The signature no longer matches, so the component refuses it."
+          }
+        },
+        {
+          "name": "Entry point without a token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Offers no operations', () => pm.expect(Object.keys(pm.response.json()._links || {}).filter(name => name !== 'self')).to.be.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/{{serviceCatalog}}/tmf-api/serviceCatalogManagement/v4/",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Entry point as vodafone-service-designer, who can change",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Offers to create catalogs', () => pm.expect(pm.response.text()).to.include('POST'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/{{serviceCatalog}}/tmf-api/serviceCatalogManagement/v4/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{designerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Entry point as vodafone-operations, who can only view",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Offers only to view', () => pm.expect(pm.response.text()).to.include('GET').and.not.include('POST'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/{{serviceCatalog}}/tmf-api/serviceCatalogManagement/v4/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operationsToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Catalogs as vodafone-service-designer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has only the catalogs of Vodafone', () => pm.expect(new Set(pm.response.json().map(catalog => catalog.relatedParty[0].id))).to.eql(new Set(['vodafone'])));",
+                  "pm.collectionVariables.set('vodafoneCatalogId', pm.response.json()[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/{{serviceCatalog}}/tmf-api/serviceCatalogManagement/v4/serviceCatalog",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{designerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Catalogs as partner-service-manager",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has only the catalogs of the partner', () => pm.expect(new Set(pm.response.json().map(catalog => catalog.relatedParty[0].id))).to.eql(new Set(['example-partner'])));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/{{serviceCatalog}}/tmf-api/serviceCatalogManagement/v4/serviceCatalog",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{partnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "The same request as the one before. Only the token differs."
+          }
+        },
+        {
+          "name": "A Vodafone catalog as partner-service-manager",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/{{serviceCatalog}}/tmf-api/serviceCatalogManagement/v4/serviceCatalog/{{vodafoneCatalogId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{partnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "The answer is 404 and not 403, so that it does not tell the partner that the catalog exists."
+          }
+        },
+        {
+          "name": "Create a catalog as vodafone-operations",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/{{serviceCatalog}}/tmf-api/serviceCatalogManagement/v4/serviceCatalog",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operationsToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"End-to-end demo catalog\",\n  \"relatedParty\": [\n    {\n      \"id\": \"vodafone\",\n      \"name\": \"Vodafone\",\n      \"role\": \"Owner\",\n      \"@referredType\": \"Organization\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Catalogs as vodafone-sales-agent",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/{{serviceCatalog}}/tmf-api/serviceCatalogManagement/v4/serviceCatalog",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{salesToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "The token is valid, and none of its roles allows anything here."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Product Catalog: a link into another component",
+      "description": "The product specification belongs to one component and the service specification to another. Each decides for itself.",
+      "item": [
+        {
+          "name": "Product specifications as vodafone-sales-agent",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "const linked = pm.response.json().find(({ serviceSpecification }) => serviceSpecification?.length);",
+                  "pm.test('A product is made of services', () => pm.expect(linked).to.be.an('object'));",
+                  "pm.collectionVariables.set('serviceSpecificationId', linked.serviceSpecification[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/{{productCatalog}}/tmf-api/productCatalogManagement/v4/productSpecification",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{salesToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "A service behind it as vodafone-sales-agent",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/{{serviceCatalog}}/tmf-api/serviceCatalogManagement/v4/serviceSpecification/{{serviceSpecificationId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{salesToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "A service behind it as vodafone-operations",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/{{serviceCatalog}}/tmf-api/serviceCatalogManagement/v4/serviceSpecification/{{serviceSpecificationId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operationsToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Product ordering: one component calls another",
+      "description": "The sales agent places an order. The ordering component then calls the Product Catalog and the Product Inventory with a token of its own.",
+      "item": [
+        {
+          "name": "Offerings as vodafone-sales-agent",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "const [offering] = pm.response.json();",
+                  "pm.collectionVariables.set('offeringId', offering.id);",
+                  "pm.collectionVariables.set('offeringName', offering.name);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/{{productCatalog}}/tmf-api/productCatalogManagement/v4/productOffering?name=Unlimited Lite SIM Only 12-month",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{salesToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create a product as vodafone-sales-agent",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/{{productInventory}}/tmf-api/productInventory/v4/product",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{salesToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "The sales agent can view the products and not change them.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"End-to-end demo product\",\n  \"status\": \"active\",\n  \"relatedParty\": [\n    {\n      \"id\": \"vodafone\",\n      \"name\": \"Vodafone\",\n      \"role\": \"Owner\",\n      \"@referredType\": \"Organization\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Place an order as vodafone-sales-agent",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('orderId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/{{productOrder}}/tmf-api/productOrderingManagement/v4/productOrder",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{salesToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "The ordering component checks the token of the sales agent. Then it reads the offering from the Product Catalog, and adds the product to the Product Inventory, with its own token.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"End-to-end demo order\",\n  \"relatedParty\": [\n    {\n      \"id\": \"vodafone\",\n      \"name\": \"Vodafone\",\n      \"role\": \"Owner\",\n      \"@referredType\": \"Organization\"\n    }\n  ],\n  \"productOrderItem\": [\n    {\n      \"id\": \"1\",\n      \"action\": \"add\",\n      \"quantity\": 1,\n      \"productOffering\": {\n        \"id\": \"{{offeringId}}\",\n        \"name\": \"{{offeringName}}\"\n      },\n      \"product\": {\n        \"productCharacteristic\": [\n          {\n            \"name\": \"simType\",\n            \"valueType\": \"string\",\n            \"value\": \"Physical SIM\"\n          },\n          {\n            \"name\": \"internationalRoaming\",\n            \"valueType\": \"boolean\",\n            \"value\": true\n          }\n        ]\n      }\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Place an order for another organization",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/{{productOrder}}/tmf-api/productOrderingManagement/v4/productOrder",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{salesToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"End-to-end demo order\",\n  \"relatedParty\": [\n    {\n      \"id\": \"example-mvno\",\n      \"name\": \"Example MVNO Ltd\",\n      \"role\": \"Owner\",\n      \"@referredType\": \"Organization\"\n    }\n  ],\n  \"productOrderItem\": [\n    {\n      \"id\": \"1\",\n      \"action\": \"add\",\n      \"quantity\": 1,\n      \"productOffering\": {\n        \"id\": \"{{offeringId}}\",\n        \"name\": \"{{offeringName}}\"\n      },\n      \"product\": {\n        \"productCharacteristic\": [\n          {\n            \"name\": \"simType\",\n            \"valueType\": \"string\",\n            \"value\": \"Physical SIM\"\n          },\n          {\n            \"name\": \"internationalRoaming\",\n            \"valueType\": \"boolean\",\n            \"value\": true\n          }\n        ]\n      }\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Products as vodafone-sales-agent",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "const order = pm.collectionVariables.get('orderId');",
+                  "const product = pm.response.json().find(({ productOrderItem }) => productOrderItem?.some(item => item.productOrderId === order));",
+                  "pm.test('The order added a product', () => pm.expect(product).to.be.an('object'));",
+                  "pm.collectionVariables.set('productId', product.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/{{productInventory}}/tmf-api/productInventory/v4/product",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{salesToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. The ordering component's own token",
+      "description": "What the component does inside the cluster, done here by hand. Postman can only do this because it has the password of the Keycloak administrator.",
+      "item": [
+        {
+          "name": "Find the client of the ordering component",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('orderClient', pm.response.json()[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{keycloakUrl}}/admin/realms/{{realm}}/clients?clientId={{productOrder}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{keycloakToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "If this answers 401, send folder 0 again: the token of the Keycloak administrator lasts a minute."
+          }
+        },
+        {
+          "name": "Read its secret",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('orderClientSecret', pm.response.json().value);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{keycloakUrl}}/admin/realms/{{realm}}/clients/{{orderClient}}/client-secret",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{keycloakToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Token for the ordering component",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Keycloak gives a token', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('componentToken', pm.response.json().access_token);",
+                  "// Shows what the token says, under Visualize in the response. The signature is left out.",
+                  "const decode = part => JSON.parse(require('buffer').Buffer.from(part, 'base64').toString());",
+                  "const [header, claims] = pm.response.json().access_token.split('.').slice(0, 2).map(decode);",
+                  "console.log(claims.preferred_username, claims);",
+                  "pm.visualizer.set('<h3>Header</h3><pre>{{header}}</pre><h3>Claims</h3><pre>{{claims}}</pre>', {",
+                  "    header: JSON.stringify(header, null, 2), claims: JSON.stringify(claims, null, 2)",
+                  "});",
+                  "pm.test('Its role comes from the service account of the component', () =>",
+                  "    pm.expect(claims.resource_access[pm.variables.get('productCatalog')].roles).to.include('product-order-capture'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{keycloakUrl}}/realms/{{realm}}/protocol/openid-connect/token",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "There is no person in this token. Choose **Visualize** in the response to see what it says.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "client_credentials",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{productOrder}}",
+                  "type": "text"
+                },
+                {
+                  "key": "client_secret",
+                  "value": "{{orderClientSecret}}",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Offerings as the ordering component",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has the offerings of more than one organization', () => pm.expect(pm.response.json().map(({ name }) => name).filter(name => /MVNO|Unlimited/.test(name)).length).to.be.above(1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/{{productCatalog}}/tmf-api/productCatalogManagement/v4/productOffering",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{componentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create a catalog as the ordering component",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/{{productCatalog}}/tmf-api/productCatalogManagement/v4/catalog",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{componentToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "The role `product-order-capture` can only read the catalog.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"End-to-end demo catalog\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Service catalogs as the ordering component",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/{{serviceCatalog}}/tmf-api/serviceCatalogManagement/v4/serviceCatalog",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{componentToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "The component has no role in the Service Catalog, so its token is not meant for that component."
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Clean up",
+      "description": "Removes the order, the product and the Keycloak client, and forgets the tokens. The client lets anyone who knows a password get a token without the sign-in page, so do not leave it behind.",
+      "item": [
+        {
+          "name": "Delete the order",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{gatewayUrl}}/{{productOrder}}/tmf-api/productOrderingManagement/v4/productOrder/{{orderId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{salesToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete the product as vodafone-operations",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{gatewayUrl}}/{{productInventory}}/tmf-api/productInventory/v4/product/{{productId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operationsToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Token for the Keycloak administrator",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Keycloak gives a token', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('keycloakToken', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{keycloakUrl}}/realms/master/protocol/openid-connect/token",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "admin-cli",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "{{keycloakAdmin}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{keycloakAdminPassword}}",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Find the client for Postman",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('postmanClient', pm.response.json()[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{keycloakUrl}}/admin/realms/{{realm}}/clients?clientId={{clientId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{keycloakToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Remove the client for Postman",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 204', () => pm.response.to.have.status(204));",
+                  "Object.keys(pm.collectionVariables.toObject()).filter(name => name !== 'clientId').forEach(name => pm.collectionVariables.unset(name));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{keycloakUrl}}/admin/realms/{{realm}}/clients/{{postmanClient}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{keycloakToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "clientId",
+      "value": "end-to-end-demo-postman"
+    }
+  ]
+}

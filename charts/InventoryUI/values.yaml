@@ -9,7 +9,7 @@ component:
   enabled: true
   id: SOL-InventoryUI
   name: inventoryui
-  functionalBlock: CoreCommerce
+  functionalBlock: EngagementManagement
   publicationDate: 2026-12-27T00:00:00.000Z
 
 security:

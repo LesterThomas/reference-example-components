@@ -10,7 +10,7 @@ metadata:
 spec:
   name: productcatalogui
   title: {{ .Values.exposedUI.title | quote }}
-  description: "A web interface for viewing and editing a product catalog: what is sold, at what price, and what each product consists of. A solution component, not a TM Forum standard one."
+  description: "A web interface for viewing and editing a product catalog: what is sold, at what price, and what each product consists of. It also shows the services behind the products. A solution component, not a TM Forum standard one."
   segment: coreFunction
   implementation: {{ .Release.Name }}-productcatalogui
   port: {{ .Values.service.port }}

@@ -238,7 +238,7 @@ def main():
     config = {
         "name": args.name, "component": args.name.lower(), "id": f"SOL-{args.name}", "title": args.title,
         "description": f"A web interface for {titles}.", "about": [f"View and edit the resources of {titles} in one place."],
-        "functionalBlock": chosen[0][0]["functionalBlock"], "maintainer": chosen[0][0]["maintainer"], "role": f"{args.name[0].lower()}{args.name[1:]}User",
+        "maintainer": chosen[0][0]["maintainer"], "role": f"{args.name[0].lower()}{args.name[1:]}User",
         "components": result,
         "navigation": [{"title": re.sub(r"( Management)? API$", "", a["title"]).capitalize(), "about": a["key"], "types": [r["type"] for r in a["resources"]]}
                        for c in result for a in c["apis"]],

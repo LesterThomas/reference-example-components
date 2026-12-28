@@ -1,6 +1,6 @@
 # Default values for productcatalogui.
 
-image: lesterthomas/productcatalogui:1.0.1
+image: lesterthomas/productcatalogui:1.1.0
 
 # The interface is a solution component: an ODA Component that TM Forum has no specification for.
 component:
@@ -9,8 +9,8 @@ component:
   enabled: true
   id: SOL-ProductCatalogUI
   name: productcatalogui
-  functionalBlock: CoreCommerce
-  publicationDate: 2026-12-27T00:00:00.000Z
+  functionalBlock: EngagementManagement
+  publicationDate: 2026-12-28T00:00:00.000Z
 
 security:
   # The Keycloak role that the Canvas creates for its own use.
@@ -63,6 +63,16 @@ components:
         service: prodcatapiv5
         port: 8080
         path: /tmf-api/productCatalogManagement/v5
+  servicecatalogmanagement:
+    releaseName: r1
+    name: servicecatalogmanagement
+    componentName: ""
+    apis:
+      tmf633:
+        url: ""
+        service: svcatapi
+        port: 8080
+        path: /tmf-api/serviceCatalogManagement/v4
 
 # Sign-in with Keycloak. Without an issuer there is no sign-in. Turn it on together with the
 # access checks of the components that have them (security.authorization.mode=enforce).

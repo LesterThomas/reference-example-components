@@ -194,7 +194,7 @@ def read_component(component, folder):
     metadata = component["spec"]["componentMetadata"]
     people = metadata.get("maintainers") or metadata.get("owners") or [{}]
     return {
-        "folder": folder, "code": metadata.get("id"), "name": str(metadata.get("name", folder)), "functionalBlock": metadata.get("functionalBlock"),
+        "folder": folder, "code": metadata.get("id"), "name": str(metadata.get("name", folder)),
         "maintainer": {"name": people[0].get("name", ""), "email": people[0].get("email", "")}, "accessControl": False, "apis": apis_of(component),
     }
 

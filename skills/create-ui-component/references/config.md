@@ -13,7 +13,7 @@ The server, the pages, the help page and the tests read it. Changing anything ex
 | `title` | What people see at the top of the page |
 | `description` | One sentence for the chart and READMEs |
 | `about` | Paragraphs at the start of the help page |
-| `functionalBlock`, `maintainer` | For the Component resource. The draft copies them from the first component, so check the maintainer |
+| `maintainer` | For the Component resource. The draft copies it from the first component, so check it. The functional block is not a setting: every user interface component is in `EngagementManagement` |
 | `role` | Keycloak role that people need to open the interface |
 
 ## Components and APIs

@@ -1,6 +1,7 @@
-// The demo users, and what each may do in each component. README.md has the same as a table.
+// The demo users, and what each may do in each component. USERS.md has the same as a table.
 
 export const ADMINISTRATOR_ROLE = process.env.ADMINISTRATOR_ROLE || 'permissionsAdministrator';
+export const LOADER = 'catalog-administrator'; // loads the sample data
 export const VODAFONE = 'vodafone', PARTNER = 'example-partner', MVNO = 'example-mvno'; // the owners in the sample data
 const EVERYONE = '*';
 
@@ -98,10 +99,25 @@ export const users = [
   },
   {
     // Not for demos: loads the sample data. One that already exists keeps the roles that it has.
-    username: 'catalog-administrator', firstName: 'Catalog', lastName: 'Administrator', organization: EVERYONE, administrator: true, keep: true,
+    username: LOADER, firstName: 'Catalog', lastName: 'Administrator', organization: EVERYONE, administrator: true, keep: true,
     description: 'Loads the sample data of every organization',
     access: Object.fromEntries(Object.keys(COMPONENTS).map(kind => [kind, CHANGE])),
     interfaces: ALL_INTERFACES
+  }
+];
+
+// Which components call which others, with the role that lets them. An interface sends the token of the person
+// who is signed in, so its own role allows nothing, and only connects the two. Product Order Capture calls
+// the others as itself, so its role has a permission set there.
+export const connections = [
+  { kind: 'servicecatalogui', username: 'service-catalog-ui', to: ['servicecatalogmanagement'] },
+  { kind: 'productcatalogui', username: 'product-catalog-ui', to: ['productcatalogmanagement', 'servicecatalogmanagement'] },
+  { kind: 'productordercaptureui', username: 'product-order-ui', to: Object.keys(COMPONENTS) },
+  { kind: 'inventoryui', username: 'inventory-ui', to: ['productinventory', 'serviceinventory'] },
+  {
+    kind: 'productordercaptureandvalidation', username: 'product-order-capture', to: ['productcatalogmanagement', 'productinventory'],
+    organization: EVERYONE, ownedOnly: true, description: 'Product Order Capture reads the catalogs, and adds products to the inventory',
+    access: { productcatalogmanagement: VIEW, productinventory: CHANGE }
   }
 ];
 
@@ -110,10 +126,10 @@ export const users = [
  * The set and its role exist there all the same. Without a role, the token is not meant for the
  * component, and an interface reports an error in place of showing nothing.
  */
-export function permissionSet({ username: name, description, organization, access }, kind) {
+export function permissionSet({ username: name, description, organization, access, ownedOnly }, kind) {
   const action = access[kind];
   const { owned, others } = COMPONENTS[kind];
-  const functions = !action ? [] : [...owned, ...(organization === EVERYONE ? others : [])];
+  const functions = !action ? [] : [...owned, ...(organization === EVERYONE && !ownedOnly ? others : [])];
   // The others belong to no organization, so permissions on them take no limit
   const limitOf = fn => owned.includes(fn) && { specificationCharacteristic: [{
     '@type': 'CharacteristicSpecification', name: 'organizationId', valueType: 'string',
