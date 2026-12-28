@@ -11,7 +11,7 @@ Postman collections that get tokens from Keycloak and check how a running compon
 ## Before you start
 
 - The component is installed with `security.authorization.mode=enforce`.
-- The [Vodafone and partner sample data](../VodafoneAndPartner/README.md) is loaded, and its `accounts.mjs` has created its accounts. If you did this before chart 1.0.12, run the cleanup collection, load the data again and run `accounts.mjs` again, to add the service levels and the permissions on them. It wrote their passwords to the file in `PASSWORD_FILE`.
+- The [Vodafone and partner sample data](../VodafoneAndPartner/README.md) is loaded, and the [demo users](../../../DemoUsers/README.md) are set up. Their `setup.mjs` wrote the passwords to the file in `PASSWORD_FILE`. If you loaded the data before chart 1.0.12, run its cleanup collection and load it again, to add the service levels.
 
 ## Running in Postman
 
@@ -23,7 +23,7 @@ Postman collections that get tokens from Keycloak and check how a running compon
 | Variable | Value |
 |---|---|
 | `keycloakAdminPassword` | Password of the Keycloak administrator in `keycloakAdmin` |
-| `administratorPassword`, `vodafonePassword`, `partnerPassword` | Passwords of `catalog-administrator`, `vodafone-user` and `partner-user` |
+| `administratorPassword`, `vodafonePassword`, `partnerPassword` | Passwords of `catalog-administrator`, `vodafone-product-manager` and `partner-service-manager` |
 | `componentName` | `<release>-servicecatalogmanagement` |
 | `gatewayUrl` | Address of the API gateway |
 | `keycloakUrl` | Address of Keycloak, including `/auth` if it has that path. The tokens' issuer follows from it, so it must match the chart's `security.authorization.issuer` |
@@ -41,12 +41,13 @@ To send single requests, first send the ones in folders 1 and 2. The tokens are 
 | 3. Tokens that must be refused | 401 from all three APIs without a token, and with altered roles, no signature, another audience, another realm, or an ID token |
 | 4. A token that expires | 200 before it expires, and 401 after |
 | 5. Catalog API as administrator | The entry point offers changes. Sees both catalogs, and creates a test catalog for Vodafone |
-| 6 and 7. Catalog API as `vodafone-user` and `partner-user` | The entry point offers `partner-user` only GET operations. Each user sees only its own organization, gets 404 for the other's catalog, and 403 for any change |
+| 6. Catalog API as `vodafone-product-manager`, who can only view | Sees only Vodafone, gets 404 for the partner's catalog, and 403 for any change |
+| 7. Catalog API as `partner-service-manager`, who can change the partner's catalog | The entry point offers changes. Sees only the partner, and gets 404 for Vodafone's catalogs, also when deleting one |
 | 8. Catalog changes as administrator | Changes and deletes the test catalog |
-| 9. Quality API | The entry point offers changes to the administrator only. Each user sees only the service levels that its own organization's specifications use, gets 404 for the other's, and 403 for any change. A new objective that no specification uses is visible only to the administrator |
+| 9. Quality API | The entry point offers changes to the administrator and `partner-service-manager`. Each user sees only the service levels that its own organization's specifications use, and gets 404 for the other's. `vodafone-product-manager` gets 403 for any change. `partner-service-manager` creates, changes and deletes an objective of its own. A new objective that no specification uses is visible only to the administrator |
 | 10. Permission API | The entry point offers changes to the administrator only. The two users read only the permission sets of their own roles, get 404 for another one and 403 for any change. Everything is allowed for the administrator |
 
-The tests delete the catalog, the objective and the permission set that they create, and change no other data.
+The tests delete the catalog, the objectives and the permission set that they create, and change no other data.
 
 The two clients let anyone who knows a user's password get a token without Keycloak's sign-in page, so use them only in a test realm. Run **ServiceCatalog - Token Tests Cleanup** when you are done. The next run of the tests adds them again.
 

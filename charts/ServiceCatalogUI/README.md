@@ -52,7 +52,7 @@ On other Canvases, or with `exposedUI.enabled=false`, the chart publishes the in
 
 ## Sign-in without ExposedUI
 
-People can sign in with Keycloak and see only what their role allows. In Keycloak it needs a client for the interface, with the redirect address `<publicUrl><basePath>/auth/callback` and the post logout redirect address `<publicUrl><basePath>/`. The [sample accounts script](../../source/ServiceCatalogManagement/tests/VodafoneAndPartner/README.md#accounts-for-the-user-interface) creates that client and some users.
+People can sign in with Keycloak and see only what their role allows. In Keycloak it needs a client for the interface, with the redirect address `<publicUrl><basePath>/auth/callback` and the post logout redirect address `<publicUrl><basePath>/`. The [demo users script](../../source/DemoUsers/README.md#a-service-catalog-interface-without-the-canvass-sign-in) creates that client and some users.
 
 - `signIn.issuer` must be the address that browsers use, and an issuer that the component accepts.
 - `podAnnotations` is for namespaces with Istio sidecars, which otherwise change the host name that Keycloak puts in the tokens.

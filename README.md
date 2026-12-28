@@ -48,6 +48,10 @@ A user interface is a solution component: an ODA Component that TM Forum has no 
 | Product ordering UI, for TMFC002 Product Order Capture and Validation, with a read-only view of TMFC001 Product Catalog, TMFC005 Product Inventory, TMFC006 Service Catalog Management and TMFC008 Service Inventory | `productordercaptureui` | [charts/ProductOrderCaptureUI](charts/ProductOrderCaptureUI/) | [source/ProductOrderCaptureUI](source/ProductOrderCaptureUI/) |
 
 
+## Demo users
+
+[`source/DemoUsers`](source/DemoUsers/README.md) sets up eight users with different jobs, for showing role-based access across the components and their interfaces.
+
 ## Optional Features
 
 ### TMF620 v4 and v5 in the Product Catalog

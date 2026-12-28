@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "d4e5f6a7-b8c9-0123-defa-234567890123",
     "name": "ProductOrderCaptureAndValidation - Retail and Wholesale Test Data",
-    "description": "Creates sample Vodafone RedBrand product orders and PermissionSpecificationSets in a Product Ordering Management v4 (po1) component instance. Requests must be run in order. If the components check tokens, select an environment with the passwords first, as the README describes.",
+    "description": "Creates sample product orders of Vodafone (RedBrand) and Example MVNO Ltd, and PermissionSpecificationSets in a Product Ordering Management v4 (po1) component instance. Requests must be run in order. If the components check tokens, select an environment with the passwords first, as the README describes.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -454,6 +454,111 @@
               "query": [{ "key": "name", "value": "Home Broadband %2B Mobile Bundle" }]
             }
           }
+        },
+        {
+          "name": "Look Up Offering - MVNO Data Access - Standard",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "pm.test('MVNO Data Access - Standard found', function() { pm.expect(json).to.be.an('array').with.lengthOf.above(0); });",
+                  "pm.collectionVariables.set('offeringId_mvnoData', json[0].id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{pc1BaseUrl}}/productOffering?name=MVNO Data Access - Standard",
+              "host": [
+                "{{pc1BaseUrl}}"
+              ],
+              "path": [
+                "productOffering"
+              ],
+              "query": [
+                {
+                  "key": "name",
+                  "value": "MVNO Data Access - Standard"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Look Up Offering - MVNO Voice Access - National",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "pm.test('MVNO Voice Access - National found', function() { pm.expect(json).to.be.an('array').with.lengthOf.above(0); });",
+                  "pm.collectionVariables.set('offeringId_mvnoVoice', json[0].id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{pc1BaseUrl}}/productOffering?name=MVNO Voice Access - National",
+              "host": [
+                "{{pc1BaseUrl}}"
+              ],
+              "path": [
+                "productOffering"
+              ],
+              "query": [
+                {
+                  "key": "name",
+                  "value": "MVNO Voice Access - National"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Look Up Offering - MVNO IoT Connectivity Pack",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "pm.test('MVNO IoT Connectivity Pack found', function() { pm.expect(json).to.be.an('array').with.lengthOf.above(0); });",
+                  "pm.collectionVariables.set('offeringId_mvnoIot', json[0].id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{pc1BaseUrl}}/productOffering?name=MVNO IoT Connectivity Pack",
+              "host": [
+                "{{pc1BaseUrl}}"
+              ],
+              "path": [
+                "productOffering"
+              ],
+              "query": [
+                {
+                  "key": "name",
+                  "value": "MVNO IoT Connectivity Pack"
+                }
+              ]
+            }
+          }
         }
       ]
     },
@@ -577,6 +682,92 @@
               "raw": "{{baseUrl}}/productOrder",
               "host": ["{{baseUrl}}"],
               "path": ["productOrder"]
+            }
+          }
+        },
+        {
+          "name": "Create Order - MVNO Data and Voice Access",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "pm.collectionVariables.set('orderId5', json.id);",
+                  "pm.test('Product order 5 created', function() { pm.response.to.have.status(201); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"@type\": \"ProductOrder\",\n  \"description\": \"Example MVNO order for wholesale data and voice access\",\n  \"priority\": \"2\",\n  \"requestedStartDate\": \"2026-04-01T00:00:00.000Z\",\n  \"requestedCompletionDate\": \"2026-04-30T00:00:00.000Z\",\n  \"relatedParty\": [\n    { \"id\": \"example-mvno\", \"name\": \"Example MVNO Ltd\", \"role\": \"Owner\", \"@referredType\": \"Organization\" }\n  ],\n  \"productOrderItem\": [\n    {\n      \"@type\": \"ProductOrderItem\",\n      \"id\": \"1\",\n      \"quantity\": 1,\n      \"action\": \"add\",\n      \"productOffering\": {\n        \"@type\": \"ProductOfferingRef\",\n        \"id\": \"{{offeringId_mvnoData}}\",\n        \"name\": \"MVNO Data Access - Standard\"\n      },\n      \"product\": {\n        \"@type\": \"Product\",\n        \"productCharacteristic\": [\n          { \"name\": \"pooledDataAllowance\", \"valueType\": \"integer\", \"value\": 5 },\n          { \"name\": \"networkAccess\", \"valueType\": \"string\", \"value\": \"4G and 5G\" },\n          { \"name\": \"apn\", \"valueType\": \"string\", \"value\": \"mvno.example\" },\n          { \"name\": \"overLimitAction\", \"valueType\": \"string\", \"value\": \"Charge\" }\n        ]\n      }\n    },\n    {\n      \"@type\": \"ProductOrderItem\",\n      \"id\": \"2\",\n      \"quantity\": 1,\n      \"action\": \"add\",\n      \"productOffering\": {\n        \"@type\": \"ProductOfferingRef\",\n        \"id\": \"{{offeringId_mvnoVoice}}\",\n        \"name\": \"MVNO Voice Access - National\"\n      },\n      \"product\": {\n        \"@type\": \"Product\",\n        \"productCharacteristic\": [\n          { \"name\": \"coverage\", \"valueType\": \"string\", \"value\": \"National\" },\n          { \"name\": \"voiceOverLte\", \"valueType\": \"boolean\", \"value\": true },\n          { \"name\": \"wifiCalling\", \"valueType\": \"boolean\", \"value\": true },\n          { \"name\": \"concurrentCalls\", \"valueType\": \"integer\", \"value\": 1000 }\n        ]\n      }\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/productOrder",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "productOrder"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create Order - MVNO IoT Connectivity Pack",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "pm.collectionVariables.set('orderId6', json.id);",
+                  "pm.test('Product order 6 created', function() { pm.response.to.have.status(201); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"@type\": \"ProductOrder\",\n  \"description\": \"Example MVNO order for 500 IoT SIMs\",\n  \"priority\": \"2\",\n  \"requestedStartDate\": \"2026-05-01T00:00:00.000Z\",\n  \"requestedCompletionDate\": \"2026-05-15T00:00:00.000Z\",\n  \"relatedParty\": [\n    { \"id\": \"example-mvno\", \"name\": \"Example MVNO Ltd\", \"role\": \"Owner\", \"@referredType\": \"Organization\" }\n  ],\n  \"productOrderItem\": [\n    {\n      \"@type\": \"ProductOrderItem\",\n      \"id\": \"1\",\n      \"quantity\": 500,\n      \"action\": \"add\",\n      \"productOffering\": {\n        \"@type\": \"ProductOfferingRef\",\n        \"id\": \"{{offeringId_mvnoIot}}\",\n        \"name\": \"MVNO IoT Connectivity Pack\"\n      },\n      \"product\": {\n        \"@type\": \"Product\",\n        \"productCharacteristic\": [\n          { \"name\": \"radioTechnology\", \"valueType\": \"string\", \"value\": \"LTE-M\" },\n          { \"name\": \"dataLimit\", \"valueType\": \"integer\", \"value\": 10 },\n          { \"name\": \"simType\", \"valueType\": \"string\", \"value\": \"eSIM\" },\n          { \"name\": \"multiImsi\", \"valueType\": \"boolean\", \"value\": true },\n          { \"name\": \"ipAddressing\", \"valueType\": \"string\", \"value\": \"Dynamic\" }\n        ]\n      }\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/productOrder",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "productOrder"
+              ]
             }
           }
         }
