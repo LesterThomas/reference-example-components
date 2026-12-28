@@ -51,6 +51,10 @@ The Canvas finds an API by the address of its specification. A component that de
 
 People need the role `inventoryUIUser` on the interface's own Keycloak client, such as `ui-inventoryui`. The Canvas creates the role, and you assign it to people or groups. It only opens the interface. Set `security.userRole` to an empty value to let in everyone who can sign in.
 
+Someone without permission in one of the components can still open the interface. It leaves out what they may not see and says so, and does not show an error. This covers a `403`, and also the `401` that a component answers when someone has no role in it, because Keycloak then leaves it out of their token. An expired token still leads to signing in again.
+
+By default, Keycloak puts all of a person's roles in their token, also those for other components. To limit that, turn off **Full scope allowed** in the client that people sign in with, such as `ui-inventoryui-ui`, and add the roles of the components in the table above and `inventoryUIUser` to its scope. [The end-to-end demo](../../source/EndToEndDemo/README.md#which-components-a-token-is-for) has a script for it.
+
 The Canvas deletes that client when you uninstall the interface. After installing it again, assign this role and the ones for the dependent APIs once more. An upgrade keeps them.
 
 ## Metrics and traces
@@ -81,7 +85,7 @@ Then open http://localhost:8080. The interface builds the addresses of the APIs 
 
 | Variable Name | Default | Explanation |
 |---|---|---|
-| `image` | `lesterthomas/inventoryui:1.0.1` | Docker image |
+| `image` | `lesterthomas/inventoryui:1.1.0` | Docker image |
 | `component.enabled` | `true` | Installs it as an ODA Component. The `components` values are only used without it |
 | `component.id`, `component.name` | `SOL-InventoryUI`, `inventoryui` | Identity of the solution component |
 | `security.canvasSystemRole` | `canvasRole` | Keycloak role that the Canvas creates for its own use |

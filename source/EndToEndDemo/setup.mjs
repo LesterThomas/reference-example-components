@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Creates the demo users in Keycloak, and a permission set for each of them in every component. See USERS.md.
+// Creates the demo users in Keycloak, and a permission set in each component that they may use. See USERS.md.
 import crypto from 'node:crypto';
 import { appendFileSync } from 'node:fs';
 import { only } from '../ServiceCatalogManagement/tests/keycloak.mjs';
-import { clientOf, components, connect, giveRoles, interfaces, main, setting, storeSets, withToken } from './connection.mjs';
+import { clientOf, components, connect, giveRoles, interfaces, limitTokens, main, removeEmptySets, setting, storeSets, withToken } from './connection.mjs';
 import { ADMINISTRATOR_ROLE, INTERFACES, permissionSet, rolesOf, users } from './users.mjs';
 
 const PASSWORD_FILE = setting('PASSWORD_FILE');
@@ -32,7 +32,11 @@ await main(async () => {
 
   await withToken(kc, () => [ADMINISTRATOR_ROLE], async token => {
     for (const { name, kind, sets } of components) {
-      await storeSets({ sets }, wanted.filter(({ access }) => access).map(user => permissionSet(user, kind)), token);
+      const [may, mayNot] = [true, false].map(wants => wanted.filter(({ access }) => Boolean(access?.[kind]) === wants));
+      await storeSets({ sets }, may.map(user => permissionSet(user, kind)), token);
+      for (const removed of await removeEmptySets(kc, { name, sets }, mayNot.map(({ username }) => username), token)) {
+        console.log(`${name}: removed ${removed}, which had no permissions`);
+      }
       console.log(`${name}: the permission sets are as in users.mjs`);
     }
   });
@@ -64,7 +68,8 @@ await main(async () => {
       console.log(`Created the user ${username}. Its password is in ${PASSWORD_FILE}`);
     }
     const { id } = await only(kc, find(username), `user ${username}`);
-    for (const { name } of components) await giveRoles(kc, id, await clientOf(kc, name), rolesOf(user));
+    for (const { name, kind } of components) await giveRoles(kc, id, await clientOf(kc, name), rolesOf(user, kind));
     await openInterfaces(user, id);
   }
+  await limitTokens(kc);
 });

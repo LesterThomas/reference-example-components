@@ -665,7 +665,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Answers 403', () => pm.response.to.have.status(403));"
+                  "pm.test('Answers 401', () => pm.response.to.have.status(401));"
                 ]
               }
             }
@@ -684,7 +684,7 @@
                 }
               ]
             },
-            "description": "The token is valid, and none of its roles allows anything here."
+            "description": "The sales agent has no role in the Service Catalog, so Keycloak did not make this token for it."
           }
         }
       ]
@@ -733,7 +733,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Answers 403', () => pm.response.to.have.status(403));"
+                  "pm.test('Answers 401', () => pm.response.to.have.status(401));"
                 ]
               }
             }

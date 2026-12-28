@@ -18,5 +18,5 @@ export function claimText(name, value) {
 
 export function filterLog(entries, filter) {
   if (filter === 'all') return entries;
-  return entries.filter((entry) => (filter === 'rejected' ? entry.rejected : entry.to === filter));
+  return entries.filter((entry) => (filter === 'rejected' ? entry.rejected || entry.noPermission : entry.to === filter));
 }

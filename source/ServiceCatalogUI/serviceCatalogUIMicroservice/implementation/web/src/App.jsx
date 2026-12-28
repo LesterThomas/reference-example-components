@@ -101,6 +101,7 @@ function Shell({ config, logOpen, onLog }) {
           <strong>Service catalog</strong>
           <button type="button" className="help-button" onClick={() => openAbout('component')}>Help</button>
           <span title="The component this interface works with">{config.component}</span>
+          {config.user?.noPermission && <p className="no-access">You don’t have permission to use this component.</p>}
         </div>
         <a className="nav-map" href={paths.map} aria-current={route.page === 'map' ? 'page' : undefined}>Catalog map</a>
         {NAVIGATION.map((group) => ({ ...group, types: group.types.filter(canRead) })).filter((group) => group.types.length).map((group) => (
@@ -146,12 +147,13 @@ function Shell({ config, logOpen, onLog }) {
 function Page({ route, onDone }) {
   const { type, page, id } = route;
   const { canRead, canWrite } = useAccess();
+  if (page === 'map' && !Object.keys(RESOURCES).some(canRead)) return <Empty title="Nothing to show"><p>You don’t have permission to see anything here. Ask whoever manages the component’s roles if you need it.</p></Empty>;
   if (page === 'map') return <CatalogMap />;
   if (!Object.hasOwn(RESOURCES, type)) {
     return <Empty title="Page not found"><p>Choose a resource from the menu.</p></Empty>;
   }
   if (!canRead(type) || (['new', 'edit'].includes(page) && !canWrite(type))) {
-    return <Empty title="Your role does not include this page"><p>Ask whoever manages the component’s roles if you need it.</p></Empty>;
+    return <Empty title="You don’t have permission to see this page"><p>Ask whoever manages the component’s roles if you need it.</p></Empty>;
   }
   if (page === 'list') return <ResourceList type={type} />;
   if (page === 'item') return <ResourceView type={type} id={id} onDone={onDone} />;

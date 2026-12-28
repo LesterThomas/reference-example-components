@@ -4,10 +4,22 @@ import { useConfig } from './api.js';
 import { RESOURCES, titleOf } from './resources.js';
 import { paths } from './router.js';
 
+/** Why something did not work. Where the person has no permission for it, this says so and does not look like an error. */
 export function Problem({ error, title, onRetry, children }) {
   const box = useRef(null);
   const signIn = useConfig().data?.signIn;
   useEffect(() => { box.current?.scrollIntoView({ block: 'nearest' }); }, [error]);
+  if (error?.noPermission) {
+    const reading = error.method === 'GET';
+    return (
+      <div className="no-permission" role="status" ref={box}>
+        <strong>You don’t have permission to {reading ? 'see' : 'do'} this</strong>
+        {!reading && <p>{title}.</p>}
+        <p>{error.message}</p>
+        <p>{error.advice}</p>
+      </div>
+    );
+  }
   return (
     <div className="problem" role="alert" ref={box}>
       <strong>{title}</strong>

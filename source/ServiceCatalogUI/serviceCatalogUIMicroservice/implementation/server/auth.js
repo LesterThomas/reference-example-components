@@ -22,6 +22,7 @@ const ACCESS_TIMEOUT_MS = 3000;
 const ENDED_MS = 10 * 60 * 1000;
 // The component accepts a token for 5 seconds after it expires. Longer than this means that it does not check.
 const UNCHECKED_AFTER_MS = 10 * 1000;
+const NO_ACCESS = Object.freeze({});
 
 const random = () => crypto.randomBytes(32).toString('base64url');
 const sha256 = (value) => crypto.createHash('sha256').update(value).digest('base64url');
@@ -68,6 +69,12 @@ function claimsOf(token) {
   if (!claims || typeof claims !== 'object') throw new Error('the token has no claims');
   return claims;
 }
+
+/**
+ * Whether a token is meant for a component. Keycloak only names the components where the person has a role, and
+ * a component answers 401 to a token for others. Unlike an expired token, signing in again does not change that.
+ */
+const isFor = (token, component) => [].concat(claimsOf(token).aud ?? []).includes(component);
 
 /**
  * @param {string} issuer - the realm as browsers reach it, and the "iss" of its tokens
@@ -280,7 +287,13 @@ export function createAuth({
     return true;
   }
 
-  /** Reads what the person may do from the component, with their own token, and once more if only that token had expired. */
+  /** Whether a component refused a token because the person has no role there. */
+  const hasNoRole = (status, token, left) => status === 401 && left > 0 && !isFor(token, componentClientId || connection.component);
+
+  /**
+   * Reads what the person may do from the component, with their own token, and once more if only that token had
+   * expired. It is null when the component does not let them do anything, which is not an error.
+   */
   async function read(session, source, mayRetry = true) {
     const { service, url, what } = source;
     const { accessToken } = session;
@@ -299,6 +312,11 @@ export function createAuth({
       outgoingCall.end(status);
       callDuration.observe({ api: service, method: 'GET', status }, (Date.now() - call.started) / 1000);
       if (status === 401 || status === 403) refusedCalls.inc({ by: 'component', api: service });
+    }
+    if (status === 403 || hasNoRole(status, accessToken, left)) {
+      const why = status === 403 ? 'your roles there allow nothing' : 'you have no role there, so your token is not meant for it';
+      session.log.add({ ...call, status, noPermission: true, text: `You don’t have permission to use the component: ${why}. ${sent}` });
+      return null;
     }
     if (status !== 200) {
       const reason = reasonIn(text).replace(/\.$/, '') || `status ${status}`;
@@ -323,7 +341,8 @@ export function createAuth({
       answer.catch(() => { if (session.access[service] === entry) delete session.access[service]; });
     }
     try {
-      return source.accessIn(await session.access[service].answer);
+      const answer = await session.access[service].answer;
+      return answer ? source.accessIn(answer) : NO_ACCESS;
     } catch (error) {
       if (session.ended) throw new AuthError(401, 'Not signed in', 'Your sign-in has ended.');
       console.error(`What a person may do could not be read from ${source.url}: ${error.message}`);
@@ -377,12 +396,14 @@ export function createAuth({
 
     renewAfter,
     accepted,
+    hasNoRole,
 
     accessToService,
 
-    /** What a session may do with every type of resource. */
+    /** What a session may do with every type of resource, and whether that is nothing because the component refuses the person. */
     async accessOf(session) {
-      return Object.assign({}, ...await Promise.all(Object.keys(accessSources).map((service) => accessToService(session, service))));
+      const parts = await Promise.all(Object.keys(accessSources).map((service) => accessToService(session, service)));
+      return { access: Object.assign({}, ...parts), noPermission: parts.every((part) => part === NO_ACCESS) };
     },
   };
 }

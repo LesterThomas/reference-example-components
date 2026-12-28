@@ -65,6 +65,10 @@ The interface can then also show an [API log](../../source/ServiceCatalogUI/READ
 
 People need the role `catalogUIUser` on the interface's own Keycloak client, such as `scui-servicecatalogui`. The Canvas creates the role, and you assign it to people or groups. It only opens the interface: what they may do there comes from their roles in the Service Catalog Management component. Set `security.userRole` to an empty value to let in everyone who can sign in.
 
+Someone without permission in the component sees that, and not an error. This covers a `403`, and also the `401` that a component answers when someone has no role in it, because Keycloak then leaves it out of their token. An expired token still leads to signing in again.
+
+By default, Keycloak puts all of a person's roles in their token, also those for other components. To limit that, turn off **Full scope allowed** in the client that people sign in with, such as `scui-servicecatalogui-ui`, and add the roles of the component and `catalogUIUser` to its scope. [The end-to-end demo](../../source/EndToEndDemo/README.md#which-components-a-token-is-for) has a script for it.
+
 The role is checked at sign-in and each time that the token is renewed.
 
 ## Metrics and traces
@@ -106,7 +110,7 @@ Those charts were not ODA Components. To keep an installation as it was, add `co
 
 | Variable Name | Default | Explanation |
 |---|---|---|
-| `image` | `lesterthomas/servicecatalogui:1.11.1` | Docker image |
+| `image` | `lesterthomas/servicecatalogui:1.12.0` | Docker image |
 | `component.enabled` | `true` | Installs it as an ODA Component. The `catalog` values are only used without it |
 | `component.id`, `component.name` | `SOL-ServiceCatalogUI`, `servicecatalogui` | Identity of the solution component |
 | `security.canvasSystemRole` | `canvasRole` | Keycloak role that the Canvas creates for its own use |

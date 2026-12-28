@@ -1,6 +1,6 @@
 # Default values for productcatalogui.
 
-image: lesterthomas/productcatalogui:1.1.0
+image: lesterthomas/productcatalogui:1.2.0
 
 # The interface is a solution component: an ODA Component that TM Forum has no specification for.
 component:

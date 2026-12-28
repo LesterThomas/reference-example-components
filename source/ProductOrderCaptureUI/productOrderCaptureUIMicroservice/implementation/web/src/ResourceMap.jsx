@@ -9,7 +9,7 @@ import { Problem } from './ui.jsx';
 /** The resources drawn as a patch panel: each link between two resources is a cable. */
 export default function ResourceMap() {
   const lists = useLists(MAP_COLUMNS);
-  const { canRead, canCreate } = useAccess();
+  const { available, canRead, canCreate } = useAccess();
   const [selected, setSelected] = useState(null);
   const [cables, setCables] = useState([]);
   const panel = useRef(null);
@@ -19,7 +19,7 @@ export default function ResourceMap() {
   const selectedType = MAP_COLUMNS.find((type) => data[type].some((i) => i.id === selected));
   const chosen = [selectedType, selected];
   const active = selectedType ? connected(links, selected) : null;
-  const failed = MAP_COLUMNS.filter((type) => lists[type].error);
+  const failed = MAP_COLUMNS.filter((type) => lists[type].error && !lists[type].error.noPermission);
 
   // Read the drawn position of both ends of every link, again whenever the layout changes.
   const signature = MAP_COLUMNS.map((type) => data[type].map((i) => `${i.id}${titleOf(type, i)}`).join()).join('|');
@@ -77,7 +77,7 @@ export default function ResourceMap() {
           <section key={type}>
             <h2><a href={paths.list(type)}>{RESOURCES[type].many}</a><AboutLink topic={type} /></h2>
             {!lists[type].data && !lists[type].error && <p className="help">Loading…</p>}
-            {!canRead(type) && <p className="help">These are not available to you.</p>}
+            {(!canRead(type) || lists[type].error?.noPermission) && <p className="help">{available(type) ? 'You don’t have permission to see these.' : 'These are not available now.'}</p>}
             {canRead(type) && lists[type].data?.length === 0 && <p className="help">None yet. {canCreate(type) && <a href={paths.create(type)}>Create {RESOURCES[type].one}</a>}</p>}
             <ul>
               {data[type].map((item) => (

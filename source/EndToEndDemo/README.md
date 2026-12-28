@@ -79,12 +79,11 @@ eyJhbGciOiJSUzI1NiIs…  .  eyJleHAiOjE3OTg0NjA4…  .  kX3vQ…
   "iss": "http://localhost:8083/auth/realms/odari",
   "iat": 1798460589,
   "exp": 1798460889,
-  "aud": ["sc1-servicecatalogmanagement", "pc1-productcatalogmanagement", "scui-servicecatalogui", "…"],
+  "aud": ["sc1-servicecatalogmanagement", "scui-servicecatalogui"],
   "azp": "scui-servicecatalogui-ui",
   "preferred_username": "vodafone-service-designer",
   "resource_access": {
     "sc1-servicecatalogmanagement": { "roles": ["vodafone-service-designer"] },
-    "pc1-productcatalogmanagement": { "roles": ["vodafone-service-designer"] },
     "scui-servicecatalogui": { "roles": ["catalogUIUser"] }
   }
 }
@@ -99,6 +98,8 @@ eyJhbGciOiJSUzI1NiIs…  .  eyJleHAiOjE3OTg0NjA4…  .  kX3vQ…
 | `azp` | The application that asked for it | Writes it to its log |
 | `preferred_username` | The user | Nothing. Access depends on roles only |
 | `resource_access` | The user's roles, for each component | Uses the roles under its own name, and ignores the rest |
+
+This user also has a role in the Product Catalog, but the token does not say so. Each interface gets tokens for the components that it calls, and for itself. The Service Catalog interface only calls `sc1`, so nobody can use its tokens anywhere else. By default, Keycloak puts all of a user's roles in every token. `setup.mjs` [turns that off](#which-components-a-token-is-for) for the interfaces.
 
 The token names roles, not permissions. What a role allows is in the component, as a TMF672 permission set. Choose **Permission sets** in the menu to see them.
 
@@ -158,7 +159,7 @@ Hiding a button protects nothing. In Postman there is no interface, and the comp
 
 [Import the collection](#set-up-postman) and send the folders in order. The screenshots are from Postman without an account, so they do not show the collection.
 
-**A token.** In folder 1, send **Token for vodafone-service-designer** and choose **Visualize** in the response. It has the same claims as in the API log. Only `azp` differs, because another application asked for it.
+**A token.** In folder 1, send **Token for vodafone-service-designer** and choose **Visualize** in the response. It has the same kinds of claims as in the API log. `azp` differs, because another application asked for it. `aud` and `resource_access` have more components, because this token is for calling all of them.
 
 ![The token in Postman](images/postman-token.png)
 
@@ -235,9 +236,9 @@ The component compares the `Owner` in `relatedParty` with the `organizationId` i
 |---|---|
 | A Vodafone catalog as `partner-service-manager` | `404` `{"code":60,"reason":"Resource not found","message":"No resource with given id found"}` |
 | Create a catalog as `vodafone-operations` | `403` `{"code":50,"reason":"Access denied","message":"Your roles do not allow this operation"}` |
-| Catalogs as `vodafone-sales-agent`, who has no permissions here | `403`, with the same message |
+| Catalogs as `vodafone-sales-agent`, who has no role here | `401` `{"code":41,"reason":"Invalid credentials","message":"The access token is not valid for this component"}` |
 
-The first is `404` and not `403`, so that the partner does not learn that the catalog exists.
+The first is `404` and not `403`, so that the partner does not learn that the catalog exists. The last is `401`, because Keycloak leaves a component out of `aud` when the user has no role in it.
 
 ## Part 2: The Product Catalog
 
@@ -245,7 +246,7 @@ This interface shows two components: the Product Catalog, and the Service Catalo
 
 ### As a sales agent
 
-Open https://ui.localhost/pcui-productcatalogui/ui/ and sign in as `vodafone-sales-agent`. The map shows the products. Under **Service specifications** it says that these are not available, and the menu has no Service Catalog.
+Open https://ui.localhost/pcui-productcatalogui/ui/ and sign in as `vodafone-sales-agent`. The map shows the products. Under **Service specifications** it says that you don't have permission to see these, and the menu has no Service Catalog.
 
 ![The Product Catalog as the sales agent](images/product-catalog-sales.png)
 
@@ -253,7 +254,7 @@ Choose **Specifications** in the menu, and then **Pay As You Go Mobile**. The sa
 
 ![A product specification as the sales agent](images/product-specification-sales.png)
 
-The API log shows why. The interface read the entry point of the Service Catalog, which offered this user no operations, so it made no more calls there.
+The API log shows why. The interface asked for the entry point of the Service Catalog, and got `401`. That usually means that a token is not valid. Here the token is good, but does not name the Service Catalog, because this user has no role there. The interface treats that as having no permission, like a `403`. It does not show an error, and makes no more calls there.
 
 ![The API log as the sales agent](images/product-catalog-log-sales.png)
 
@@ -277,16 +278,16 @@ The API log has calls to both components, with the same token.
 
 ![The Product Catalog interface sends the token of the user to two components](diagrams/product-catalog.svg)
 
-Each component decides for itself. The token of the sales agent has a role for both, but in the Service Catalog that role allows nothing:
+Each component decides for itself. The interface calls two components, but the token of the sales agent is only for one of them:
 
 ```json
 "resource_access": {
   "pc1-productcatalogmanagement": { "roles": ["vodafone-sales-agent"] },
-  "sc1-servicecatalogmanagement": { "roles": ["vodafone-sales-agent"] }
+  "pcui-productcatalogui": { "roles": ["productCatalogUIUser"] }
 }
 ```
 
-Folder 3 of the Postman collection makes the same calls. This is the reference in the product specification. The sales agent gets `403` for the service specification that it names, and operations gets `200`.
+Folder 3 of the Postman collection makes the same calls. This is the reference in the product specification. The sales agent gets `401` for the service specification that it names, and operations gets `200`.
 
 ```json
 {
@@ -356,7 +357,7 @@ Folder 5 of the Postman collection gets such a token by hand. Compare it with th
 |---|---|---|
 | Who it is for | `vodafone-sales-agent` | `service-account-po1-…` |
 | How it is requested | The user signs in | Client ID and secret, without a user |
-| `aud` | Every component | Only `pc1` and `pi1`. Any other component answers `401` |
+| `aud` | The components that the interface calls and where the user has a role | Only `pc1` and `pi1`. Any other component answers `401` |
 | Role | `vodafone-sales-agent` | `product-order-capture` |
 | Used for | Calls from an interface to a component | Calls from one component to another |
 
@@ -376,6 +377,15 @@ A role connects each pair of components. It does up to two things: it tells the 
 The interfaces have no permissions of their own, so nobody can do more through an interface than with their own token. Product Order Capture covers all organizations, because it works for all of them. It must therefore check each order against the token of the user first, and it does: **Place an order for another organization** in folder 4 names another owner, and gets `403`.
 
 ![What the Canvas and connect.mjs do to let Product Order Capture call the others](diagrams/component-roles.svg)
+
+### Which components a token is for
+
+A token for one component is no use for another, so a stolen or misused one does less harm. Two things decide which components are in `aud`:
+
+- **Where the user has a role.** A user has no role in a component that they may not use.
+- **Which roles the application may ask for.** For the client of each interface, such as `poui-productordercaptureui-ui`, `setup.mjs` turns off **Full scope allowed** in Keycloak and lists the roles of the components in the table above.
+
+That is a list of roles, so a role that you add later is not in the tokens yet. Run `setup.mjs` again after adding one.
 
 ### See who called
 
@@ -519,7 +529,7 @@ node check.mjs
 |---|---|
 | `deploy.mjs` | Installs the five components and four interfaces from the charts in this repository, with token checks on |
 | `connect.mjs` | Gives the components and interfaces their [roles on each other](#the-roles-between-components), and waits until the Canvas has connected them |
-| `setup.mjs` | Creates the [users](USERS.md) in Keycloak, with their roles and permission sets. It adds each new password to `PASSWORD_FILE` |
+| `setup.mjs` | Creates the [users](USERS.md) in Keycloak, with their roles and permission sets. It adds each new password to `PASSWORD_FILE`. It also limits [which components a token is for](#which-components-a-token-is-for) |
 | `load-data.mjs` | Loads the sample data. It leaves out what already has data. `--reload` **deletes everything** in the catalogs, orders and inventories first, and loads it again |
 | `check.mjs` | Checks what each user can see and change in every component, and removes the records that it made |
 
@@ -566,6 +576,7 @@ When you finish, send folder **6. Clean up**. It removes the order, the product 
 | A component stays at `In-Progress-DepApi` in `kubectl get components -n components` | Run `connect.mjs`. It waits for an API that no role connects it to |
 | `401` in Postman after some minutes | The token has expired. Send folder 1 again |
 | `503` from a component | It cannot reach Keycloak for the keys, or cannot read its permission sets. Look at its log |
+| A user with a new role still has no permission in an interface | Run `setup.mjs`, which adds the role to the tokens of the interfaces, and sign out and in again |
 | A changed role or permission set has no effect | A permission set takes up to a minute. A role in Keycloak is in the next token, so sign out and in again |
 | The scripts report `fetch failed` | Check `KEYCLOAK_URL` and `BASE_URL`, and set `NODE_TLS_REJECT_UNAUTHORIZED=0` for a self-signed certificate |
 

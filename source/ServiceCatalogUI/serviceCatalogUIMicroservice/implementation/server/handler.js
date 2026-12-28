@@ -54,7 +54,7 @@ async function authorize(auth, req, route, target) {
   const session = await auth.session(req);
   if (!session) throw new AuthError(401, 'Not signed in', 'You are not signed in.');
   const refuse = (text, message) => {
-    session.log.add({ to: 'component', method: req.method, url: addressOf(target), result: 'Not sent', rejected: true, text });
+    session.log.add({ to: 'component', method: req.method, url: addressOf(target), result: 'Not sent', noPermission: true, text });
     refusedCalls.inc({ by: 'interface', api: route.service });
     throw new AuthError(403, 'Access denied', message);
   };
@@ -105,15 +105,18 @@ async function readBody(req) {
 }
 
 /** Records a call to the component, and what became of the token that went with it. */
-function logCall({ auth, session, route, method, target, started, token, left, status, answer, failure }) {
+function logCall({ auth, session, route, method, target, started, accessToken, token, left, status, answer, failure }) {
   if (!session) return;
   let text = sentWith(token, left);
+  const noPermission = status === 403 || auth.hasNoRole(status, accessToken, left);
+  const reason = reasonIn(answer).replace(/\.$/, '') || `status ${status}`;
   if (failure) text = `${failure} ${text}`;
-  else if (status >= 400) text = `The component ${status < 500 ? 'rejected the call' : 'failed'}: ${reasonIn(answer).replace(/\.$/, '') || `status ${status}`}. ${text}`;
+  else if (noPermission) text = `You don’t have permission to do this in the component: ${reason}. ${text}`;
+  else if (status >= 400) text = `The component ${status < 500 ? 'rejected the call' : 'failed'}: ${reason}. ${text}`;
   else if (route.type && auth.accepted(session, left)) {
     text += ' The component accepted it anyway, so it is not checking tokens. The interface renews them early again.';
   }
-  session.log.add({ to: 'component', method, url: addressOf(target), status, result: failure && 'No answer', started, rejected: Boolean(failure) || status >= 400, text });
+  session.log.add({ to: 'component', method, url: addressOf(target), status, result: failure && 'No answer', started, ...(noPermission ? { noPermission } : { rejected: Boolean(failure) || status >= 400 }), text });
 }
 
 /** Forwards a request to the component. A person's request is sent again if only its token had expired. */
@@ -137,7 +140,7 @@ function proxy(req, res, { target, tls, timeoutMs, auth, session, route, body })
     Object.assign(headers, call.headers);
     const accessToken = session?.accessToken;
     if (session) {
-      Object.assign(sent, { token: session.token, left: session.accessExpires - Date.now() });
+      Object.assign(sent, { accessToken, token: session.token, left: session.accessExpires - Date.now() });
       headers.authorization = `Bearer ${accessToken}`;
       if (body.length) headers['content-length'] = body.length;
     }
@@ -147,6 +150,7 @@ function proxy(req, res, { target, tls, timeoutMs, auth, session, route, body })
       if (reply.statusCode === 401 && session && mayRetry) {
         const text = Buffer.concat(await reply.toArray());
         logCall({ ...sent, status: 401, answer: text });
+        if (auth.hasNoRole(401, accessToken, sent.left)) return sendError(res, 403, 'Access denied', `You have no role in the component.`);
         if (await auth.renewAfter(session, accessToken)) return send(false);
         if (session.ended) return sendError(res, 401, 'Not signed in', 'Your sign-in has ended.');
         res.writeHead(401, headersOf(reply));
@@ -274,7 +278,7 @@ export function createHandler({ connection, staticDir, basePath = '', timeoutMs 
       try {
         if (session) {
           const allowed = auth.mayUse(session);
-          user = { name: session.name, access: allowed ? await auth.accessOf(session) : {}, ...(!allowed && { missingRole: auth.requiredRole }) };
+          user = { name: session.name, ...(allowed ? await auth.accessOf(session) : { access: {} }), ...(!allowed && { missingRole: auth.requiredRole }) };
         }
       } catch (error) {
         if (!session.ended) throw error; // otherwise the person has to sign in again

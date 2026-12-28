@@ -48,18 +48,20 @@ await main(async () => {
           const who = `${name}: ${user.username}`;
           const status = async (method, target, body) => (await call(method, target, { token, body })).status;
           const level = user.access?.[kind];
+          // Without a role in the component, the token is not meant for it
+          const none = user.administrator ? 403 : 401;
           const { body } = COMPONENTS[kind].check;
           const records = made.filter(record => record.name === name);
           const mine = ({ organization }) => ['*', organization].includes(user.organization);
 
           const list = await call('GET', url, { token });
-          check(`${who} lists`, list.status, level ? 200 : 403);
+          check(`${who} lists`, list.status, level ? 200 : none);
           const seen = level ? (list.body || []).map(({ id }) => id) : [];
           for (const record of records) {
             const visible = Boolean(level) && mine(record);
             check(`${who} sees the record of ${record.organization} in the list`, seen.includes(record.id), visible);
-            check(`${who} reads the record of ${record.organization}`, await status('GET', record.url), !level ? 403 : visible ? 200 : 404);
-            const change = level !== 'ReadWrite' ? 403 : mine(record) ? 200 : 404;
+            check(`${who} reads the record of ${record.organization}`, await status('GET', record.url), !level ? none : visible ? 200 : 404);
+            const change = !level ? none : level !== 'ReadWrite' ? 403 : mine(record) ? 200 : 404;
             // The order API wants the items in every change
             const patch = { description: 'Changed', ...(body.productOrderItem && { productOrderItem: body.productOrderItem }) };
             check(`${who} changes the record of ${record.organization}`, await status('PATCH', record.url, patch), change);
@@ -79,14 +81,15 @@ await main(async () => {
           for (const organization of ORGANIZATIONS) {
             const allowed = level === 'ReadWrite' && organization === user.organization;
             const created = await call('POST', url, { token, body: owned(body, organization) });
-            check(`${who} creates a record for ${organization}`, created.status, allowed ? 201 : 403);
+            check(`${who} creates a record for ${organization}`, created.status, allowed ? 201 : level ? 403 : none);
             if (created.status !== 201) continue;
             check(`${who} deletes the record that it created`, await status('DELETE', `${url}/${created.body.id}`), 204);
           }
 
           // Only the administrator changes permission sets. Everyone else reads only their own
           const { status: listed, body: visibleSets } = await call('GET', sets, { token });
-          check(`${who} lists permission sets`, listed, 200);
+          check(`${who} lists permission sets`, listed, level || user.administrator ? 200 : 401);
+          if (listed !== 200) continue;
           const names = (visibleSets || []).map(set => set.name);
           if (user.administrator) check(`${who} sees the permission sets of others`, names.includes('group-auditor'), true);
           else check(`${who} sees only its own permission set`, names.join(), user.username);

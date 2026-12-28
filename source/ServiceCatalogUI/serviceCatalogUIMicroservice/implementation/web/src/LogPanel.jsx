@@ -151,7 +151,7 @@ export default function LogPanel({ onClose }) {
             <thead><tr><th scope="col">Time</th><th scope="col">Sent to</th><th scope="col">Call</th><th scope="col">Result</th><th scope="col">What happened</th></tr></thead>
             <tbody>
               {shown.map((entry) => (
-                <tr key={entry.id} data-rejected={entry.rejected || undefined}>
+                <tr key={entry.id} data-rejected={entry.rejected || undefined} data-no-permission={entry.noPermission || undefined}>
                   <td><time dateTime={new Date(entry.time).toISOString()}>{TIME.format(entry.time)}</time></td>
                   <td><span className="to" data-to={entry.to} title={names[entry.to]}>{names[entry.to]}</span></td>
                   <td><div className="call"><strong>{entry.method}</strong><span className="url" title={entry.url}><bdi dir="ltr">{entry.url}</bdi></span></div></td>

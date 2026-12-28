@@ -35,7 +35,7 @@ The [demo](README.md) uses four of these users. The others are for going further
 1. **One process, several jobs.** The service designer defines a service, the product manager sells it in a product, the sales agent orders that, and operations sees the new product in the inventory.
 2. **Same screen, different data.** Open the Service Catalog as `vodafone-service-designer` and then as `partner-service-manager`, or Product ordering as `vodafone-sales-agent` and then as `mvno-buyer`.
 3. **Separation of duties.** The security administrator gives access and cannot use it. The auditor sees everything and cannot change it.
-4. **Access that changes while someone works.** Open Product ordering as `vodafone-sales-agent`, which shows no service catalog. As `security-administrator`, open the permission set `vodafone-sales-agent` in the Service Catalog interface and give it Read on the four catalog resources. Choose **Only these organizations** and add the ID `vodafone`: the form suggests no names, because the security administrator sees no catalogs. In at most a minute the sales agent can open the service catalog after reloading the page, without signing in again.
+4. **Access that changes while someone works.** Open the Service Catalog as `vodafone-operations`, who can only view it. In another browser, sign in there as `security-administrator`, open the permission set `vodafone-operations`, and change it from viewing to changing the catalog. In at most a minute, operations gets the button **Create service catalog** after reloading the page, without signing in again. `setup.mjs` puts the permission set back.
 
 To create a catalog, name its owner under **Related parties**: the form has a button for each organization that it knows. The component refuses a catalog without an owner that the user's role covers. An order needs none. Its owner is always the organization of the user who places it, and a user whose role covers every organization cannot place one.
 
@@ -47,13 +47,13 @@ Only the Service Catalog interface has a page for permission sets, and it shows 
 
 | Script | What it does |
 |---|---|
-| `setup.mjs` | Creates the users in Keycloak, a permission set for each in every component, and the roles that connect the two |
+| `setup.mjs` | Creates the users in Keycloak, a permission set in each component that they may use, and the roles that connect the two. Then it limits the tokens of each interface to the components that it calls |
 | `check.mjs` | Checks what each user can see and change in every component, with a record of each organization that it creates and deletes. It uses the roles that the user has, and needs no passwords |
 | `users.mjs` | The users and their access. Change it to add a user or a role |
 
 `setup.mjs` keeps users that exist, with their passwords, and adds the roles in Keycloak that they lack. It removes none that you added there. It puts the permission sets of the demo users back as they are in `users.mjs`. A `catalog-administrator` that already exists only gets the roles that open the interfaces. If it has a role of your own that can change orders, change that permission set to `Read` yourself.
 
-Every user has a role in every component, with an empty permission set where the table says "–". Such a role allows nothing. Without it, the user's token would not be meant for that component, and an interface that covers several components would report an error for it instead of leaving it out.
+Where the table says "–", the user has no role and no permission set. The user's token is then not meant for that component, which answers `401`. An interface that covers several components says that the user has no permission there, and shows the others. Earlier versions of `setup.mjs` made roles with empty permission sets in those places. It removes them, but keeps a permission set that has been given permissions.
 
 ### A Service Catalog interface without the Canvas's sign-in
 

@@ -282,8 +282,8 @@ const TOPICS = [
       'When the component refuses a call, the status says why:',
     ],
     outcomes: [
-      ['401', 'There is no token, or it is not valid or has expired.'],
-      ['403', 'The token is good, but none of your roles allows this.'],
+      ['401', 'There is no token, or it is not valid or has expired. A component also answers this when you have no role in it, because Keycloak then leaves it out of your token. The interface shows that as having no permission.'],
+      ['403', 'The token is good, but none of your roles allows this. The interface shows that as having no permission, and not as an error.'],
       ['404', 'The resource does not exist, or it belongs to an organization that your roles do not cover.'],
       ['503', 'The component could not read the keys or the permission sets, so it refuses the call.'],
     ],

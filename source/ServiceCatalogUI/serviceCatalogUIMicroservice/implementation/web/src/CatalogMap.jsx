@@ -19,7 +19,7 @@ export default function CatalogMap() {
   const selectedType = MAP_COLUMNS.find((type) => data[type].some((i) => i.id === selected));
   const chosen = [selectedType, selected];
   const active = selectedType ? connected(links, selected) : null;
-  const failed = MAP_COLUMNS.filter((type) => lists[type].error);
+  const failed = MAP_COLUMNS.filter((type) => lists[type].error && !lists[type].error.noPermission);
 
   // Read the drawn position of both ends of every link, again whenever the layout changes.
   const signature = MAP_COLUMNS.map((type) => data[type].map((i) => `${i.id}${titleOf(type, i)}`).join()).join('|');
@@ -77,7 +77,7 @@ export default function CatalogMap() {
           <section key={type}>
             <h2><a href={paths.list(type)}>{RESOURCES[type].many}</a><AboutLink topic={type} /></h2>
             {!lists[type].data && !lists[type].error && <p className="help">Loading…</p>}
-            {!canRead(type) && <p className="help">Your role does not include these.</p>}
+            {(!canRead(type) || lists[type].error?.noPermission) && <p className="help">You don’t have permission to see these.</p>}
             {canRead(type) && lists[type].data?.length === 0 && <p className="help">None yet. {canWrite(type) && <a href={paths.create(type)}>Create {RESOURCES[type].one}</a>}</p>}
             <ul>
               {data[type].map((item) => (

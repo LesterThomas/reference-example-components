@@ -123,15 +123,11 @@ export const connections = [
   }
 ];
 
-/**
- * A user's permission set in one kind of component. It has no permissions where the user may do nothing.
- * The set and its role exist there all the same. Without a role, the token is not meant for the
- * component, and an interface reports an error in place of showing nothing.
- */
+/** A user's permission set in one kind of component, where the user has access. */
 export function permissionSet({ username: name, description, organization, access, ownedOnly }, kind) {
   const action = access[kind];
   const { owned, others } = COMPONENTS[kind];
-  const functions = !action ? [] : [...owned, ...(organization === EVERYONE && !ownedOnly ? others : [])];
+  const functions = [...owned, ...(organization === EVERYONE && !ownedOnly ? others : [])];
   // The others belong to no organization, so permissions on them take no limit
   const limitOf = fn => owned.includes(fn) && { specificationCharacteristic: [{
     '@type': 'CharacteristicSpecification', name: 'organizationId', valueType: 'string',
@@ -145,5 +141,5 @@ export function permissionSet({ username: name, description, organization, acces
   };
 }
 
-/** The roles that a user needs in every component. */
-export const rolesOf = user => [...(user.access ? [user.username] : []), ...(user.administrator ? [ADMINISTRATOR_ROLE] : [])];
+/** The roles that a user needs in one kind of component. There is none where the user may do nothing. */
+export const rolesOf = (user, kind) => [...(user.access?.[kind] ? [user.username] : []), ...(user.administrator ? [ADMINISTRATOR_ROLE] : [])];

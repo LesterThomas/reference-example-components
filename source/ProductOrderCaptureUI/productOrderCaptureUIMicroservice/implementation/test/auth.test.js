@@ -83,7 +83,7 @@ beforeAll(async () => {
     state.tokenRequests.push({ host: req.headers.host, ...form });
     if (state.refuse) { res.writeHead(400); return res.end('{"error":"invalid_grant"}'); }
     return res.end(JSON.stringify({
-      access_token: jwt({ n: state.tokenRequests.length, resource_access: { [COMPONENT]: { roles: state.roles }, 'r1-testui': { roles: state.ownRoles } } }),
+      access_token: jwt({ n: state.tokenRequests.length, aud: state.audience, resource_access: { [COMPONENT]: { roles: state.roles }, 'r1-testui': { roles: state.ownRoles } } }),
       refresh_token: 'refresh', expires_in: state.expiresIn, refresh_expires_in: 1800,
       id_token: jwt({ iss: 'http://keycloak.test/realms/r', aud: 'ui', nonce: state.nonce, name: 'Ann', ...state.claims }),
     }));
@@ -104,7 +104,7 @@ beforeAll(async () => {
   });
 });
 beforeEach(() => {
-  state = { handler: open.makeHandler(), roles: ['viewer'], accessStatus: 200, expiresIn: 300, claims: {}, calls: [], accessReads: [], tokenRequests: [] };
+  state = { handler: open.makeHandler(), roles: ['viewer'], audience: [COMPONENT, 'r1-inventory'], accessStatus: 200, expiresIn: 300, claims: {}, calls: [], accessReads: [], tokenRequests: [] };
 });
 afterAll(() => open.forEach((server) => { server.closeAllConnections(); server.close(); }));
 
@@ -143,7 +143,7 @@ test('signs in with PKCE and keeps the tokens on the server', async () => {
   expect(state.tokenRequests[0]).toMatchObject({ host: 'keycloak.test', code: 'c', code_verifier: expect.any(String) });
 
   const config = await (await get('/config.json', session)).json();
-  expect(config).toEqual({ components: [{ key: 'catalog', name: COMPONENT }, { key: 'inventory', name: 'r1-inventory' }], signIn: 'https://ui.test/ui/auth/login', user: { name: 'Ann', problems: {}, access: { ...EVERYTHING, serviceCatalog: ['GET'], permissionSpecificationSet: ['GET'] } } });
+  expect(config).toEqual({ components: [{ key: 'catalog', name: COMPONENT }, { key: 'inventory', name: 'r1-inventory' }], signIn: 'https://ui.test/ui/auth/login', user: { name: 'Ann', problems: {}, noPermission: [], access: { ...EVERYTHING, serviceCatalog: ['GET'], permissionSpecificationSet: ['GET'] } } });
   await get('/api/catalog/serviceCatalog', session, { headers: { Authorization: 'Bearer other' } });
   expect(state.calls).toEqual([{ method: 'GET', authorization: expect.stringMatching(/^Bearer eyJ.*\.signature$/) }]);
 });
@@ -206,6 +206,30 @@ test('refuses everything while the component does not say what is allowed', asyn
   expect((await get('/api/inventory/service', session)).status).toBe(200);
   state.accessStatus = 200;
   expect((await get('/api/catalog/serviceCatalog', session)).status).toBe(200);
+});
+
+test.each([
+  ['answers 403', () => { state.accessStatus = 403; }, 403, 'your roles there allow nothing'],
+  ['is not in the token, and answers 401', () => { Object.assign(state, { audience: [], rejects: () => true }); }, 401, 'you have no role there'],
+])('a component that %s gives no permission, which is not an error', async (_, refuse, status, why) => {
+  refuse();
+  const { session } = await signIn();
+  await setLetExpire(session, true); // a new token would not help, so none is asked for
+  expect(await (await get('/config.json', session)).json()).toMatchObject({ user: { access: EVERYTHING, problems: {}, noPermission: ['catalog'] } });
+  expect(state.tokenRequests).toHaveLength(1);
+  expect((await get('/api/catalog/serviceCatalog', session)).status).toBe(403);
+  const { entries } = await readLog(session);
+  expect(entries.filter(({ rejected }) => rejected)).toEqual([]);
+  expect(entries.find(({ noPermission }) => noPermission)).toMatchObject({ status, text: expect.stringContaining(`You don’t have permission to use Service Catalog: ${why}`) });
+});
+
+test('a token that expired is replaced, also when it is not meant for the component', async () => {
+  Object.assign(state, { audience: [], expiresIn: 0 });
+  const { session } = await signIn();
+  await setLetExpire(session, true);
+  Object.assign(state, { rejects: isToken(1), expiresIn: 300 });
+  expect((await get('/api/catalog/serviceCatalog', session)).status).toBe(200);
+  expect(state.tokenRequests.at(-1).grant_type).toBe('refresh_token');
 });
 
 test('asks the component what each person may do, with their token', async () => {
@@ -334,8 +358,9 @@ test('logs calls that the component or the interface refuses', async () => {
   expect((await get('/api/catalog/serviceCatalog', session)).status).toBe(403);
   await get('/api/catalog/serviceCatalog/1', session, { method: 'DELETE' });
   const [component, own] = (await readLog(session)).entries.slice(-2);
-  expect(component).toMatchObject({ status: 403, rejected: true, text: expect.stringContaining('rejected the call: Your role does not cover this catalog.') });
-  expect(own).toMatchObject({ result: 'Not sent', rejected: true });
+  expect(component).toMatchObject({ status: 403, noPermission: true, text: expect.stringContaining('You don’t have permission to do this in Service Catalog: Your role does not cover this catalog.') });
+  expect(own).toMatchObject({ result: 'Not sent', noPermission: true });
+  expect([component.rejected, own.rejected]).toEqual([undefined, undefined]); // the log does not show them as errors
 });
 
 test('keeps the log of an ended session, for the same person only', async () => {

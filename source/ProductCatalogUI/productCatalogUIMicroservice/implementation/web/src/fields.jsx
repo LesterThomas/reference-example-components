@@ -135,7 +135,8 @@ function RefPicker({ ids, target, schema, value, onChange, exclude, used = [] })
         {missing && <option value={value.id}>{value.name || value.id}{data ? ' (not found)' : ''}</option>}
         {options.map((item) => <option key={item.id} value={item.id}>{titleOf(target, item)}{item.version ? `, version ${item.version}` : ''}</option>)}
       </select>
-      {error && <p className="error">The {RESOURCES[target].many.toLowerCase()} could not be loaded: {error.message}</p>}
+      {error?.noPermission && <p className="help">You don’t have permission to see the {RESOURCES[target].many.toLowerCase()}.</p>}
+      {error && !error.noPermission && <p className="error">The {RESOURCES[target].many.toLowerCase()} could not be loaded: {error.message}</p>}
       {data && !data.length && <p className="help">There are no {RESOURCES[target].many.toLowerCase()} yet.</p>}
     </>
   );

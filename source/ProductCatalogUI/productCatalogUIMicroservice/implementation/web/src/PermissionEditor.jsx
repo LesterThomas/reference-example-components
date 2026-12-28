@@ -142,7 +142,7 @@ function OtherPermissions({ list, errors, onChange }) {
  */
 function OrganizationChoice({ title, values, error, onChange }) {
   const lists = Object.values(useLists(OWNED));
-  const loadError = lists.find((list) => list.error)?.error;
+  const loadError = lists.find(({ error: found }) => found && !found.noPermission)?.error;
   const loading = lists.some((list) => !list.data && !list.error);
   const group = useId();
   const [other, setOther] = useState('');

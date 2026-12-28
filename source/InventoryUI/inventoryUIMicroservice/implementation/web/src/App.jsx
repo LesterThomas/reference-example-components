@@ -74,6 +74,7 @@ function Shell({ config, logOpen, onLog }) {
   const { canRead } = useAccess();
   const problems = COMPONENTS.map(({ key, title }) => ({ key, title, problem: config.components.find((c) => c.key === key)?.problem || config.user?.problems?.[key] }))
     .filter(({ problem }) => problem);
+  const refusing = COMPONENTS.filter(({ key }) => config.user?.noPermission?.includes(key));
   const [signOutFailure, setSignOutFailure] = useState(null);
   const { route, blocked, stay, leave } = useRoute();
   const [notice, setNotice] = useState(null);
@@ -104,6 +105,7 @@ function Shell({ config, logOpen, onLog }) {
           <button type="button" className="help-button" onClick={() => openAbout('interface')}>Help</button>
           {config.components.filter(({ name }) => name).map(({ key, name }) => <span key={key} title="A component that this interface works with">{name}<br /></span>)}
           {problems.map(({ key, title, problem }) => <p key={key} className="warning" role="alert"><strong>{title}</strong>{problem}</p>)}
+          {refusing.map(({ key, title }) => <p key={key} className="no-access">You don’t have permission to use {title}.</p>)}
         </div>
         {MAP_COLUMNS.length > 0 && <a className="nav-map" href={paths.map} aria-current={route.page === 'map' ? 'page' : undefined}>Map</a>}
         {NAVIGATION.map((group) => ({ ...group, types: group.types.filter(canRead) })).filter((group) => group.types.length).map((group) => (
@@ -149,16 +151,16 @@ function Shell({ config, logOpen, onLog }) {
 function Page({ route, onDone }) {
   const { type, page, id } = route;
   const { canRead, canCreate, canEdit } = useAccess();
-  if (page === 'map' && MAP_COLUMNS.length) return <ResourceMap />;
   if (page === 'map') {
     const first = NAVIGATION.flatMap(({ types }) => types).find(canRead);
-    return first ? <ResourceList type={first} /> : <Empty title="Nothing to show"><p>Your roles do not include anything here.</p></Empty>;
+    if (first && MAP_COLUMNS.length) return <ResourceMap />;
+    return first ? <ResourceList type={first} /> : <Empty title="Nothing to show"><p>You don’t have permission to see anything here. Ask whoever manages the roles if you need it.</p></Empty>;
   }
   if (!Object.hasOwn(RESOURCES, type)) {
     return <Empty title="Page not found"><p>Choose a resource from the menu.</p></Empty>;
   }
   if (!canRead(type) || (page === 'new' && !canCreate(type)) || (page === 'edit' && !canEdit(type))) {
-    return <Empty title="Your role does not include this page"><p>Ask whoever manages the roles if you need it.</p></Empty>;
+    return <Empty title="You don’t have permission to see this page"><p>Ask whoever manages the roles if you need it.</p></Empty>;
   }
   if (page === 'list') return <ResourceList type={type} />;
   if (page === 'item') return <ResourceView type={type} id={id} onDone={onDone} />;
