@@ -1,6 +1,6 @@
 # Product Catalog UI Source Code
 
-A web interface for viewing and editing a product catalog: what is sold, at what price, and what each product consists of. To install it, see the Helm chart at [../../charts/ProductCatalogUI](../../charts/ProductCatalogUI/).
+A web interface for viewing and editing a product catalog: what is sold, at what price, and what each product consists of. It also shows the services behind the products. To install it, see the Helm chart at [../../charts/ProductCatalogUI](../../charts/ProductCatalogUI/).
 
 It is a solution component of its own, which only talks to the Open APIs of the components in the table. It stores nothing itself. The `create-ui-component` skill generated it, based on the [Service Catalog UI](../ServiceCatalogUI/).
 
@@ -13,10 +13,14 @@ It is a solution component of its own, which only talks to the Open APIs of the 
 | Product Catalog | TMF620 | `productOffering` | View, create, edit, delete |
 | Product Catalog | TMF620 | `productOfferingPrice` | View, create, edit, delete |
 | Product Catalog | TMF620 | `productSpecification` | View, create, edit, delete |
+| Service Catalog Management | TMF633 | `serviceCatalog` | View |
+| Service Catalog Management | TMF633 | `serviceCategory` | View |
+| Service Catalog Management | TMF633 | `serviceCandidate` | View |
+| Service Catalog Management | TMF633 | `serviceSpecification` | View |
 
 Event subscriptions (`/hub`) are not included.
 
-Each component checks the token of the person when it is installed with `security.authorization.mode=enforce`, and the interface then only shows what their roles allow. Without that setting, everyone who may open the interface can see and change everything.
+Each component checks the token of the person when it is installed with `security.authorization.mode=enforce`, and the interface then only shows what their roles allow. Without that setting, everyone who may open the interface can do everything in the table.
 
 ## How it works
 
@@ -77,7 +81,7 @@ cd productCatalogUIMicroservice/implementation
 npm ci
 npm test
 npm run build
-export UPSTREAMS='{"productcatalogmanagement": {"component": "r1-productcatalogmanagement", "apis": {"tmf620v5": "http://localhost:8081/r1-productcatalogmanagement/tmf-api/productCatalogManagement/v5"}}}'
+export UPSTREAMS='{"productcatalogmanagement": {"component": "r1-productcatalogmanagement", "apis": {"tmf620v5": "http://localhost:8081/r1-productcatalogmanagement/tmf-api/productCatalogManagement/v5"}}, "servicecatalogmanagement": {"component": "r1-servicecatalogmanagement", "apis": {"tmf633": "http://localhost:8082/r1-servicecatalogmanagement/tmf-api/serviceCatalogManagement/v4"}}}'
 npm start
 ```
 

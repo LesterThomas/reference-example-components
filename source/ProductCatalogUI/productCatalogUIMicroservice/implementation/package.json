@@ -1,7 +1,7 @@
 {
   "name": "productcatalogui",
   "version": "1.0.0",
-  "description": "A web interface for viewing and editing a product catalog: what is sold, at what price, and what each product consists of.",
+  "description": "A web interface for viewing and editing a product catalog: what is sold, at what price, and what each product consists of. It also shows the services behind the products.",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",

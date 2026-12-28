@@ -114,7 +114,7 @@ def tokens(config, organization, folder, microservice):
         "NAME": folder, "COMPONENT": config["component"], "TITLE": config["title"], "TITLE_YAML": quoted(config["title"]), "ID": config["id"], "ROLE": config["role"],
         "ROLE_DESCRIPTION": quoted(f"May use the {config['title']} interface. What they may do in a component that checks tokens comes from their roles there"),
         "DESCRIPTION": config["description"], "DESCRIPTION_YAML": quoted(f"{config['description']} A solution component, not a TM Forum standard one."),
-        "CHART_DESCRIPTION": quoted(f"A solution component with a user interface for {joined}"), "FUNCTIONAL_BLOCK": config["functionalBlock"],
+        "CHART_DESCRIPTION": quoted(f"A solution component with a user interface for {joined}"),
         "MAINTAINER_NAME": quoted(config["maintainer"]["name"]), "MAINTAINER_EMAIL": quoted(config["maintainer"]["email"]),
         "DATE": datetime.date.today().isoformat(), "MICROSERVICE": microservice, "IMAGE": f"{organization}/{config['component']}:1.0.0", "COMPONENT_TITLES": joined,
         "CORE_DEPENDENCIES": dependencies(config, "coreFunction"), "SECURITY_DEPENDENCIES": dependencies(config, "securityFunction"),

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Creates the demo users in Keycloak, and a permission set for each of them in every component. See README.md.
+// Creates the demo users in Keycloak, and a permission set for each of them in every component. See USERS.md.
 import crypto from 'node:crypto';
 import { appendFileSync } from 'node:fs';
-import { must, only } from '../ServiceCatalogManagement/tests/keycloak.mjs';
-import { clientOf, components, connect, giveRoles, interfaces, main, setting, withToken } from './connection.mjs';
+import { only } from '../ServiceCatalogManagement/tests/keycloak.mjs';
+import { clientOf, components, connect, giveRoles, interfaces, main, setting, storeSets, withToken } from './connection.mjs';
 import { ADMINISTRATOR_ROLE, INTERFACES, permissionSet, rolesOf, users } from './users.mjs';
 
 const PASSWORD_FILE = setting('PASSWORD_FILE');
@@ -32,24 +32,24 @@ await main(async () => {
 
   await withToken(kc, () => [ADMINISTRATOR_ROLE], async token => {
     for (const { name, kind, sets } of components) {
-      const existing = await must(200, 'GET', sets, { token });
-      for (const user of wanted.filter(({ access }) => access)) {
-        const set = permissionSet(user, kind);
-        const stored = existing.find(each => each.name === set.name);
-        if (stored) {
-          const { description, permissionSpecification } = set;
-          await must(200, 'PATCH', `${sets}/${stored.id}`, { token, body: { '@type': set['@type'], description, permissionSpecification } });
-        } else {
-          await must(201, 'POST', sets, { token, body: set });
-        }
-      }
+      await storeSets({ sets }, wanted.filter(({ access }) => access).map(user => permissionSet(user, kind)), token);
       console.log(`${name}: the permission sets are as in users.mjs`);
     }
   });
 
   if (process.env.UI_CLIENT_ID) await addSignInClient(kc, process.env.UI_CLIENT_ID);
 
-  for (const username of kept) console.log(`The user ${username} already exists, and was not changed`);
+  // Reinstalling an interface removes its roles, so everyone gets those again
+  const openInterfaces = async (user, id) => {
+    for (const { name, kind } of interfaces) {
+      if (user.interfaces.includes(kind)) await giveRoles(kc, id, await clientOf(kc, name), [process.env.UI_ROLE || INTERFACES[kind]]);
+    }
+  };
+
+  for (const username of kept) {
+    await openInterfaces(users.find(user => user.username === username), (await only(kc, find(username), `user ${username}`)).id);
+    console.log(`The user ${username} already exists. Only its roles for the interfaces were checked`);
+  }
   for (const user of wanted) {
     const { username, firstName, lastName } = user;
     if ((await kc('GET', find(username))).length > 0) {
@@ -65,8 +65,6 @@ await main(async () => {
     }
     const { id } = await only(kc, find(username), `user ${username}`);
     for (const { name } of components) await giveRoles(kc, id, await clientOf(kc, name), rolesOf(user));
-    for (const { name, kind } of interfaces) {
-      if (user.interfaces.includes(kind)) await giveRoles(kc, id, await clientOf(kc, name), [process.env.UI_ROLE || INTERFACES[kind]]);
-    }
+    await openInterfaces(user, id);
   }
 });

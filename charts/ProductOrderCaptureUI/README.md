@@ -84,7 +84,7 @@ Then open http://localhost:8080. The interface builds the addresses of the APIs 
 
 | Variable Name | Default | Explanation |
 |---|---|---|
-| `image` | `lesterthomas/productordercaptureui:1.1.2` | Docker image |
+| `image` | `lesterthomas/productordercaptureui:1.2.0` | Docker image |
 | `component.enabled` | `true` | Installs it as an ODA Component. The `components` values are only used without it |
 | `component.id`, `component.name` | `SOL-ProductOrderCaptureUI`, `productordercaptureui` | Identity of the solution component |
 | `security.canvasSystemRole` | `canvasRole` | Keycloak role that the Canvas creates for its own use |

@@ -1,6 +1,7 @@
 'use strict';
 
 const authorization = require('../utils/authorization');
+const orderOwner = require('../utils/orderOwner');
 const {patchResource, deleteResource} = require('../utils/writeResource');
 
 //Minimal Service with filtering (equality match only) and attribute selection
@@ -127,6 +128,8 @@ exports.createProductOrder = async function(req, res, next) {
 
     // Before any call to another component, which would act for this one and not for the caller
     const db = await mongoUtils.connect();
+    const relatedParty = orderOwner.forNewOrder(req, order.relatedParty);
+    if (relatedParty) order.relatedParty = relatedParty;
     order = await authorization.checkPayload(req, db, resourceType, order);
     await checkOfferings(order.productOrderItem || []);
 
@@ -166,7 +169,23 @@ exports.listProductOrder = function(req, res, next) {
 
 };
 
-exports.patchProductOrder = function(req, res, next) {
+exports.patchProductOrder = async function(req, res, next) {
+  try {
+    // A change replaces the whole list of related parties, so the owner is put back in it
+    const change = await swaggerUtils.getPayload(req);
+    if (change.relatedParty !== undefined) {
+      const type = getResponseType(req);
+      const db = await mongoUtils.connect();
+      const old = await db.collection(type).findOne({ id: swaggerUtils.getResourceId(req) });
+      if (old) {
+        await authorization.checkStored(req, db, type, old); // says no more about a hidden order than that it is not there
+        change.relatedParty = orderOwner.forChangedOrder(req, change.relatedParty, old);
+      }
+    }
+  } catch (error) {
+    console.log('patchProductOrder: error=' + error);
+    return sendError(res, error instanceof TError ? error : new TError(TErrorEnum.INTERNAL_SERVER_ERROR, 'Internal database error'));
+  }
   patchResource(req, res, 'patchProductOrder');
 };
 

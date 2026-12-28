@@ -74,8 +74,8 @@ mongodb:
   port: 27017
   database: tmf
 api:
-  image: lesterthomas/productorderingapi:1.0.1
-  versionLabel: productorderingapi-1.0.1
+  image: lesterthomas/productorderingapi:1.0.2
+  versionLabel: productorderingapi-1.0.2
   otlp:
     console:
       enabled: false

@@ -51,4 +51,4 @@ Add the environment and the two passwords to either command:
 -e ../../../ProductCatalog/tests/RetailandWholesale/LocalCanvas.postman_environment.json --env-var keycloakAdminPassword=... --env-var administratorPassword=...
 ```
 
-The user, `catalog-administrator` by default, needs a role with `ReadWrite` on `Service` for all organizations (`*`) in the Service Inventory, and one with at least `Read` on `ServiceSpecification` in the Service Catalog. The [demo users](../../../DemoUsers/README.md) include it. The [Product Catalog's README](../../../ProductCatalog/tests/RetailandWholesale/README.md#when-the-component-checks-tokens) describes the other variables.
+The user, `catalog-administrator` by default, needs a role with `ReadWrite` on `Service` for all organizations (`*`) in the Service Inventory, and one with at least `Read` on `ServiceSpecification` in the Service Catalog. The [demo users](../../../EndToEndDemo/USERS.md) include it. The [Product Catalog's README](../../../ProductCatalog/tests/RetailandWholesale/README.md#when-the-component-checks-tokens) describes the other variables.

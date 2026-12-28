@@ -54,7 +54,7 @@ export default function ResourceView({ type, id, onDone }) {
       <dl className="record">
         {keys.map((key) => (
           <div key={key} className={LAST.includes(key) ? 'minor' : undefined}>
-            <dt>{label(key)}<AboutLink topic={attributeTopic(key, api)} /></dt>
+            <dt>{label(key)}<AboutLink topic={attributeTopic(key, api, typeof item[key] === 'string')} /></dt>
             <dd>
               {key === 'permissionSpecification' ? <Permissions list={item[key]} owners={ownersOf(LINKABLE.flatMap((each) => lists[each].data || []))} />
                 : <Value name={key} value={item[key]} find={find} />}

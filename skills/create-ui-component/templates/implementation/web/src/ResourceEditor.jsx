@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react';
 import { load, reload, specOf, useList, useLists, useSpec } from './api.js';
+import { CustomerField } from './CustomerField.jsx';
+import { isForCustomer, validateCustomer } from './customer.js';
 import { SchemaFields } from './fields.jsx';
 import { newItem, validateItems } from './orderItems.js';
 import { finder } from './OrderItems.jsx';
@@ -54,6 +56,13 @@ function Form({ type, id, spec, original: loaded, onDone }) {
 
   const change = id ? buildPatch(spec, schema, original, value) : { patch: prune(value), errors: {} };
   const found = { ...change.errors, ...validate(spec, schema, value, { original }) };
+  const forCustomer = isForCustomer(type) && schema.properties?.relatedParty;
+  // The form shows the customer in place of the related parties. The owner is not for the user to choose.
+  const shown = forCustomer ? { ...schema, properties: Object.fromEntries(Object.entries(schema.properties).filter(([name]) => name !== 'relatedParty')) } : schema;
+  if (forCustomer) {
+    for (const at of Object.keys(found)) if (at.split('.')[0] === 'relatedParty') delete found[at];
+    Object.assign(found, validateCustomer(value, id && original));
+  }
   if (ordering) {
     for (const [at, message] of Object.entries(validateItems(value.productOrderItem || [], finder(lists), id && original.productOrderItem))) found[`productOrderItem.${at}`] = message;
   }
@@ -73,7 +82,8 @@ function Form({ type, id, spec, original: loaded, onDone }) {
     <form ref={form} onSubmit={submit} noValidate>
       <Heading type={type} title={id ? `Edit ${titleOf(type, original)}` : `Create ${one}`} />
       <div className="fields">
-        <SchemaFields spec={spec} schema={schema} value={value} onChange={setValue} errors={errors} self={id} type={type} />
+        {forCustomer && <CustomerField type={type} value={value} onChange={setValue} errors={errors} />}
+        <SchemaFields spec={spec} schema={shown} value={value} onChange={setValue} errors={errors} self={id} type={type} />
         {fixed.length > 0 && <p className="help">The API does not allow these to change after creation: {fixed.map((f) => label(f).toLowerCase()).join(', ')}.</p>}
       </div>
       {failure && <Problem {...failure} />}

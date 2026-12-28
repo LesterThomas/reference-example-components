@@ -11,7 +11,7 @@ Postman collections that get tokens from Keycloak and check how a running compon
 ## Before you start
 
 - The component is installed with `security.authorization.mode=enforce`.
-- The [Vodafone and partner sample data](../VodafoneAndPartner/README.md) is loaded, and the [demo users](../../../DemoUsers/README.md) are set up. Their `setup.mjs` wrote the passwords to the file in `PASSWORD_FILE`. If you loaded the data before chart 1.0.12, run its cleanup collection and load it again, to add the service levels.
+- The [Vodafone and partner sample data](../VodafoneAndPartner/README.md) is loaded, and the [demo users](../../../EndToEndDemo/USERS.md) are set up. Their `setup.mjs` wrote the passwords to the file in `PASSWORD_FILE`. If you loaded the data before chart 1.0.12, run its cleanup collection and load it again, to add the service levels.
 
 ## Running in Postman
 

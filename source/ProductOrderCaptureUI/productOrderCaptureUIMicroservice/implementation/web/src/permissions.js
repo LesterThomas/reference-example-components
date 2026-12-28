@@ -36,12 +36,13 @@ export function ownersOf(items) {
     for (const related of item.relatedParty || []) {
       const party = related.partyOrPartyRole || related; // v5 has a reference inside the related party
       if (related.role?.toLowerCase() !== 'owner' || party['@referredType']?.toLowerCase() !== 'organization') continue;
-      const owner = owners.get(party.id) || { id: party.id, name: party.name || party.id, count: 0 };
+      const owner = owners.get(party.id) || { id: party.id, count: 0 };
+      owner.name ||= party.name; // some resources only have the id of their owner
       owner.count += 1;
       owners.set(party.id, owner);
     }
   }
-  return [...owners.values()].sort((a, b) => a.name.localeCompare(b.name));
+  return [...owners.values()].map((owner) => ({ ...owner, name: owner.name || owner.id })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 const rowOf = (permission) => GRID.find((row) => row.function === permission.function);

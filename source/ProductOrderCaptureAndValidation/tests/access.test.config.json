@@ -6,6 +6,7 @@
         {
           "type": "ProductOrder",
           "path": "/productOrder",
+          "ownerFromCaller": true,
           "create": {
             "description": "Broadband",
             "productOrderItem": [

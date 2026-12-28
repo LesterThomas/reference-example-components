@@ -1,6 +1,6 @@
 # Vodafone and Partner Test Data — Service Catalog Management
 
-Sample data for a **Service Catalog Management** component, to look at with the [demo users](../../../DemoUsers/README.md).
+Sample data for a **Service Catalog Management** component, to look at with the [demo users](../../../EndToEndDemo/USERS.md).
 
 | File | Purpose |
 |------|---------|
@@ -130,4 +130,4 @@ That test data also has the cases that these catalogs do not: a specification th
 
 ## Accounts for the user interface
 
-The [demo users](../../../DemoUsers/README.md) match this data. `vodafone-service-designer` and `partner-service-manager` each change the catalog of their own organization, and `catalog-administrator` can load this data. The same script can create the client that the [Service Catalog UI](../../../ServiceCatalogUI/README.md#sign-in) signs in with.
+The [demo users](../../../EndToEndDemo/USERS.md) match this data. `vodafone-service-designer` and `partner-service-manager` each change the catalog of their own organization, and `catalog-administrator` can load this data. The same script can create the client that the [Service Catalog UI](../../../ServiceCatalogUI/README.md#sign-in) signs in with.

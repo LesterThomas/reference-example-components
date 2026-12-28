@@ -1,0 +1,10 @@
+sequenceDiagram
+  participant UI as Interface, or Postman
+  participant C as Service Catalog Management
+  UI->>C: GET / with the token of vodafone-operations
+  C->>C: Check the token, and look up its roles
+  C-->>UI: _links: listServiceCatalog, retrieveServiceCatalog
+  Note over UI: No createServiceCatalog,<br/>so no Create button
+  UI->>C: POST /serviceCatalog, sent anyway
+  C->>C: Check again
+  C-->>UI: 403 Access denied

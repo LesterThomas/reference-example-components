@@ -4,7 +4,9 @@ export async function call(method, url, { token, body, form } = {}) {
   const headers = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body) headers['Content-Type'] = 'application/json';
-  const response = await fetch(url, { method, headers, body: form ? new URLSearchParams(form) : body && JSON.stringify(body) });
+  const send = () => fetch(url, { method, headers, body: form ? new URLSearchParams(form) : body && JSON.stringify(body) });
+  // Connections to localhost sometimes break. What changes nothing, or only gets a token, can be sent again
+  const response = await (method === 'GET' || form ? send().catch(send).catch(send) : send());
   const text = await response.text();
   let json;
   try { json = JSON.parse(text); } catch { /* some answers have no JSON */ }

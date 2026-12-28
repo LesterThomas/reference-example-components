@@ -14,7 +14,7 @@ spec:
     publicationDate: {{ .Values.component.publicationDate }}
     status: specified
     version: {{ .Chart.AppVersion | quote }}
-    description: "A web interface for viewing and editing a product catalog: what is sold, at what price, and what each product consists of. A solution component, not a TM Forum standard one."
+    description: "A web interface for viewing and editing a product catalog: what is sold, at what price, and what each product consists of. It also shows the services behind the products. A solution component, not a TM Forum standard one."
     maintainers:
     - name: "Lester Thomas"
       email: "lester.thomas@vodafone.com"
@@ -34,6 +34,13 @@ spec:
       required: true
       specification:
       - url: "https://raw.githubusercontent.com/tmforum-apis/TMF620_ProductCatalog/main/TMF620-Product_Catalog_Management-v5.0.0.oas.yaml"
+    # Service Catalog Management
+    - name: servicecatalogmanagement
+      id: TMF633
+      apiType: openapi
+      required: true
+      specification:
+      - url: "https://raw.githubusercontent.com/tmforum-apis/TMF633_ServiceCatalog/main/TMF633_Service_Catalog_Management_API_v4.0.0_swagger.json"
   eventNotification:
     publishedEvents: []
     subscribedEvents: []

@@ -1,0 +1,23 @@
+flowchart LR
+  user([User in a browser])
+  postman([Postman])
+  kc[Keycloak]
+  subgraph interfaces [User interfaces]
+    scui[scui<br/>Service Catalog]
+    pcui[pcui<br/>Product Catalog]
+    poui[poui<br/>Product ordering]
+  end
+  subgraph components [Components, which check every token]
+    sc1[sc1<br/>Service Catalog Management]
+    pc1[pc1<br/>Product Catalog Management]
+    po1[po1<br/>Product Order Capture and Validation]
+    pi1[pi1<br/>Product Inventory]
+    si1[si1<br/>Service Inventory]
+  end
+  user -->|signs in| kc
+  user --> interfaces
+  scui -->|user's token| sc1
+  pcui -->|user's token| pc1 & sc1
+  poui -->|user's token| po1 & pc1 & pi1 & sc1 & si1
+  po1 ==>|its own token| pc1 & pi1
+  postman -->|user's token| components

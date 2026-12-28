@@ -11,6 +11,12 @@ test('covers the resources of the component that has the permission sets, and no
     'serviceCatalog', 'serviceCategory', 'serviceCandidate', 'serviceSpecification', 'importJob', 'serviceLevelObjective', 'serviceLevelSpecification']);
 });
 
+test('names an owner that some resources only have the id of', () => {
+  const party = { id: 'c1', role: 'Owner', '@referredType': 'Organization' };
+  expect(ownersOf([{ relatedParty: [party] }, { relatedParty: [{ ...party, name: 'Acme' }] }])).toEqual([{ id: 'c1', name: 'Acme', count: 2 }]);
+  expect(ownersOf([{ relatedParty: [party] }])).toEqual([{ id: 'c1', name: 'c1', count: 1 }]);
+});
+
 group('toPayload', () => {
   test('limits catalog content to the chosen organizations, and nothing else', () => {
     const { permissionSpecification: [catalog, job], ...set } = toPayload(filled(['c1', 'c2']));

@@ -9,7 +9,7 @@ component:
   enabled: true
   id: __ID__
   name: __COMPONENT__
-  functionalBlock: __FUNCTIONAL_BLOCK__
+  functionalBlock: EngagementManagement
   publicationDate: __DATE__T00:00:00.000Z
 
 security:

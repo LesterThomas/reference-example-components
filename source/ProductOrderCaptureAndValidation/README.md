@@ -48,6 +48,7 @@ The main API microservice lives in `productOrderingMicroservice/implementation/`
 | `utils/componentClient.js` | Signs in as the component's own Keycloak client, and adds the token to the calls to the catalog and the inventory |
 | `utils/authorization.js`, `accessToken.js`, `rolePermissions.js`, `organizationScope.js` | Role-based access, see below |
 | `utils/ownership.js` | Who owns what in this API |
+| `utils/orderOwner.js` | Sets the owner of an order from the caller's role |
 | `utils/writeResource.js` | Generic create, patch and delete |
 | `utils/listResource.js` | Local-only list query (no downstream federation for orders) |
 | `utils/retrieveResource.js` | Local-only retrieve by ID (no downstream federation for orders) |
@@ -80,15 +81,30 @@ The two downstream dependency names (`downstreamproductcatalog` and `downstreamp
 
 ## Role-based access
 
-The TMF622 API can check every request against the roles in the caller's token. The files are the ones of the `add-component-access-control` skill. Only `utils/ownership.js` is specific to this API. The chart's `security.authorization.mode` sets `AUTHORIZATION_MODE`: `off` (the default), `log` or `enforce`. The [chart README](../../charts/ProductOrderCaptureAndValidation/README.md#role-based-access) says how to turn it on and what it does not cover yet.
+The TMF622 API can check every request against the roles in the caller's token. The files are the ones of the `add-component-access-control` skill. Only `utils/ownership.js` and `utils/orderOwner.js` are specific to this API. The chart's `security.authorization.mode` sets `AUTHORIZATION_MODE`: `off` (the default), `log` or `enforce`. The [chart README](../../charts/ProductOrderCaptureAndValidation/README.md#role-based-access) says how to turn it on and what it does not cover yet.
 
 1. **Token.** The signature, issuer, expiry and audience are checked with the issuer's public keys. The roles are the ones under `resource_access.<client id>.roles`.
 2. **Permissions.** Each role is the `involvementRole` of a TMF672 `PermissionSpecificationSet`. A permission has the `function` `ProductOrder` or `CancelProductOrder`, the `action` `Read` or `ReadWrite`, and a characteristic named `organizationId`, with the ids of the organizations the role covers or `*` for all. Without that limit it grants nothing.
 3. **Organization.** An order belongs to the organization in its `relatedParty` that has the role `Owner` and the `@referredType` `Organization`. A cancellation belongs to the owner of its `productOrder`. Another party that they name, such as the customer, gets no access from that.
 
+4. **Owner.** The component sets the owner of a new order, from the one organization that the caller's role covers. A request does not need to name it, and cannot name another. A caller whose roles cover several organizations, or all of them, cannot place an order. The owner never changes after that. The organization's id comes from the permission set, which holds no name, so the owner has none.
+
+A request names the customer, with the role `Customer`:
+
 ```json
-"relatedParty": [{ "id": "vodafone", "name": "Vodafone", "role": "Owner", "@referredType": "Organization" }]
+"relatedParty": [{ "id": "CUST-1001", "name": "Priya Shah", "role": "Customer", "@referredType": "Individual" }]
 ```
+
+The component stores this, and gives the product that it creates the same related parties:
+
+```json
+"relatedParty": [
+  { "id": "CUST-1001", "name": "Priya Shah", "role": "Customer", "@referredType": "Individual" },
+  { "id": "vodafone", "role": "Owner", "@referredType": "Organization" }
+]
+```
+
+The component does not require a customer. If it does not check access, it stores the related parties as they are sent.
 
 | Case | Response |
 |---|---|
@@ -96,7 +112,8 @@ The TMF622 API can check every request against the roles in the caller's token. 
 | No role that allows the operation | 403 |
 | A list | 200 with only the permitted orders, and `X-Total-Count` for those |
 | An order of another organization | 404 |
-| A new order without an owner that the role covers | 403, before the catalog or the inventory is called |
+| A new or changed order that names another owner | 403 |
+| A new order from a caller whose roles do not cover exactly one organization | 403, before the catalog or the inventory is called |
 | The keys or the permission sets cannot be read | 503 |
 
 **Calls to the catalog and the inventory** carry a token of the component's own Keycloak client, and not the caller's. That client needs a role in each of them:
@@ -123,7 +140,7 @@ The images are published to the `tmforumodacanvas` Docker Hub organization by th
 
 | Image | Dockerfile |
 |-------|------------|
-| `lesterthomas/productorderingapi:1.0.1` | `productordering-dockerfile` |
+| `lesterthomas/productorderingapi:1.0.2` | `productordering-dockerfile` |
 | `tmforumodacanvas/productordercaptureandvalidationmetrics:1.0.0` | `openMetricsMicroservice-dockerfile` |
 | `tmforumodacanvas/productorderprocessor:1.0.0` | `productorderprocessor-dockerfile` |
 | `tmforumodacanvas/productorderinitialization:1.0.0` | `productorderinitialization-dockerfile` |
