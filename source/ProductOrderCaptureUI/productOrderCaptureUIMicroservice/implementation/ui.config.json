@@ -8,7 +8,6 @@
     "Lets you place product orders, and see everything that belongs to them: what can be ordered, what customers have, and the services behind it.",
     "You can place, change and delete orders, and ask for one to be cancelled. The catalogs and the inventories are only for viewing here, whatever your roles allow elsewhere."
   ],
-  "functionalBlock": "CoreCommerce",
   "maintainer": {
     "name": "Lester Thomas",
     "email": "lester.thomas@vodafone.com"
@@ -52,6 +51,7 @@
               "titleField": "description",
               "columns": [
                 "description",
+                "customer",
                 "externalId",
                 "state",
                 "orderDate",
@@ -62,9 +62,9 @@
                 "state": "Where the order is, such as acknowledged, inProgress or completed. The component sets it to acknowledged when the order is placed.",
                 "externalId": "The customer's own number for the order.",
                 "priority": "From 0, the highest, to 4, the lowest.",
-                "relatedParty": "The people and organizations involved. The one with the role Owner and the referred type Organization decides which roles can see the order."
+                "relatedParty": "Who the order is for, as the customer, and the organization that owns it. The owner is the organization of the user who placed the order, and decides which roles can see it."
               },
-              "help": "Choose an offering for each item, and then the options that its specification leaves open. The component refuses an order for an offering that is not in the product catalog, and adds a product to the inventory for each item that adds one. It only records an item that changes or ends a product, and leaves that product as it is. Changing an order later does not change those products. Where access checks are on, an order needs an owner. Without one, only an administrator can see it."
+              "help": "Choose an offering for each item, and then the options that its specification leaves open. The component refuses an order for an offering that is not in the product catalog, and adds a product to the inventory for each item that adds one. It only records an item that changes or ends a product, and leaves that product as it is. Changing an order later does not change those products. You say which customer the order is for. The owner is always your own organization, so there is nothing to choose: the component sets it when you place the order."
             },
             {
               "type": "cancelProductOrder",
@@ -290,6 +290,7 @@
               "titleField": "name",
               "columns": [
                 "name",
+                "customer",
                 "status",
                 "productOffering",
                 "realizingService",
@@ -299,7 +300,7 @@
                 "status": "Where the product is in its life, such as active or terminated.",
                 "realizingService": "The services that deliver this product.",
                 "productOffering": "What was sold.",
-                "relatedParty": "The people and organizations involved. The one with the role Owner and the referred type Organization decides which roles can see it."
+                "relatedParty": "The people and organizations involved, such as the customer who has the product. The one with the role Owner and the referred type Organization decides which roles can see it."
               },
               "help": "An order item that adds a product creates one here. An item that changes or ends a product refers to it, but the ordering component does not change the product."
             }

@@ -45,7 +45,7 @@ const token = (roles, claims = {}) =>
     .setSubject('user-' + roles.join('+')).setIssuedAt().setExpirationTime('5m').sign(keys.privateKey);
 
 async function call(method, url, role, body) {
-  const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await token([role]) };
+  const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await token([].concat(role)) };
   const res = await fetch(api + url, { method, headers, body: body && JSON.stringify(body) });
   const text = await res.text();
   return { status: res.status, text, body: text ? JSON.parse(text) : undefined };
@@ -136,18 +136,63 @@ test('An order is checked in the catalog and creates a product with the same own
 
   assert.deepEqual(calls.map(c => c.method + ' ' + c.url), ['GET /catalog/productOffering/broadband', 'POST /inventory/product']);
   assert.ok(calls.every(c => c.claims.component && c.claims.azp === COMPONENT), 'the token is the component\'s own');
-  assert.deepEqual(calls[1].body.relatedParty, orderFor('a').relatedParty);
+  assert.deepEqual(partiesOf(calls[1].body), ['Customer jane', 'Owner a']);
   assert.equal(calls[1].body.productOrderItem[0].productOrderId, res.body.id);
 
   const stored = await call('GET', '/productOrder/' + res.body.id, 'a-editor');
   assert.equal(stored.body.productOrderItem[0].product.id, 'p1');
 });
 
-test('An order for an organization that the role does not cover is refused before any call to another component', async () => {
-  for (const body of [orderFor('b'), { productOrderItem: orderFor('a').productOrderItem }]) {
-    assert.equal((await call('POST', '/productOrder', 'a-editor', body)).status, 403);
+const partiesOf = order => order.relatedParty.map(({ id, role }) => role + ' ' + id).sort();
+
+test('The owner of an order is the organization of the caller, and goes to the product with the customer', async () => {
+  const [, customer] = orderFor('a').relatedParty;
+  for (const [relatedParty, expected] of [
+    [undefined, ['Owner a']],
+    [[customer], ['Customer jane', 'Owner a']],
+    [[{ ...customer, id: 'b', '@referredType': 'Organization' }], ['Customer b', 'Owner a']]
+  ]) {
+    calls = [];
+    const res = await call('POST', '/productOrder', 'a-editor', { ...orderFor('a'), relatedParty });
+    assert.equal(res.status, 201, res.text);
+    assert.deepEqual(partiesOf(res.body), expected);
+    assert.deepEqual(partiesOf(calls[1].body), expected, 'the product');
+    // A customer gets no access
+    assert.equal((await call('GET', '/productOrder/' + res.body.id, 'b-editor')).status, 404);
+  }
+});
+
+test('An order for another organization is refused before any call to another component', async () => {
+  const owner = { id: 'a', name: 'a', role: 'Owner', '@referredType': 'Organization' };
+  const refused = [ownedBy('b'), [owner, ...ownedBy('b')], [{ ...owner, id: 'b', role: 'owner' }], [{ ...owner, '@referredType': 'Individual' }]];
+  for (const relatedParty of refused) {
+    const res = await call('POST', '/productOrder', 'a-editor', { ...orderFor('a'), relatedParty });
+    assert.equal(res.status, 403, res.text);
   }
   assert.deepEqual(calls, []);
+});
+
+test('A caller with a role for all or several organizations cannot place an order', async () => {
+  for (const roles of [['administrator'], ['a-editor', 'b-editor'], ['a-editor', 'administrator']]) {
+    assert.equal((await call('POST', '/productOrder', roles, orderFor('a'))).status, 403, roles.join());
+  }
+  assert.deepEqual(calls, []);
+});
+
+test('A change to an order keeps its owner, whoever makes it', async () => {
+  const { id, productOrderItem } = (await call('POST', '/productOrder', 'a-editor', orderFor('a'))).body;
+  const change = (role, relatedParty) => call('PATCH', '/productOrder/' + id, role, { productOrderItem, relatedParty });
+  const john = { id: 'john', name: 'John', role: 'Customer', '@referredType': 'Individual' };
+  for (const role of ['a-editor', 'administrator']) {
+    for (const parties of [[john], [john, ...ownedBy('a')]]) {
+      const res = await change(role, parties);
+      assert.equal(res.status, 200, res.text);
+      assert.deepEqual(partiesOf(res.body), ['Customer john', 'Owner a'], role);
+    }
+    assert.equal((await change(role, ownedBy('b'))).status, 403, role);
+  }
+  assert.equal((await change('b-editor', ownedBy('b'))).status, 404, 'an order that the caller cannot see');
+  assert.deepEqual(partiesOf((await call('GET', '/productOrder/' + id, 'a-editor')).body), ['Customer john', 'Owner a']);
 });
 
 test('An unknown offering refuses the order, and creates no product', async () => {

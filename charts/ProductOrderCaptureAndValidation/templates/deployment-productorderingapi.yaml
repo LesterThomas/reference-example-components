@@ -53,7 +53,7 @@ spec:
         {{- end }}
         {{- with include "productordercaptureandvalidation.componentClientEnv" . }}{{ . | trim | nindent 8 }}{{- end }}
         {{- with include "productordercaptureandvalidation.componentClientMount" . }}{{ . | trim | nindent 8 }}{{- end }}
-        imagePullPolicy: Always
+        imagePullPolicy: IfNotPresent
         ports:
         - name: {{.Release.Name}}-poapi
           containerPort: 8080

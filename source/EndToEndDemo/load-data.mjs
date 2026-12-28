@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { must } from '../ServiceCatalogManagement/tests/keycloak.mjs';
 import { asUser, components, connect, main, run } from './connection.mjs';
-import { LOADER } from './users.mjs';
+import { LOADER, MVNO, ORDERED_BY, VODAFONE } from './users.mjs';
 
 const reload = process.argv.includes('--reload');
 const api = kind => {
@@ -26,7 +26,7 @@ const COLLECTIONS = [
   { what: 'service catalog', folder: 'ServiceCatalogManagement/tests/VodafoneAndPartner', name: 'VodafoneAndPartner', list: `${catalog}/serviceCatalog`, variables: { baseUrl: catalog } },
   { what: 'product catalog', folder: 'ProductCatalog/tests/RetailandWholesale', name: 'RetailandWholesale', list: `${products}/catalog`,
     variables: { baseUrl: products, permBaseUrl: permissions('productcatalogmanagement'), sc1BaseUrl: catalog } },
-  { what: 'orders', folder: 'ProductOrderCaptureAndValidation/tests/RetailandWholesale', name: 'RetailandWholesale', list: `${orders}/productOrder`,
+  { what: 'orders', buyers: true, folder: 'ProductOrderCaptureAndValidation/tests/RetailandWholesale', name: 'RetailandWholesale', list: `${orders}/productOrder`,
     variables: { baseUrl: orders, permBaseUrl: permissions('productordercaptureandvalidation'), pc1BaseUrl: products } },
   { what: 'services', folder: 'ServiceInventory/tests/VodafoneAndPartner', name: 'VodafoneAndPartner', list: `${services}/service`, variables: { baseUrl: services, sc1BaseUrl: catalog } }
 ];
@@ -38,14 +38,19 @@ await main(async () => {
 
   const temporary = mkdtempSync(path.join(os.tmpdir(), 'end-to-end-demo-'));
   /** Runs a collection. The token goes through a file, so that it is not in the list of processes. */
-  const newman = ({ folder, name, variables }, suffix = '') => asLoader(async accessToken => {
+  const newman = async (collection, suffix = '') => {
+    if (!collection.buyers) return asLoader(accessToken => runCollection(collection, suffix, { accessToken }));
+    return asLoader(accessToken => asUser(kc, ORDERED_BY[VODAFONE], salesAgentToken => asUser(kc, ORDERED_BY[MVNO],
+      mvnoBuyerToken => runCollection(collection, suffix, { accessToken, salesAgentToken, mvnoBuyerToken }))));
+  };
+  const runCollection = ({ folder, name, variables }, suffix, tokens) => {
     const environment = path.join(temporary, 'environment.json');
-    const values = Object.entries({ ...variables, accessToken }).map(([key, value]) => ({ key, value, enabled: true }));
+    const values = Object.entries({ ...variables, ...tokens }).map(([key, value]) => ({ key, value, enabled: true }));
     writeFileSync(environment, JSON.stringify({ name: 'End-to-end demo', values }), { mode: 0o600 });
     const collection = path.join(import.meta.dirname, '..', folder, `${name}${suffix}.postman_collection.json`);
     // A shell, because npx is a script on Windows
     run(`npx --yes newman@6 run "${collection}" -e "${environment}" --insecure --reporter-cli-no-banner --color off`, [], { shell: true, maxBuffer: 1e8 });
-  });
+  };
 
   try {
     if (reload) {

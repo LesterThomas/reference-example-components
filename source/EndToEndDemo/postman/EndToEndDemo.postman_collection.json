@@ -874,7 +874,9 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Answers 201', () => pm.response.to.have.status(201));",
-                  "pm.collectionVariables.set('orderId', pm.response.json().id);"
+                  "pm.collectionVariables.set('orderId', pm.response.json().id);",
+                  "const parties = pm.response.json().relatedParty.map(({ role, id }) => `${role} ${id}`);",
+                  "pm.test('The order has the customer, and Vodafone as its owner', () => pm.expect(parties).to.have.members(['Customer CUST-1001', 'Owner vodafone']));"
                 ]
               }
             }
@@ -898,10 +900,10 @@
                 }
               ]
             },
-            "description": "The ordering component checks the token of the sales agent. Then it reads the offering from the Product Catalog, and adds the product to the Product Inventory, with its own token.",
+            "description": "The request names the customer. The ordering component checks the token of the sales agent, and sets the owner to the organization of that user. Then it reads the offering from the Product Catalog, and adds the product to the Product Inventory, with its own token.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"description\": \"End-to-end demo order\",\n  \"relatedParty\": [\n    {\n      \"id\": \"vodafone\",\n      \"name\": \"Vodafone\",\n      \"role\": \"Owner\",\n      \"@referredType\": \"Organization\"\n    }\n  ],\n  \"productOrderItem\": [\n    {\n      \"id\": \"1\",\n      \"action\": \"add\",\n      \"quantity\": 1,\n      \"productOffering\": {\n        \"id\": \"{{offeringId}}\",\n        \"name\": \"{{offeringName}}\"\n      },\n      \"product\": {\n        \"productCharacteristic\": [\n          {\n            \"name\": \"simType\",\n            \"valueType\": \"string\",\n            \"value\": \"Physical SIM\"\n          },\n          {\n            \"name\": \"internationalRoaming\",\n            \"valueType\": \"boolean\",\n            \"value\": true\n          }\n        ]\n      }\n    }\n  ]\n}",
+              "raw": "{\n  \"description\": \"End-to-end demo order\",\n  \"relatedParty\": [\n    {\n      \"id\": \"CUST-1001\",\n      \"name\": \"Priya Shah\",\n      \"role\": \"Customer\",\n      \"@referredType\": \"Individual\"\n    }\n  ],\n  \"productOrderItem\": [\n    {\n      \"id\": \"1\",\n      \"action\": \"add\",\n      \"quantity\": 1,\n      \"productOffering\": {\n        \"id\": \"{{offeringId}}\",\n        \"name\": \"{{offeringName}}\"\n      },\n      \"product\": {\n        \"productCharacteristic\": [\n          {\n            \"name\": \"simType\",\n            \"valueType\": \"string\",\n            \"value\": \"Physical SIM\"\n          },\n          {\n            \"name\": \"internationalRoaming\",\n            \"valueType\": \"boolean\",\n            \"value\": true\n          }\n        ]\n      }\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -950,7 +952,8 @@
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "Nobody can choose the owner. A request that names another one is refused."
           }
         },
         {
@@ -965,7 +968,8 @@
                   "const order = pm.collectionVariables.get('orderId');",
                   "const product = pm.response.json().find(({ productOrderItem }) => productOrderItem?.some(item => item.productOrderId === order));",
                   "pm.test('The order added a product', () => pm.expect(product).to.be.an('object'));",
-                  "pm.collectionVariables.set('productId', product.id);"
+                  "pm.collectionVariables.set('productId', product.id);",
+                  "pm.test('The product has the same customer and owner', () => pm.expect(product.relatedParty.map(({ role, id }) => `${role} ${id}`)).to.have.members(['Customer CUST-1001', 'Owner vodafone']));"
                 ]
               }
             }

@@ -7,7 +7,7 @@ sequenceDiagram
   participant PI as Product Inventory (pi1)
   U->>UI: Create product order
   UI->>PO: POST /productOrder<br/>with the user's token
-  PO->>PO: May this user order for Vodafone?
+  PO->>PO: May this user order?<br/>Set the owner to the user's organization, vodafone
   PO->>K: Client ID and secret (client credentials)
   K-->>PO: A token for po1 itself
   Note over PO,K: Kept and used again until it expires

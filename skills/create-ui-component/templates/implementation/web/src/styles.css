@@ -93,6 +93,7 @@ dt { color: var(--soft-ink); }
 dd { overflow-wrap: anywhere; }
 .record .minor { font-size: .875rem; }
 .values > li + li { margin-top: .5rem; }
+.party-id { color: var(--soft-ink); }
 .nested > div { display: flex; flex-wrap: wrap; gap: 0 .5rem; }
 .nested dt::after { content: ':'; }
 .nested .nested, .nested .values { padding-left: 1rem; }

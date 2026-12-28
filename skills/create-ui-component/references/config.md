@@ -45,7 +45,7 @@ The server, the pages, the help page and the tests read it. Changing anything ex
 | `one`, `many` | "product" and "Products", for buttons and titles |
 | `about`, `help` | One sentence under the title, and more paragraphs for the help page |
 | `titleField` | Attribute that names a resource, if it is not `name` |
-| `columns` | Attributes in the list |
+| `columns` | Attributes in the list. `customer` shows the related party with the role `Customer` |
 | `attributes` | Attributes that the help page explains, with a sentence each |
 | `linked` | `false` for resources that nothing refers to, such as jobs. They are then not loaded to find references |
 | `byOrganization` | `false` if permissions on it have no organization limit. Only used with permission sets |
@@ -54,6 +54,9 @@ The server, the pages, the help page and the tests read it. Changing anything ex
 `ProductSpecification` of a catalog (TMF620, `GET` is enough), the order form lets people choose an offering and then the
 options of its specification. With `Product` (TMF637) they can also choose an existing product to change or end, and with
 `ProductOfferingPrice` they see what an offering costs. Without the catalog, an order item is entered field by field.
+
+The form asks for the customer, and stores it as a related party with the role `Customer`. It does not show the other
+related parties, because the component sets the owner of an order. The page of an order shows them all.
 
 ## Presentation
 

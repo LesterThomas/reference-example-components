@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AboutLink } from './About.jsx';
 import { reload, useAccess, useList } from './api.js';
+import { customerOf } from './customer.js';
 import { RESOURCES, amountText, label, titleOf } from './resources.js';
 import { paths } from './router.js';
 import { Loading, Problem, formatDate, looksLikeDate } from './ui.jsx';
@@ -16,6 +17,9 @@ function summary(value) {
   return looksLikeDate(value) ? formatDate(value) : String(value);
 }
 
+/** What a column shows. The customer is not an attribute of its own, but one of the related parties. */
+const cell = (item, column) => (column === 'customer' ? customerOf(item) : item[column]);
+
 export default function ResourceList({ type }) {
   const { one, many, about, columns, titleField } = RESOURCES[type];
   const { status, data, error } = useList(type);
@@ -26,9 +30,9 @@ export default function ResourceList({ type }) {
 
   const needle = search.trim().toLowerCase();
   const direction = sort.down ? -1 : 1;
-  const key = (item) => (looksLikeDate(item[sort.column]) ? item[sort.column] : summary(item[sort.column]));
+  const key = (item) => (looksLikeDate(item[sort.column]) ? item[sort.column] : summary(cell(item, sort.column)));
   const rows = (data || [])
-    .filter((item) => !needle || JSON.stringify([...columns.map((c) => summary(item[c])), item.description, item.id]).toLowerCase().includes(needle))
+    .filter((item) => !needle || JSON.stringify([...columns.map((c) => summary(cell(item, c))), item.description, item.id]).toLowerCase().includes(needle))
     .sort((a, b) => direction * key(a).localeCompare(key(b), undefined, { numeric: true, sensitivity: 'base' }));
 
   return (
@@ -70,7 +74,7 @@ export default function ResourceList({ type }) {
                         <td key={column}>
                           {i === 0 ? <a href={paths.item(type, item.id)}>{titleOf(type, item)}</a>
                             : STATUS.includes(column) && typeof item[column] === 'string' ? <span className="status" data-status={item[column].toLowerCase()}>{item[column]}</span>
-                              : summary(item[column])}
+                              : summary(cell(item, column))}
                         </td>
                       ))}
                     </tr>

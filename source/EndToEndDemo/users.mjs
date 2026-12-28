@@ -3,6 +3,7 @@
 export const ADMINISTRATOR_ROLE = process.env.ADMINISTRATOR_ROLE || 'permissionsAdministrator';
 export const LOADER = 'catalog-administrator'; // loads the sample data
 export const VODAFONE = 'vodafone', PARTNER = 'example-partner', MVNO = 'example-mvno'; // the owners in the sample data
+export const ORDERED_BY = { [VODAFONE]: 'vodafone-sales-agent', [MVNO]: 'mvno-buyer' }; // who places the orders in the sample data
 const EVERYONE = '*';
 
 // The components, by the end of their names. "owned" are the resources that belong to an organization.
@@ -101,7 +102,8 @@ export const users = [
     // Not for demos: loads the sample data. One that already exists keeps the roles that it has.
     username: LOADER, firstName: 'Catalog', lastName: 'Administrator', organization: EVERYONE, administrator: true, keep: true,
     description: 'Loads the sample data of every organization',
-    access: Object.fromEntries(Object.keys(COMPONENTS).map(kind => [kind, CHANGE])),
+    // Orders belong to the organization of the user who places them, so the users in ORDERED_BY place those
+    access: { ...Object.fromEntries(Object.keys(COMPONENTS).map(kind => [kind, CHANGE])), productordercaptureandvalidation: VIEW },
     interfaces: ALL_INTERFACES
   }
 ];

@@ -110,7 +110,7 @@ The ids change when the Service Catalog data is loaded again. Clean up and load 
 
 With `security.authorization.mode=enforce`, every request needs a token. Folder **0. Get a token** of both collections gets one from Keycloak, and the other requests send it. Without an `administratorPassword` the folder is skipped, so a component that does not check tokens needs no environment.
 
-Import `LocalCanvas.postman_environment.json`, select it, and fill in the two passwords. Do so in Postman only, and do not commit an exported environment that has them.
+Import `LocalCanvas.postman_environment.json`, select it, and fill in `keycloakAdminPassword` and `administratorPassword`. Do so in Postman only, and do not commit an exported environment that has them.
 
 | Variable | Value | Default |
 |----------|-------------|--------|
@@ -118,6 +118,7 @@ Import `LocalCanvas.postman_environment.json`, select it, and fill in the two pa
 | `realm` | Realm of the Canvas | `odari` |
 | `keycloakAdmin`, `keycloakAdminPassword` | Keycloak's administrator, who adds the client for the sign-in and removes it right after | `admin`, none |
 | `administratorUser`, `administratorPassword` | The user who loads or deletes the data | `catalog-administrator`, none |
+| `salesAgentUser`, `salesAgentPassword`, `mvnoBuyerUser`, `mvnoBuyerPassword` | The users who place the sample orders. Only the [collections of the orders](../../../ProductOrderCaptureAndValidation/tests/RetailandWholesale/README.md) use them | `vodafone-sales-agent`, none, `mvno-buyer`, none |
 
 On the component's Keycloak client, that user needs:
 

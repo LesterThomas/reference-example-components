@@ -3,7 +3,7 @@
 // roles that the user has in Keycloak, not the password, and deletes the records that it creates. See USERS.md.
 import { call } from '../ServiceCatalogManagement/tests/keycloak.mjs';
 import { asUser, components, connect, main } from './connection.mjs';
-import { COMPONENTS, LOADER, MVNO, PARTNER, permissionSet, users, VODAFONE } from './users.mjs';
+import { COMPONENTS, LOADER, MVNO, ORDERED_BY, PARTNER, permissionSet, users, VODAFONE } from './users.mjs';
 
 const ORGANIZATIONS = [VODAFONE, PARTNER, MVNO];
 
@@ -13,6 +13,7 @@ function check(what, actual, expected) {
   if (actual === expected) passed += 1;
   else failures.push(`${what}: expected ${expected}, got ${actual}`);
 }
+const ORDERS = 'productordercaptureandvalidation';
 const owned = (body, id) => ({ ...body, relatedParty: [{ id, name: id, role: 'Owner', '@referredType': 'Organization' }] });
 
 await main(async () => {
@@ -23,9 +24,18 @@ await main(async () => {
     const made = [];
     try {
       for (const { name, kind, url } of components) for (const organization of ORGANIZATIONS) {
-        const { status, body } = await call('POST', url, { token: loader, body: owned(COMPONENTS[kind].check.body, organization) });
-        check(`${name}: ${LOADER} creates a record of ${organization}`, status, 201);
-        if (status === 201) made.push({ name, organization, url: `${url}/${body.id}`, id: body.id });
+        const create = async (username, token, expected) => {
+          const { status, body } = await call('POST', url, { token, body: owned(COMPONENTS[kind].check.body, organization) });
+          check(`${name}: ${username} creates a record of ${organization}`, status, expected);
+          if (status === 201) made.push({ name, organization, username, url: `${url}/${body.id}`, id: body.id });
+        };
+        if (kind !== ORDERS) {
+          await create(LOADER, loader, 201);
+        } else {
+          await create(LOADER, loader, 403); // it covers every organization, and an order belongs to the one of its user
+          const buyer = ORDERED_BY[organization];
+          if (buyer) await as(buyer, token => create(buyer, token, 201));
+        }
       }
       for (const { name, url, sets } of components) {
         check(`${name}: list without a token`, (await call('GET', url)).status, 401);
@@ -57,6 +67,15 @@ await main(async () => {
             if (change !== 200) check(`${who} deletes the record of ${record.organization}`, await status('DELETE', record.url), change);
           }
 
+          if (kind === ORDERS && level === 'ReadWrite') {
+            const customer = { id: 'access-check', name: 'Access check', role: 'Customer', '@referredType': 'Individual' };
+            const { status: placed, body: order } = await call('POST', url, { token, body: { ...body, relatedParty: [customer] } });
+            check(`${who} places an order without naming an owner`, placed, 201);
+            const parties = (order?.relatedParty || []).map(({ role, id }) => `${role} ${id}`).sort().join();
+            check(`${who} is the reason for the owner of the order`, parties, `Customer access-check,Owner ${user.organization}`);
+            if (placed === 201) check(`${who} deletes that order`, await status('DELETE', `${url}/${order.id}`), 204);
+          }
+
           for (const organization of ORGANIZATIONS) {
             const allowed = level === 'ReadWrite' && organization === user.organization;
             const created = await call('POST', url, { token, body: owned(body, organization) });
@@ -77,7 +96,10 @@ await main(async () => {
         }
       });
     } finally {
-      for (const { name, organization, url } of made) check(`${name}: ${LOADER} deletes the record of ${organization}`, (await call('DELETE', url, { token: loader })).status, 204);
+      for (const { name, organization, username, url } of made) {
+        const remove = async token => check(`${name}: ${username} deletes the record of ${organization}`, (await call('DELETE', url, { token })).status, 204);
+        await (username === LOADER ? remove(loader) : as(username, remove));
+      }
     }
   });
   failures.forEach(failure => console.error(`FAILED ${failure}`));

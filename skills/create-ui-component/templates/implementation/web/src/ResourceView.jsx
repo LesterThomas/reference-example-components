@@ -43,6 +43,7 @@ export default function ResourceView({ type, id, onDone }) {
 
   const uses = findUses(Object.fromEntries(LINKABLE.map((t) => [t, lists[t].data])), type, id);
   const title = titleOf(type, item);
+  const owners = ownersOf(LINKABLE.flatMap((each) => lists[each].data || []));
   const keys = Object.keys(item).filter((key) => key !== titleField).sort((a, b) => order(a) - order(b));
 
   return (
@@ -52,15 +53,15 @@ export default function ResourceView({ type, id, onDone }) {
         {canDelete(type) && <button type="button" onClick={() => setConfirming(true)}>Delete</button>}
       </Heading>
       <dl className="record">
-        {keys.map((key) => (
+        {keys.map((key) => (key === 'relatedParty' && item[key]?.length > 0 ? <Parties key={key} list={item[key]} {...{ api, owners, find }} /> : (
           <div key={key} className={LAST.includes(key) ? 'minor' : undefined}>
             <dt>{label(key)}<AboutLink topic={attributeTopic(key, api, typeof item[key] === 'string')} /></dt>
             <dd>
-              {key === 'permissionSpecification' ? <Permissions list={item[key]} owners={ownersOf(LINKABLE.flatMap((each) => lists[each].data || []))} />
+              {key === 'permissionSpecification' ? <Permissions list={item[key]} owners={owners} />
                 : <Value name={key} value={item[key]} find={find} />}
             </dd>
           </div>
-        ))}
+        )))}
       </dl>
       {uses.length > 0 && (
         <section className="uses">
@@ -72,6 +73,25 @@ export default function ResourceView({ type, id, onDone }) {
       {confirming && <ConfirmDelete {...{ type, item, title, uses, onDone }} onClose={() => setConfirming(false)} />}
     </>
   );
+}
+
+/** The related parties, one row for each, with its role as the label: such as the customer and the owner of an order. */
+function Parties({ list, api, owners, find }) {
+  return list.map((related, i) => {
+    const party = related.partyOrPartyRole || related;
+    const name = party.name || owners.find(({ id }) => id === party.id)?.name;
+    const { id, href, name: _, role, partyOrPartyRole, '@type': type, '@baseType': base, '@schemaLocation': location, '@referredType': kind, ...rest } = related;
+    return (
+      // eslint-disable-next-line react/no-array-index-key -- a party can have several roles
+      <div key={i}>
+        <dt>{role ? label(role) : 'Related party'}<AboutLink topic={attributeTopic('relatedParty', api)} /></dt>
+        <dd>
+          {name || party.id}{name && party.id && name !== party.id && <span className="party-id"> ({party.id})</span>}
+          {Object.keys(rest).length > 0 && <Value value={rest} find={find} />}
+        </dd>
+      </div>
+    );
+  });
 }
 
 function Permissions({ list = [], owners }) {

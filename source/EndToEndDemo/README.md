@@ -313,17 +313,19 @@ Open https://ui.localhost/poui-productordercaptureui/ui/ and sign in as `vodafon
 ![The Product ordering interface](images/product-ordering-map.png)
 
 1. Choose **Product orders**, and then **Create product order**.
-2. Enter a description, and choose the offering **Unlimited Lite SIM Only 12-month**.
-3. Under **Related parties**, choose **Make Vodafone the owner**. The component refuses an order without an owner that the user's role covers.
+2. Under **Customer**, choose who the order is for, such as **Priya Shah**. For a new customer, enter a name and a number.
+3. Enter a description, and choose the offering **Unlimited Lite SIM Only 12-month**.
 4. Choose **Create product order**.
 
 ![A new product order](images/order-form.png)
+
+The form does not ask for an owner. The order gets one all the same: its **Owner** is Vodafone, because the sales agent works for Vodafone. Product Order Capture sets it from the role in the token, so a user cannot place an order for a partner.
 
 The order is acknowledged. It has a **Product**, with a link: Product Order Capture created that in the Product Inventory. The API log has one `POST`, to `po1`. The interface did not create the product.
 
 ![The order and its API log](images/order-placed.png)
 
-Choose **Products** in the menu to see the new product.
+Choose **Products** in the menu to see the new product. It has the same customer and owner as the order.
 
 ![The products in the inventory](images/products.png)
 
@@ -371,7 +373,7 @@ A role connects each pair of components. It does up to two things: it tells the 
 | Product ordering interface (`poui`) | `product-order-ui` | All five | None | The user's |
 | Inventory interface (`iui`) | `inventory-ui` | `pi1`, `si1` | None | The user's |
 
-The interfaces have no permissions of their own, so nobody can do more through an interface than with their own token. Product Order Capture covers all organizations, because it works for all of them. It must therefore check each order against the token of the user first, and it does: **Place an order for another organization** in folder 4 gets `403`.
+The interfaces have no permissions of their own, so nobody can do more through an interface than with their own token. Product Order Capture covers all organizations, because it works for all of them. It must therefore check each order against the token of the user first, and it does: **Place an order for another organization** in folder 4 names another owner, and gets `403`.
 
 ![What the Canvas and connect.mjs do to let Product Order Capture call the others](diagrams/component-roles.svg)
 
@@ -405,7 +407,7 @@ Content-Type: application/json
 {
   "description": "End-to-end demo order",
   "relatedParty": [
-    { "id": "vodafone", "name": "Vodafone", "role": "Owner", "@referredType": "Organization" }
+    { "id": "CUST-1001", "name": "Priya Shah", "role": "Customer", "@referredType": "Individual" }
   ],
   "productOrderItem": [
     {
@@ -424,12 +426,16 @@ Content-Type: application/json
 }
 ```
 
-The response is the order. Its product now has the address of a record in the other component:
+The response is the order. The component added the owner, and the product now has the address of a record in the other component:
 
 ```json
 {
   "id": "…",
   "state": "acknowledged",
+  "relatedParty": [
+    { "id": "CUST-1001", "name": "Priya Shah", "role": "Customer", "@referredType": "Individual" },
+    { "id": "vodafone", "role": "Owner", "@referredType": "Organization" }
+  ],
   "productOrderItem": [
     {
       "id": "1",
@@ -444,12 +450,16 @@ The response is the order. Its product now has the address of a record in the ot
 }
 ```
 
-In the Product Inventory, the product refers back to the order:
+The owner has no name, because the permission set only holds the ID of the organization. The interface finds the name in the catalogs. In the Product Inventory, the product has the same parties, and refers back to the order:
 
 ```json
 {
   "name": "Unlimited Lite SIM Only 12-month",
   "status": "created",
+  "relatedParty": [
+    { "id": "CUST-1001", "name": "Priya Shah", "role": "Customer", "@referredType": "Individual" },
+    { "id": "vodafone", "role": "Owner", "@referredType": "Organization" }
+  ],
   "productOrderItem": [
     { "productOrderId": "…", "orderItemId": "1", "orderItemAction": "add" }
   ]

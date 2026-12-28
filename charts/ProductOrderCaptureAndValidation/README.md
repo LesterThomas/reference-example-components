@@ -78,7 +78,7 @@ helm upgrade <release name> oda-components/productordercaptureandvalidation -n c
   --set security.authorization.jwksUrl=http://<keycloak service>:<port>/realms/<realm>/protocol/openid-connect/certs
 ```
 
-1. Give each order an owner: a `relatedParty` with the role `Owner` and the `@referredType` `Organization`. Until then, only a role for all organizations sees it. A cancellation belongs to the owner of the order that it cancels.
+1. Give the orders that you have already an owner: a `relatedParty` with the role `Owner` and the `@referredType` `Organization`. Until then, only a role for all organizations sees them. With the checks on, the component sets the owner of each new order itself, from the one organization that the role of the user covers. A role for all organizations can read orders, and cannot place one. A cancellation belongs to the owner of the order that it cancels.
 2. Create a permission set for each role in the component's TMF672 API, limited by `organizationId`. While the mode is not `enforce`, this needs no token. The [source README](../../source/ProductOrderCaptureAndValidation/README.md#role-based-access) has the format and the rules.
 3. If callers already use the API, install with `mode=log` first. The APIs then write what they would refuse to their logs, and refuse nothing.
 4. Change to `mode=enforce`.
@@ -158,7 +158,7 @@ You can configure the following aspects of the component by changing the values 
 |---|---|---|
 | `mongodb.port` | `27017` | The port to connect to the MongoDB instance. The host is derived from the release name. |
 | `mongodb.database` | `tmf` | The database name to connect to in MongoDB. |
-| `api.image` | `lesterthomas/productorderingapi:1.0.1` | The image for the TMF622 Product Ordering API microservice. |
+| `api.image` | `lesterthomas/productorderingapi:1.0.2` | The image for the TMF622 Product Ordering API microservice. |
 | `api.otlp.console.enabled` | `false` | Whether OpenTelemetry traces are logged to the console instead of being sent to the collector. |
 | `api.otlp.protobuffCollector.enabled` | `true` | Whether OpenTelemetry traces are sent to the OTL Collector. Does not apply if `api.otlp.console.enabled` is `true`. |
 | `api.otlp.protobuffCollector.url` | `http://observability-opentelemetry-collector.monitoring.svc.cluster.local:4318/v1/traces` | The URL of the OTL Collector endpoint. |

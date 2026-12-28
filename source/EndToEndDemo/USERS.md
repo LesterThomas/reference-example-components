@@ -12,12 +12,12 @@ Eight users with realistic jobs, for showing what role-based access does across 
 | `mvno-buyer` | – | View | **Change** | View | – |
 | `group-auditor` | View | View | View | View | View |
 | `security-administrator` | – | – | – | – | – |
-| `catalog-administrator` | **Change** | **Change** | **Change** | **Change** | **Change** |
+| `catalog-administrator` | **Change** | **Change** | View | **Change** | **Change** |
 
 - **Change** includes viewing, and "–" is no access.
 - The Vodafone, partner and MVNO users reach only the records of their own organization. `group-auditor` and `catalog-administrator` reach those of every organization.
 - `security-administrator` and `catalog-administrator` manage the permission sets of every component. Nobody else can change those.
-- `catalog-administrator` is for the Postman collections, and not for demos.
+- `catalog-administrator` is for the Postman collections, and not for demos. It cannot place orders: `vodafone-sales-agent` and `mvno-buyer` place the ones in the sample data.
 
 | Interface | Who can open it |
 |---|---|
@@ -37,7 +37,7 @@ The [demo](README.md) uses four of these users. The others are for going further
 3. **Separation of duties.** The security administrator gives access and cannot use it. The auditor sees everything and cannot change it.
 4. **Access that changes while someone works.** Open Product ordering as `vodafone-sales-agent`, which shows no service catalog. As `security-administrator`, open the permission set `vodafone-sales-agent` in the Service Catalog interface and give it Read on the four catalog resources. Choose **Only these organizations** and add the ID `vodafone`: the form suggests no names, because the security administrator sees no catalogs. In at most a minute the sales agent can open the service catalog after reloading the page, without signing in again.
 
-To place an order or create a catalog, name its owner under **Related parties**: the form has a button for each organization that it knows. The components refuse a record without an owner that the user's role covers.
+To create a catalog, name its owner under **Related parties**: the form has a button for each organization that it knows. The component refuses a catalog without an owner that the user's role covers. An order needs none. Its owner is always the organization of the user who places it, and a user whose role covers every organization cannot place one.
 
 Only the Service Catalog interface has a page for permission sets, and it shows those of the Service Catalog. The other four components have the same TMF672 API, but none of the interfaces shows it.
 
@@ -51,7 +51,7 @@ Only the Service Catalog interface has a page for permission sets, and it shows 
 | `check.mjs` | Checks what each user can see and change in every component, with a record of each organization that it creates and deletes. It uses the roles that the user has, and needs no passwords |
 | `users.mjs` | The users and their access. Change it to add a user or a role |
 
-`setup.mjs` keeps users that exist, with their passwords, and adds the roles in Keycloak that they lack. It removes none that you added there. It puts the permission sets of the demo users back as they are in `users.mjs`. A `catalog-administrator` that already exists only gets the roles that open the interfaces.
+`setup.mjs` keeps users that exist, with their passwords, and adds the roles in Keycloak that they lack. It removes none that you added there. It puts the permission sets of the demo users back as they are in `users.mjs`. A `catalog-administrator` that already exists only gets the roles that open the interfaces. If it has a role of your own that can change orders, change that permission set to `Read` yourself.
 
 Every user has a role in every component, with an empty permission set where the table says "–". Such a role allows nothing. Without it, the user's token would not be meant for that component, and an interface that covers several components would report an error for it instead of leaving it out.
 

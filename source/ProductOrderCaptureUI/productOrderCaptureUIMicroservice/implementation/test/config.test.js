@@ -18,7 +18,7 @@ test.each(apis.map((api) => [api.key, api]))('%s has a form for everything that 
       expect(fieldsOf(spec, schema).length, `${method} ${type}`).toBeGreaterThan(0);
     }
     const known = Object.keys(resolve(spec, { $ref: `#/${definition}` }).schema.properties);
-    expect([titleField || 'name', ...columns, ...Object.keys(attributes || {})].filter((name) => !known.includes(name)), type).toEqual([]);
+    expect([titleField || 'name', ...columns, ...Object.keys(attributes || {})].filter((name) => !known.includes(name) && !(name === 'customer' && known.includes('relatedParty'))), type).toEqual([]);
   }
 });
 

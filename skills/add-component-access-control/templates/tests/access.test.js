@@ -7,6 +7,8 @@
 // For each resource: its type, its collection path, and bodies that the API accepts for create
 // and patch. The owner of a root resource is added here. Set "delete" to false if there is none.
 //
+// Set "ownerFromCaller" to true if the API sets the owner itself, from the organization of the caller.
+//
 // "links" gives, for each attribute in the "references" of ownership.js, a value with "$id" where
 // the id of the other resource goes. Both resources must be root ones.
 //
@@ -248,7 +250,8 @@ for (const service of config.services) {
       }
       if (isRoot(service, type)) {
         assert.equal((await call('POST', url, { roles: ['a-editor'], body: bodyFor(service, resource, 'b') })).status, 403, 'owned by another');
-        assert.equal((await call('POST', url, { roles: ['a-editor'], body: resource.create })).status, 403, 'without an owner');
+        const unowned = await call('POST', url, { roles: ['a-editor'], body: resource.create });
+        assert.equal(unowned.status, resource.ownerFromCaller ? 201 : 403, 'without an owner');
         if (resource.patch) {
           assert.equal((await call('PATCH', `${url}/${made.a}`, { roles: ['a-editor'], body: { ...resource.patch, relatedParty: ownedBy(service, 'b') } })).status, 403, 'given away');
         }
