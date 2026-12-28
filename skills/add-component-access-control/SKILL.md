@@ -126,8 +126,8 @@ Propose the roles, and have the user confirm who gets which. A usual set is an a
 a viewer and an editor per organization. Only the chart's `administratorRole` can change permission
 sets, because whoever can change them can give any role any access.
 
-`source/ServiceCatalogManagement/tests/keycloak.mjs`, `tests/AccessControl/` and
-`tests/VodafoneAndPartner/accounts.mjs` create permission sets, users and passwords, and check a running
+`source/DemoUsers/`, `source/ServiceCatalogManagement/tests/keycloak.mjs` and its
+`tests/AccessControl/` create permission sets, users and passwords, and check a running
 component. Adapt their data. Never commit a password, or print one.
 
 ### 6. Turn it on, in this order

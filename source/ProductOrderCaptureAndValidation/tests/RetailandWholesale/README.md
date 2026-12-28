@@ -2,13 +2,13 @@
 
 This folder contains Postman collections for loading and cleaning up sample test data in a **Product Ordering Management v4** (`po1`) component instance.
 
-The test data models a Vodafone RedBrand scenario with four customer product orders and a RedBrand `PermissionSpecificationSet`.
+The test data has four orders of Vodafone's RedBrand customers, two wholesale orders of Example MVNO Ltd, and a RedBrand `PermissionSpecificationSet`.
 
 ## Collections
 
 | File | Purpose |
 |------|---------|
-| `RetailandWholesale.postman_collection.json` | Creates 4 product orders and the RedBrand PermissionSpecificationSet |
+| `RetailandWholesale.postman_collection.json` | Creates 6 product orders and the RedBrand PermissionSpecificationSet |
 | `RetailandWholesale_Cleanup.postman_collection.json` | Deletes **every** product order in the component, and the RedBrand PermissionSpecificationSet |
 
 ## Data Created
@@ -24,12 +24,15 @@ The test data models a Vodafone RedBrand scenario with four customer product ord
 | Home Broadband + Mobile Bundle | Home Broadband + Mobile Bundle (×1) | Both parts start together, mobile backup on |
 | | Fibre 100 Broadband (×1) | Installation address and date |
 | | Unlimited Lite SIM Only 12-month (×1) | eSIM, keeps their phone number |
+| MVNO Data and Voice Access | MVNO Data Access - Standard (×1) | 5 TB pooled data on 4G and 5G, charged above that |
+| | MVNO Voice Access - National (×1) | Voice over LTE and Wi-Fi calling, 1000 calls at a time |
+| MVNO IoT Connectivity Pack | MVNO IoT Connectivity Pack (×500) | LTE-M, 10 MB each, eSIM with several networks |
 
 The choices are in the `product.productCharacteristic` of each order item. Their names and values come from the [product specifications](../../../ProductCatalog/tests/RetailandWholesale/README.md#product-specifications), including the values that the offering fixes, such as the speed. The component does not check them against the specification. `itemTerm` is the contract length.
 
 The bundle is one order item, and each of its parts is another. The item of the bundle refers to its parts in `productOrderItemRelationship`, with the type `bundles`. The parts are not nested inside it, because the component creates products only for the items at the top level of an order.
 
-Every order is owned by `Vodafone` (`relatedParty.id` = `vodafone`), like the RedBrand catalog that its offerings come from. The component creates a product with the same owner and characteristics in the Product Inventory for each order item.
+Every order has the owner of the catalog that its offerings come from: `Vodafone` (`relatedParty.id` = `vodafone`) for RedBrand, and `Example MVNO Ltd` (`example-mvno`) for the two MVNO orders. The component creates a product with the same owner and characteristics in the Product Inventory for each order item.
 
 ### Permission Specification Sets
 

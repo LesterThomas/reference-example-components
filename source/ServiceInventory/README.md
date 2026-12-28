@@ -121,7 +121,7 @@ The Service Inventory API can check every request against the roles in the calle
 cd tests && npm run install:services && npm test
 ```
 
-The [scripts for a running installation](../ProductInventory/tests/AccessControl/README.md) create sample roles, and check both inventories on a Canvas.
+The [demo users](../DemoUsers/README.md) come with a check of a running installation.
 
 ## Building Docker images
 

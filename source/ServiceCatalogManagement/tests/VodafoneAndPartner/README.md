@@ -1,12 +1,11 @@
 # Vodafone and Partner Test Data — Service Catalog Management
 
-Sample data for a **Service Catalog Management** component, and accounts to look at it with.
+Sample data for a **Service Catalog Management** component, to look at with the [demo users](../../../DemoUsers/README.md).
 
 | File | Purpose |
 |------|---------|
 | `VodafoneAndPartner.postman_collection.json` | Creates both catalogs with their categories, candidates, specifications and service levels |
 | `VodafoneAndPartner_Cleanup.postman_collection.json` | Deletes that data, matched by name, and leaves everything else |
-| `accounts.mjs` | Creates an administrator, two Vodafone accounts and a partner account for the user interface |
 
 ## Data created
 
@@ -131,37 +130,4 @@ That test data also has the cases that these catalogs do not: a specification th
 
 ## Accounts for the user interface
 
-`accounts.mjs` sets up Keycloak for the [Service Catalog UI](../../../ServiceCatalogUI/README.md#sign-in). It creates the client that the interface signs in with, and these users. Each has a role with a permission set of the same name.
-
-| User | Role | Can |
-|---|---|---|
-| `catalog-administrator` | `catalog-administrator` and the chart's `administratorRole` | See and change everything, including the permission sets |
-| `vodafone-administrator` | `vodafone-administrator` | See and change the Vodafone catalog and what is in it, and create catalogs for Vodafone. Not permission sets |
-| `vodafone-user` | `vodafone-viewer` | See the Vodafone catalog and what is in it |
-| `partner-user` | `partner-viewer` | See the partner catalog and what is in it |
-
-To create a catalog as `vodafone-administrator`, name its owner under **Related parties**: id `vodafone`, role `Owner`, referred type `Organization`. The component refuses it otherwise.
-
-It needs Node.js 22 or later, and a component installed with `security.authorization.mode=enforce`:
-
-```bash
-export KEYCLOAK_ADMIN_PASSWORD=...
-export NODE_TLS_REJECT_UNAUTHORIZED=0   # only for a self-signed certificate, such as on localhost
-KEYCLOAK_URL=http://localhost:8083/auth PASSWORD_FILE=~/catalog-accounts.txt node accounts.mjs
-```
-
-| Setting | Default | Meaning |
-|---|---|---|
-| `PASSWORD_FILE` | required | File that the generated passwords are added to. Keep it outside the repository |
-| `KEYCLOAK_URL` | required | Keycloak's address, including `/auth` if it has that path. The tokens must be issued for the component's `security.authorization.issuer` |
-| `KEYCLOAK_ADMIN_PASSWORD` | required | Password of the user in `KEYCLOAK_ADMIN` (`admin`) |
-| `KEYCLOAK_REALM` | `odari` | Realm |
-| `COMPONENT_NAME` | `r1-servicecatalogmanagement` | `<release>-servicecatalogmanagement` |
-| `BASE_URL` | `https://localhost` | Gateway address. `ROLES_URL` replaces the whole TMF672 address |
-| `AUTHORIZATION_CLIENT_ID` | the component's name | Keycloak client that holds the component's roles |
-| `ADMINISTRATOR_ROLE` | `permissionsAdministrator` | The chart's `security.authorization.administratorRole` |
-| `UI_URL` | `http://localhost:8080` | Where browsers reach the interface |
-| `UI_COMPONENT_NAME`, `UI_ROLE` | none, `catalogUIUser` | The interface's own component, such as `catalog-ui-servicecatalogui`. Every account gets this role on it, which it needs to open the interface |
-| `UI_CLIENT_ID`, `UI_CLIENT_SECRET` | `service-catalog-ui`, none | The interface's client. With a secret it is confidential |
-
-Running it again adds what is missing and leaves existing users and passwords as they are. It changes an existing permission set only if that has no permissions on service levels with an `organizationId`, which versions of this script before chart 1.0.12 did not write, and then only adds those. It updates the interface's client to the settings given. To remove an account, delete the user in Keycloak and the permission set in the interface.
+The [demo users](../../../DemoUsers/README.md) match this data. `vodafone-service-designer` and `partner-service-manager` each change the catalog of their own organization, and `catalog-administrator` can load this data. The same script can create the client that the [Service Catalog UI](../../../ServiceCatalogUI/README.md#sign-in) signs in with.

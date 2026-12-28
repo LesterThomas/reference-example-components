@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "ServiceCatalog - Token Tests",
-    "description": "Gets tokens from Keycloak and checks how the Service Catalog (TMF633), Service Quality Management (TMF657) and permission (TMF672) APIs process them. Needs the Vodafone and partner sample data and accounts, and the environment in this folder with the four passwords filled in. Run it in order.",
+    "description": "Gets tokens from Keycloak and checks how the Service Catalog (TMF633), Service Quality Management (TMF657) and permission (TMF672) APIs process them. Needs the Vodafone and partner sample data, the demo users, and the environment in this folder with the four passwords filled in. Run it in order.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -97,6 +97,11 @@
     },
     {
       "key": "testObjectiveId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "partnerTestObjectiveId",
       "value": "",
       "type": "string"
     }
@@ -384,7 +389,7 @@
           }
         },
         {
-          "name": "Token for vodafone-user",
+          "name": "Token for vodafone-product-manager",
           "event": [
             {
               "listen": "prerequest",
@@ -406,14 +411,14 @@
                   "",
                   "const buffer = require('buffer');",
                   "const claims = JSON.parse(buffer.Buffer.from(token.split('.')[1], 'base64').toString());",
-                  "console.log('vodafone-user', claims);",
+                  "console.log('vodafone-product-manager', claims);",
                   "",
                   "const component = pm.environment.get('componentName');",
                   "pm.test('The issuer is the address that the component trusts', () =>",
                   "    pm.expect(claims.iss).to.equal(pm.variables.replaceIn('{{keycloakUrl}}/realms/{{realm}}')));",
                   "pm.test('The token is meant for the component', () => pm.expect([].concat(claims.aud)).to.include(component));",
-                  "pm.test('The token has the role vodafone-viewer', () =>",
-                  "    pm.expect(claims.resource_access[component].roles).to.include.members(['vodafone-viewer']));",
+                  "pm.test('The token has the role vodafone-product-manager', () =>",
+                  "    pm.expect(claims.resource_access[component].roles).to.include.members(['vodafone-product-manager']));",
                   "",
                   "const encode = value => buffer.Buffer.from(JSON.stringify(value)).toString('base64').replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');",
                   "const [header, , signature] = token.split('.');",
@@ -461,7 +466,7 @@
                 },
                 {
                   "key": "username",
-                  "value": "vodafone-user",
+                  "value": "vodafone-product-manager",
                   "type": "text"
                 },
                 {
@@ -479,7 +484,7 @@
           }
         },
         {
-          "name": "Token for partner-user",
+          "name": "Token for partner-service-manager",
           "event": [
             {
               "listen": "prerequest",
@@ -501,14 +506,14 @@
                   "",
                   "const buffer = require('buffer');",
                   "const claims = JSON.parse(buffer.Buffer.from(token.split('.')[1], 'base64').toString());",
-                  "console.log('partner-user', claims);",
+                  "console.log('partner-service-manager', claims);",
                   "",
                   "const component = pm.environment.get('componentName');",
                   "pm.test('The issuer is the address that the component trusts', () =>",
                   "    pm.expect(claims.iss).to.equal(pm.variables.replaceIn('{{keycloakUrl}}/realms/{{realm}}')));",
                   "pm.test('The token is meant for the component', () => pm.expect([].concat(claims.aud)).to.include(component));",
-                  "pm.test('The token has the role partner-viewer', () =>",
-                  "    pm.expect(claims.resource_access[component].roles).to.include.members(['partner-viewer']));"
+                  "pm.test('The token has the role partner-service-manager', () =>",
+                  "    pm.expect(claims.resource_access[component].roles).to.include.members(['partner-service-manager']));"
                 ]
               }
             }
@@ -547,7 +552,7 @@
                 },
                 {
                   "key": "username",
-                  "value": "partner-user",
+                  "value": "partner-service-manager",
                   "type": "text"
                 },
                 {
@@ -715,7 +720,7 @@
                 }
               ]
             },
-            "description": "vodafone-user's token, changed to claim the administrator's roles. The signature no longer matches."
+            "description": "vodafone-product-manager's token, changed to claim the administrator's roles. The signature no longer matches."
           }
         },
         {
@@ -941,7 +946,7 @@
                 }
               ]
             },
-            "description": "vodafone-user's token, changed to claim the administrator's roles. The signature no longer matches."
+            "description": "vodafone-product-manager's token, changed to claim the administrator's roles. The signature no longer matches."
           }
         },
         {
@@ -1167,7 +1172,7 @@
                 }
               ]
             },
-            "description": "vodafone-user's token, changed to claim the administrator's roles. The signature no longer matches."
+            "description": "vodafone-product-manager's token, changed to claim the administrator's roles. The signature no longer matches."
           }
         },
         {
@@ -1827,7 +1832,7 @@
       ]
     },
     {
-      "name": "6. Catalog API as vodafone-user",
+      "name": "6. Catalog API as vodafone-product-manager",
       "description": "Sees only what belongs to Vodafone, and changes nothing.",
       "item": [
         {
@@ -2198,7 +2203,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"description\": \"Changed by vodafone-user\"\n}",
+              "raw": "{\n  \"description\": \"Changed by vodafone-product-manager\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2248,8 +2253,8 @@
       ]
     },
     {
-      "name": "7. Catalog API as partner-user",
-      "description": "Sees only what belongs to Partner, and changes nothing.",
+      "name": "7. Catalog API as partner-service-manager",
+      "description": "Sees only what belongs to Partner. May change that, and nothing of Vodafone.",
       "item": [
         {
           "name": "Entry point",
@@ -2262,7 +2267,7 @@
                   "pm.test('Answers 200', () => pm.response.to.have.status(200));",
                   "const { self, ...links } = pm.response.json()._links;",
                   "pm.test('Offers listServiceCatalog', () => pm.expect(links).to.have.property('listServiceCatalog'));",
-                  "pm.test('Offers only GET operations', () => pm.expect([...new Set(Object.values(links).map(link => link.method))]).to.eql(['GET']));"
+                  "pm.test('Offers createServiceCatalog', () => pm.expect(links).to.have.property('createServiceCatalog'));"
                 ]
               }
             }
@@ -2573,7 +2578,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Refused with 403', () => pm.response.to.have.status(403));"
+                  "pm.test('Answers 404, as if it does not exist', () => pm.response.to.have.status(404));"
                 ]
               }
             }
@@ -2879,7 +2884,7 @@
           }
         },
         {
-          "name": "Entry point as vodafone-user",
+          "name": "Entry point as vodafone-product-manager",
           "event": [
             {
               "listen": "test",
@@ -2919,7 +2924,7 @@
           }
         },
         {
-          "name": "List objectives as vodafone-user",
+          "name": "List objectives as vodafone-product-manager",
           "event": [
             {
               "listen": "test",
@@ -2960,7 +2965,7 @@
           }
         },
         {
-          "name": "List service level specifications as vodafone-user",
+          "name": "List service level specifications as vodafone-product-manager",
           "event": [
             {
               "listen": "test",
@@ -3000,7 +3005,7 @@
           }
         },
         {
-          "name": "Get the Vodafone objective as vodafone-user",
+          "name": "Get the Vodafone objective as vodafone-product-manager",
           "event": [
             {
               "listen": "test",
@@ -3038,7 +3043,7 @@
           }
         },
         {
-          "name": "Get the Partner objective as vodafone-user",
+          "name": "Get the Partner objective as vodafone-product-manager",
           "event": [
             {
               "listen": "test",
@@ -3076,7 +3081,7 @@
           }
         },
         {
-          "name": "Get the test objective as vodafone-user",
+          "name": "Get the test objective as vodafone-product-manager",
           "event": [
             {
               "listen": "test",
@@ -3114,7 +3119,7 @@
           }
         },
         {
-          "name": "Create an objective as vodafone-user",
+          "name": "Create an objective as vodafone-product-manager",
           "event": [
             {
               "listen": "test",
@@ -3165,7 +3170,7 @@
           }
         },
         {
-          "name": "Change the Vodafone objective as vodafone-user",
+          "name": "Change the Vodafone objective as vodafone-product-manager",
           "event": [
             {
               "listen": "test",
@@ -3207,7 +3212,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Changed by vodafone-user\"\n}",
+              "raw": "{\n  \"name\": \"Changed by vodafone-product-manager\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -3217,7 +3222,7 @@
           }
         },
         {
-          "name": "Delete the Vodafone objective as vodafone-user",
+          "name": "Delete the Vodafone objective as vodafone-product-manager",
           "event": [
             {
               "listen": "test",
@@ -3255,7 +3260,7 @@
           }
         },
         {
-          "name": "Entry point as partner-user",
+          "name": "Entry point as partner-service-manager",
           "event": [
             {
               "listen": "test",
@@ -3265,7 +3270,7 @@
                   "pm.test('Answers 200', () => pm.response.to.have.status(200));",
                   "const { self, ...links } = pm.response.json()._links;",
                   "pm.test('Offers listServiceLevelObjective', () => pm.expect(links).to.have.property('listServiceLevelObjective'));",
-                  "pm.test('Offers only GET operations', () => pm.expect([...new Set(Object.values(links).map(link => link.method))]).to.eql(['GET']));"
+                  "pm.test('Offers createServiceLevelObjective', () => pm.expect(links).to.have.property('createServiceLevelObjective'));"
                 ]
               }
             }
@@ -3295,7 +3300,7 @@
           }
         },
         {
-          "name": "List objectives as partner-user",
+          "name": "List objectives as partner-service-manager",
           "event": [
             {
               "listen": "test",
@@ -3336,7 +3341,7 @@
           }
         },
         {
-          "name": "List service level specifications as partner-user",
+          "name": "List service level specifications as partner-service-manager",
           "event": [
             {
               "listen": "test",
@@ -3376,7 +3381,7 @@
           }
         },
         {
-          "name": "Get the Partner objective as partner-user",
+          "name": "Get the Partner objective as partner-service-manager",
           "event": [
             {
               "listen": "test",
@@ -3414,7 +3419,7 @@
           }
         },
         {
-          "name": "Get the Vodafone objective as partner-user",
+          "name": "Get the Vodafone objective as partner-service-manager",
           "event": [
             {
               "listen": "test",
@@ -3452,7 +3457,7 @@
           }
         },
         {
-          "name": "Get the test objective as partner-user",
+          "name": "Get the test objective as partner-service-manager",
           "event": [
             {
               "listen": "test",
@@ -3490,14 +3495,15 @@
           }
         },
         {
-          "name": "Create an objective as partner-user",
+          "name": "Create an objective as partner-service-manager",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Refused with 403', () => pm.response.to.have.status(403));"
+                  "pm.test('Created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('partnerTestObjectiveId', pm.response.json().id);"
                 ]
               }
             }
@@ -3531,7 +3537,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Postman Token Test Refused\",\n  \"conformanceComparator\": \">=\",\n  \"conformanceTarget\": \"99%\",\n  \"serviceLevelObjectiveParameter\": {\n    \"name\": \"Made and deleted by the token tests\"\n  }\n}",
+              "raw": "{\n  \"name\": \"Postman Token Test Partner Objective\",\n  \"conformanceComparator\": \">=\",\n  \"conformanceTarget\": \"99%\",\n  \"serviceLevelObjectiveParameter\": {\n    \"name\": \"Made and deleted by the token tests\"\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -3541,14 +3547,14 @@
           }
         },
         {
-          "name": "Change the Partner objective as partner-user",
+          "name": "Change the Vodafone objective as partner-service-manager",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Refused with 403', () => pm.response.to.have.status(403));"
+                  "pm.test('Answers 404, as if it does not exist', () => pm.response.to.have.status(404));"
                 ]
               }
             }
@@ -3562,13 +3568,13 @@
               }
             ],
             "url": {
-              "raw": "{{qualityUrl}}/serviceLevelObjective/{{partnerObjectiveId}}",
+              "raw": "{{qualityUrl}}/serviceLevelObjective/{{vodafoneObjectiveId}}",
               "host": [
                 "{{qualityUrl}}"
               ],
               "path": [
                 "serviceLevelObjective",
-                "{{partnerObjectiveId}}"
+                "{{vodafoneObjectiveId}}"
               ]
             },
             "auth": {
@@ -3583,7 +3589,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Changed by partner-user\"\n}",
+              "raw": "{\n  \"name\": \"Changed by partner-service-manager\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -3593,14 +3599,14 @@
           }
         },
         {
-          "name": "Delete the Partner objective as partner-user",
+          "name": "Delete the Vodafone objective as partner-service-manager",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Refused with 403', () => pm.response.to.have.status(403));"
+                  "pm.test('Answers 404, as if it does not exist', () => pm.response.to.have.status(404));"
                 ]
               }
             }
@@ -3609,13 +3615,103 @@
             "method": "DELETE",
             "header": [],
             "url": {
-              "raw": "{{qualityUrl}}/serviceLevelObjective/{{partnerObjectiveId}}",
+              "raw": "{{qualityUrl}}/serviceLevelObjective/{{vodafoneObjectiveId}}",
               "host": [
                 "{{qualityUrl}}"
               ],
               "path": [
                 "serviceLevelObjective",
-                "{{partnerObjectiveId}}"
+                "{{vodafoneObjectiveId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{partnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Change its own objective as partner-service-manager",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{qualityUrl}}/serviceLevelObjective/{{partnerTestObjectiveId}}",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                "serviceLevelObjective",
+                "{{partnerTestObjectiveId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{partnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Changed by partner-service-manager\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete its own objective as partner-service-manager",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Deleted', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{qualityUrl}}/serviceLevelObjective/{{partnerTestObjectiveId}}",
+              "host": [
+                "{{qualityUrl}}"
+              ],
+              "path": [
+                "serviceLevelObjective",
+                "{{partnerTestObjectiveId}}"
               ]
             },
             "auth": {
@@ -3766,7 +3862,7 @@
       "description": "Only the administrator can read and change permission sets. The test set gets no users.",
       "item": [
         {
-          "name": "Entry point as vodafone-user",
+          "name": "Entry point as vodafone-product-manager",
           "event": [
             {
               "listen": "test",
@@ -3845,7 +3941,7 @@
           }
         },
         {
-          "name": "List as vodafone-user",
+          "name": "List as vodafone-product-manager",
           "event": [
             {
               "listen": "test",
@@ -3854,7 +3950,7 @@
                 "exec": [
                   "pm.test('Answers 200', () => pm.response.to.have.status(200));",
                   "const names = pm.response.json().map(item => item.name);",
-                  "pm.test('Contains only vodafone-viewer', () => pm.expect(names).to.eql(['vodafone-viewer']));"
+                  "pm.test('Contains only vodafone-product-manager', () => pm.expect(names).to.eql(['vodafone-product-manager']));"
                 ]
               }
             }
@@ -3884,7 +3980,7 @@
           }
         },
         {
-          "name": "List as partner-user",
+          "name": "List as partner-service-manager",
           "event": [
             {
               "listen": "test",
@@ -3893,7 +3989,7 @@
                 "exec": [
                   "pm.test('Answers 200', () => pm.response.to.have.status(200));",
                   "const names = pm.response.json().map(item => item.name);",
-                  "pm.test('Contains only partner-viewer', () => pm.expect(names).to.eql(['partner-viewer']));"
+                  "pm.test('Contains only partner-service-manager', () => pm.expect(names).to.eql(['partner-service-manager']));"
                 ]
               }
             }
@@ -3923,7 +4019,7 @@
           }
         },
         {
-          "name": "Create as vodafone-user",
+          "name": "Create as vodafone-product-manager",
           "event": [
             {
               "listen": "test",
@@ -3984,8 +4080,8 @@
                   "pm.test('Answers 200', () => pm.response.to.have.status(200));",
                   "const names = pm.response.json().map(item => item.name);",
                   "pm.test('Contains catalog-administrator', () => pm.expect(names).to.include('catalog-administrator'));",
-                  "pm.test('Contains vodafone-viewer', () => pm.expect(names).to.include('vodafone-viewer'));",
-                  "pm.test('Contains partner-viewer', () => pm.expect(names).to.include('partner-viewer'));"
+                  "pm.test('Contains vodafone-product-manager', () => pm.expect(names).to.include('vodafone-product-manager'));",
+                  "pm.test('Contains partner-service-manager', () => pm.expect(names).to.include('partner-service-manager'));"
                 ]
               }
             }
@@ -4067,7 +4163,7 @@
           }
         },
         {
-          "name": "Get as vodafone-user",
+          "name": "Get as vodafone-product-manager",
           "event": [
             {
               "listen": "test",
@@ -4105,7 +4201,7 @@
           }
         },
         {
-          "name": "Change as vodafone-user",
+          "name": "Change as vodafone-product-manager",
           "event": [
             {
               "listen": "test",
@@ -4147,7 +4243,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"@type\": \"PermissionSpecificationSet\",\n  \"description\": \"Changed by vodafone-user\"\n}",
+              "raw": "{\n  \"@type\": \"PermissionSpecificationSet\",\n  \"description\": \"Changed by vodafone-product-manager\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -4157,7 +4253,7 @@
           }
         },
         {
-          "name": "Delete as partner-user",
+          "name": "Delete as partner-service-manager",
           "event": [
             {
               "listen": "test",
