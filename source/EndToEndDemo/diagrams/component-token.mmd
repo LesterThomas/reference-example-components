@@ -1,0 +1,21 @@
+sequenceDiagram
+  actor U as vodafone-sales-agent
+  participant UI as Product ordering interface
+  participant PO as Product Order Capture (po1)
+  participant K as Keycloak
+  participant PC as Product Catalog (pc1)
+  participant PI as Product Inventory (pi1)
+  U->>UI: Create product order
+  UI->>PO: POST /productOrder<br/>with the user's token
+  PO->>PO: May this user order for Vodafone?
+  PO->>K: Client ID and secret (client credentials)
+  K-->>PO: A token for po1 itself
+  Note over PO,K: Kept and used again until it expires
+  PO->>PC: GET /productOffering/{id}<br/>with the token of po1
+  PC->>PC: product-order-capture may read
+  PC-->>PO: The offering and its specification
+  PO->>PO: Check the order
+  PO->>PI: POST /product<br/>with the token of po1
+  PI->>PI: product-order-capture may change products
+  PI-->>PO: 201, the product
+  PO-->>UI: 201, the order with a link to the product

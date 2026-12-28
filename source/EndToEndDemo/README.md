@@ -10,31 +10,7 @@ This demo shows how ODA Components control who can see and do what. It uses five
 
 The full demo takes about 30 minutes. [Set it up](#set-up-the-demo) before you start.
 
-```mermaid
-flowchart LR
-  user([User in a browser])
-  postman([Postman])
-  kc[Keycloak]
-  subgraph interfaces [User interfaces]
-    scui[scui<br/>Service Catalog]
-    pcui[pcui<br/>Product Catalog]
-    poui[poui<br/>Product ordering]
-  end
-  subgraph components [Components, which check every token]
-    sc1[sc1<br/>Service Catalog Management]
-    pc1[pc1<br/>Product Catalog Management]
-    po1[po1<br/>Product Order Capture and Validation]
-    pi1[pi1<br/>Product Inventory]
-    si1[si1<br/>Service Inventory]
-  end
-  user -->|signs in| kc
-  user --> interfaces
-  scui -->|user's token| sc1
-  pcui -->|user's token| pc1 & sc1
-  poui -->|user's token| po1 & pc1 & pi1 & sc1 & si1
-  po1 ==>|its own token| pc1 & pi1
-  postman -->|user's token| components
-```
+![The users, the interfaces, the components and Keycloak, and whose token each call has](diagrams/overview.svg)
 
 There is also an Inventory interface (https://ui.localhost/iui-inventoryui/ui/). The demo does not need it, but it shows the products that Part 3 creates.
 
@@ -67,29 +43,7 @@ The interface shows the catalog of Vodafone. The user's name is at the bottom of
 
 What happened (OpenID Connect, authorization code flow with PKCE):
 
-```mermaid
-sequenceDiagram
-  actor U as User
-  participant B as Browser
-  participant UI as Service Catalog interface<br/>(server)
-  participant K as Keycloak
-  participant C as Service Catalog Management
-  U->>B: Sign in
-  B->>UI: GET /auth/login
-  UI-->>B: Redirect to Keycloak
-  B->>K: Sign-in page
-  U->>K: User name and password
-  K-->>B: Redirect with a one-time code
-  B->>UI: GET /auth/callback?code=…
-  UI->>K: Code and client secret
-  K-->>UI: Access token (5 min) and refresh token
-  UI-->>B: Session cookie
-  Note over B,UI: The tokens stay on the server.<br/>The browser only has a cookie
-  B->>UI: Open the catalog
-  UI->>C: GET /serviceCatalog<br/>Authorization: Bearer (access token)
-  C-->>UI: The catalogs that the roles allow
-  UI-->>B: The catalogs
-```
+![The steps of signing in, from the browser through Keycloak to the first API call](diagrams/sign-in.svg)
 
 ### Look at the calls and the token
 
@@ -182,19 +136,7 @@ This is part of the permission set for `vodafone-service-designer`. It says: cha
 
 The component does this for every call, whoever makes it. The interface cannot skip it.
 
-```mermaid
-flowchart TD
-  call[API call] --> token{Is there a token?}
-  token -->|no| e401[401 Unauthorized]
-  token -->|yes| valid{Signed by Keycloak, not expired,<br/>right issuer, meant for this component?}
-  valid -->|no| e401
-  valid -->|yes| roles[Take the roles for this component<br/>from resource_access]
-  roles --> allowed{Does a permission set of these roles<br/>allow this action on this resource?}
-  allowed -->|no| e403[403 Forbidden]
-  allowed -->|yes| scope{For which organizations?}
-  scope -->|a list| filtered[Return only the records<br/>whose owner is one of them]
-  scope -->|one record of another organization| e404[404 Not Found<br/>as if it did not exist]
-```
+![How a component decides whether to answer 401, 403, 404 or with data](diagrams/access-decision.svg)
 
 ### See it as another organization
 
@@ -265,18 +207,7 @@ The designer gets every operation:
 
 Operations gets only `listServiceCatalog` and `retrieveServiceCatalog`. Without a token there is only `self`. (The examples leave out the descriptions and the other resources.)
 
-```mermaid
-sequenceDiagram
-  participant UI as Interface, or Postman
-  participant C as Service Catalog Management
-  UI->>C: GET / with the token of vodafone-operations
-  C->>C: Check the token, and look up its roles
-  C-->>UI: _links: listServiceCatalog, retrieveServiceCatalog
-  Note over UI: No createServiceCatalog,<br/>so no Create button
-  UI->>C: POST /serviceCatalog, sent anyway
-  C->>C: Check again
-  C-->>UI: 403 Access denied
-```
+![The entry point tells the interface what the user may do, and the component checks again](diagrams/entry-point.svg)
 
 **The same list for two organizations.** Send **Catalogs as vodafone-service-designer** and **Catalogs as partner-service-manager**. The requests differ only in the token.
 
@@ -344,30 +275,7 @@ The API log has calls to both components, with the same token.
 
 ![The API log as operations](images/product-catalog-log-operations.png)
 
-```mermaid
-sequenceDiagram
-  actor U as User
-  participant UI as Product Catalog interface
-  participant PC as Product Catalog Management
-  participant SC as Service Catalog Management
-  U->>UI: Open the map
-  par The user's token goes to both
-    UI->>PC: GET / (entry point)
-    PC-->>UI: List and retrieve
-  and
-    UI->>SC: GET / (entry point)
-    alt vodafone-sales-agent
-      SC-->>UI: Nothing but self
-      Note over UI: Leaves out the Service Catalog
-    else vodafone-operations
-      SC-->>UI: List and retrieve
-      UI->>SC: GET /serviceSpecification
-      SC-->>UI: The specifications of Vodafone
-    end
-  end
-  UI->>PC: GET /productSpecification
-  PC-->>UI: The specifications of Vodafone
-```
+![The Product Catalog interface sends the token of the user to two components](diagrams/product-catalog.svg)
 
 Each component decides for itself. The token of the sales agent has a role for both, but in the Service Catalog that role allows nothing:
 
@@ -425,29 +333,7 @@ The sales agent can only view the Product Inventory. In folder 4 of the Postman 
 
 Product Order Capture did, as itself. It has its own account in Keycloak, and gets a token with that.
 
-```mermaid
-sequenceDiagram
-  actor U as vodafone-sales-agent
-  participant UI as Product ordering interface
-  participant PO as Product Order Capture (po1)
-  participant K as Keycloak
-  participant PC as Product Catalog (pc1)
-  participant PI as Product Inventory (pi1)
-  U->>UI: Create product order
-  UI->>PO: POST /productOrder<br/>with the user's token
-  PO->>PO: May this user order for Vodafone?
-  PO->>K: Client ID and secret (client credentials)
-  K-->>PO: A token for po1 itself
-  Note over PO,K: Kept and used again until it expires
-  PO->>PC: GET /productOffering/{id}<br/>with the token of po1
-  PC->>PC: product-order-capture may read
-  PC-->>PO: The offering and its specification
-  PO->>PO: Check the order
-  PO->>PI: POST /product<br/>with the token of po1
-  PI->>PI: product-order-capture may change products
-  PI-->>PO: 201, the product
-  PO-->>UI: 201, the order with a link to the product
-```
+![Product Order Capture gets its own token, and calls the Product Catalog and the Product Inventory with it](diagrams/component-token.svg)
 
 Folder 5 of the Postman collection gets such a token by hand. Compare it with the token of a user:
 
@@ -487,23 +373,7 @@ A role connects each pair of components. It does up to two things: it tells the 
 
 The interfaces have no permissions of their own, so nobody can do more through an interface than with their own token. Product Order Capture covers all organizations, because it works for all of them. It must therefore check each order against the token of the user first, and it does: **Place an order for another organization** in folder 4 gets `403`.
 
-```mermaid
-flowchart LR
-  subgraph canvas [What the Canvas does]
-    id[Identity operator<br/>creates a Keycloak client<br/>for each component]
-    cred[Credentials operator<br/>puts its secret in Kubernetes]
-    dep[Dependency operator<br/>finds the role, and gives po1<br/>the addresses of pc1 and pi1]
-  end
-  subgraph connect [What connect.mjs does]
-    role[Gives the account of po1<br/>the role product-order-capture<br/>on pc1 and pi1]
-    set[Creates the permission sets<br/>for that role]
-  end
-  po1[Product Order Capture<br/>po1]
-  id --> cred --> po1
-  id --> role --> dep --> po1
-  po1 ==>|token with the role| pc1[pc1] & pi1[pi1]
-  set --> pc1 & pi1
-```
+![What the Canvas and connect.mjs do to let Product Order Capture call the others](diagrams/component-roles.svg)
 
 ### See who called
 
@@ -688,3 +558,11 @@ When you finish, send folder **6. Clean up**. It removes the order, the product 
 | `503` from a component | It cannot reach Keycloak for the keys, or cannot read its permission sets. Look at its log |
 | A changed role or permission set has no effect | A permission set takes up to a minute. A role in Keycloak is in the next token, so sign out and in again |
 | The scripts report `fetch failed` | Check `KEYCLOAK_URL` and `BASE_URL`, and set `NODE_TLS_REJECT_UNAUTHORIZED=0` for a self-signed certificate |
+
+## Changing the diagrams
+
+The diagrams are images, made from the Mermaid files next to them in [`diagrams`](diagrams). After changing one, make its image again in that folder:
+
+```bash
+npx -y @mermaid-js/mermaid-cli@11 -c config.json -b white -i overview.mmd -o overview.svg
+```

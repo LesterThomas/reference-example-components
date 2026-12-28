@@ -1,0 +1,15 @@
+flowchart LR
+  subgraph canvas [What the Canvas does]
+    id[Identity operator<br/>creates a Keycloak client<br/>for each component]
+    cred[Credentials operator<br/>puts its secret in Kubernetes]
+    dep[Dependency operator<br/>finds the role, and gives po1<br/>the addresses of pc1 and pi1]
+  end
+  subgraph connect [What connect.mjs does]
+    role[Gives the account of po1<br/>the role product-order-capture<br/>on pc1 and pi1]
+    set[Creates the permission sets<br/>for that role]
+  end
+  po1[Product Order Capture<br/>po1]
+  id --> cred --> po1
+  id --> role --> dep --> po1
+  po1 ==>|token with the role| pc1[pc1] & pi1[pi1]
+  set --> pc1 & pi1
