@@ -378,12 +378,31 @@ The interfaces have no permissions of their own, so nobody can do more through a
 
 ![What the Canvas and connect.mjs do to let Product Order Capture call the others](diagrams/component-roles.svg)
 
+### The two Keycloak clients of an interface
+
+Keycloak has one client for each component, and a second one for each interface. For Product ordering, these are:
+
+| | `poui-productordercaptureui` | `poui-productordercaptureui-ui` |
+|---|---|---|
+| Who creates it | The Identity Config operator, TMFOP003, as for every component | The ExposedUI operator, [TMFOP013](https://github.com/LesterThomas/TMFOP013-User-Interface-Management), as for every `ExposedUI` |
+| What it is for | The identity of the interface as a component. It holds the role that opens the interface, and its service account has the roles in the table above | Signing in |
+| Whose token it gets | The component's own. The interface never asks for one, but [Product Order Capture does](#the-components-own-token) with its client | The user's |
+| Where it can send people after signing in | Nowhere | Only to this interface |
+
+One client could do both jobs. They are separate for these reasons:
+
+- **Each operator looks after its own client.** The ExposedUI operator can correct or delete the client for signing in without touching the identity of the component.
+- **A leaked secret does less.** The interface only has the secret of the second client, which has no service account. Nobody can use it to call other components as this one.
+- **Tokens have separate limits.** **Full scope allowed**, below, is a setting of the whole client. On a shared client, it would limit the tokens of users and those of the component together.
+
+[The README of the ExposedUI operator](https://github.com/LesterThomas/TMFOP013-User-Interface-Management#why-signing-in-has-its-own-keycloak-client) has more about this choice.
+
 ### Which components a token is for
 
 A token for one component is no use for another, so a stolen or misused one does less harm. Two things decide which components are in `aud`:
 
 - **Where the user has a role.** A user has no role in a component that they may not use.
-- **Which roles the application may ask for.** For the client of each interface, such as `poui-productordercaptureui-ui`, `setup.mjs` turns off **Full scope allowed** in Keycloak and lists the roles of the components in the table above.
+- **Which roles the application may ask for.** For the client of each interface, such as `poui-productordercaptureui-ui`, `setup.mjs` turns off **Full scope allowed** in Keycloak and lists the roles of the components in [the table of roles](#the-roles-between-components).
 
 That is a list of roles, so a role that you add later is not in the tokens yet. Run `setup.mjs` again after adding one.
 
