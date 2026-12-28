@@ -106,7 +106,7 @@ Those charts were not ODA Components. To keep an installation as it was, add `co
 
 | Variable Name | Default | Explanation |
 |---|---|---|
-| `image` | `lesterthomas/servicecatalogui:1.11.0` | Docker image |
+| `image` | `lesterthomas/servicecatalogui:1.11.1` | Docker image |
 | `component.enabled` | `true` | Installs it as an ODA Component. The `catalog` values are only used without it |
 | `component.id`, `component.name` | `SOL-ServiceCatalogUI`, `servicecatalogui` | Identity of the solution component |
 | `security.canvasSystemRole` | `canvasRole` | Keycloak role that the Canvas creates for its own use |

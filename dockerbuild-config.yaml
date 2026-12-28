@@ -285,7 +285,7 @@ images:
   # ServiceCatalogUI
   - name: servicecatalogui
     organization: lesterthomas
-    version: 1.11.0
+    version: 1.11.1
     context: source/ServiceCatalogUI
     dockerfile: svcatui-dockerfile
     paths:
@@ -372,7 +372,7 @@ images:
   # InventoryUI
   - name: inventoryui
     organization: lesterthomas
-    version: 1.0.0
+    version: 1.0.1
     context: source/InventoryUI
     dockerfile: inventoryui-dockerfile
     paths:
@@ -383,7 +383,7 @@ images:
   # ProductCatalogUI
   - name: productcatalogui
     organization: lesterthomas
-    version: 1.0.0
+    version: 1.0.1
     context: source/ProductCatalogUI
     dockerfile: productcatalogui-dockerfile
     paths:
@@ -394,7 +394,7 @@ images:
   # ProductOrderCaptureUI
   - name: productordercaptureui
     organization: lesterthomas
-    version: 1.1.1
+    version: 1.1.2
     context: source/ProductOrderCaptureUI
     dockerfile: productordercaptureui-dockerfile
     paths:

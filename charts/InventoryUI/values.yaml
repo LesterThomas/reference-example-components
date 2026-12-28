@@ -1,6 +1,6 @@
 # Default values for inventoryui.
 
-image: lesterthomas/inventoryui:1.0.0
+image: lesterthomas/inventoryui:1.0.1
 
 # The interface is a solution component: an ODA Component that TM Forum has no specification for.
 component:

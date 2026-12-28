@@ -58,3 +58,16 @@ export function connected(links, id) {
   const up = walk((l, at) => (l.to === at ? l.from : undefined));
   return { ids: new Set([...down, ...up]), has: (l) => (down.has(l.from) && down.has(l.to)) || (up.has(l.from) && up.has(l.to)) };
 }
+
+// People recognise these by their id, and no interface has a page for them.
+const KNOWN_BY_ID = /party|organization|individual|account|place/i;
+
+/**
+ * Whether a value refers to a record that has a name. If the person cannot open that record, its name says enough:
+ * the id, address and version are only of use to someone who can.
+ */
+export function isNamedReference(key, value) {
+  if (!value?.id || !value.name || KNOWN_BY_ID.test(`${key} ${value['@referredType'] || ''}`)) return false;
+  if (value.href || value['@referredType']) return true;
+  return Object.keys(value).every((part) => part.startsWith('@') || ['id', 'name', 'version'].includes(part));
+}

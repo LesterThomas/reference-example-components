@@ -80,7 +80,7 @@ Then open http://localhost:8080. The interface builds the addresses of the APIs 
 
 | Variable Name | Default | Explanation |
 |---|---|---|
-| `image` | `lesterthomas/productcatalogui:1.0.0` | Docker image |
+| `image` | `lesterthomas/productcatalogui:1.0.1` | Docker image |
 | `component.enabled` | `true` | Installs it as an ODA Component. The `components` values are only used without it |
 | `component.id`, `component.name` | `SOL-ProductCatalogUI`, `productcatalogui` | Identity of the solution component |
 | `security.canvasSystemRole` | `canvasRole` | Keycloak role that the Canvas creates for its own use |
