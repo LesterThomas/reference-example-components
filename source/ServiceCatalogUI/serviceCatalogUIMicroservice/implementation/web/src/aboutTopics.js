@@ -261,7 +261,10 @@ const TOPICS = [
         'Your browser gets a cookie with a random session ID. Scripts on the page cannot read it.',
       ],
     },
-    after: ['The interface can also require a role before it lets you in. That role opens the interface only, and gives no access to the catalog.'],
+    after: [
+      'The interface can also require a role before it lets you in. That role opens the interface only, and gives no access to the catalog.',
+      'On an ODA Canvas, Keycloak has two clients for this interface. You sign in through the one whose name ends in `-ui`. The other is the interface’s own identity. It holds the role that opens the interface, and connects the interface to the component, but the interface never uses it to call it for you.',
+    ],
   },
   {
     id: 'tokenChecks', group: 'Authentication', title: 'How each call is checked',
