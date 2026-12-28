@@ -129,7 +129,8 @@ export const withUpdateTime = (schema, body) => (schema.required?.includes('last
 function rank(field) {
   const known = ORDER.indexOf(field.name);
   if (known !== -1) return known;
-  return field.required ? ORDER.length : ORDER.length + 1;
+  if (field.required) return ORDER.length;
+  return ORDER.length + (field.name === 'relatedParty' ? 1 : 2); // it says who the owner is
 }
 
 export const isBlank = (value) => value === undefined || value === null || value === ''

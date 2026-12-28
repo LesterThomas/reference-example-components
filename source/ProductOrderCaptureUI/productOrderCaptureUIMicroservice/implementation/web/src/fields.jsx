@@ -1,10 +1,12 @@
 import { useId, useState } from 'react';
 import { AboutLink } from './About.jsx';
 import { attributeTopic } from './aboutTopics.js';
-import { useList } from './api.js';
+import { useList, useLists } from './api.js';
 import { isCharacteristic } from './characteristics.js';
 import { CharacteristicsField } from './CharacteristicsEditor.jsx';
-import { LIFECYCLE, RESOURCES, label, plainName, relationshipTarget, titleOf } from './resources.js';
+import { OrderItems } from './OrderItems.jsx';
+import { ownersOf } from './permissions.js';
+import { LIFECYCLE, LINKABLE, ORDERING, RESOURCES, label, plainName, relationshipTarget, titleOf } from './resources.js';
 import { fieldsOf, formatAny, isBlank, parseAny, prune } from './schema.js';
 
 /** A labelled control. "render" receives the ids that tie the control to its label and messages. */
@@ -41,7 +43,7 @@ function Field({ spec, field, value, onChange, errors, path, self, type, pointsT
   const title = label(field.name);
   const error = errors[path];
   // Nested fields can share a name with an attribute that means something else.
-  const about = path === field.name ? attributeTopic(field.name, spec.api) : undefined;
+  const about = path === field.name ? attributeTopic(field.name, spec.api, field.kind === 'text') : undefined;
 
   if (field.kind === 'object') {
     const inner = (
@@ -58,8 +60,11 @@ function Field({ spec, field, value, onChange, errors, path, self, type, pointsT
       </fieldset>
     );
   }
-  if (field.kind === 'list' && isCharacteristic(plainName(field.item.definitionName))) return <CharacteristicsField {...{ spec, field, title, about, value, onChange, errors, path }} />;
-  if (field.kind === 'list') return <ListField {...{ spec, field, title, about, value, onChange, errors, path, self, type }} />;
+  const characteristic = field.kind === 'list' && plainName(field.item.definitionName);
+  if (isCharacteristic(characteristic)) return <CharacteristicsField field={{ ...field, item: { ...field.item, definitionName: characteristic } }} {...{ spec, title, about, value, onChange, errors, path }} />;
+  const generic = field.kind === 'list' && <ListField {...{ spec, field, title, about, value, onChange, errors, path, self, type }} />;
+  if (ORDERING && characteristic === 'ProductOrderItem' && path === field.name) return <OrderItems {...{ spec, field, title, about, value, onChange, errors, path, editing: Boolean(self) }}>{generic}</OrderItems>;
+  if (generic) return generic;
 
   // A category stores its parent as a plain id, so the schema cannot say what it points to.
   const parent = field.name === 'parentId' && field.kind === 'text' && !field.definitionName && path === 'parentId';
@@ -67,12 +72,12 @@ function Field({ spec, field, value, onChange, errors, path, self, type, pointsT
     <Labelled title={title} required={field.required} help={field.help} error={error} about={about} render={(ids) => (
       parent ? <RefPicker ids={ids} target={type} exclude={self} value={value && { id: value }} onChange={(ref) => onChange(ref?.id || '')} />
         : pointsTo ? <RefPicker ids={ids} target={pointsTo} schema={{ properties: { href: {}, name: {} } }} exclude={self} value={value && { id: value }} onChange={onPick} />
-          : <Control ids={ids} field={field} value={value} onChange={onChange} />
+          : <Control ids={ids} field={field} value={value} onChange={onChange} exclude={path === field.name && field.target === type ? self : undefined} />
     )} />
   );
 }
 
-function Control({ ids, field, value, onChange }) {
+export function Control({ ids, field, value, onChange, exclude }) {
   const text = { ...ids, value: value ?? '', onChange: (e) => onChange(e.target.value) };
   switch (field.kind) {
     case 'longtext': return <textarea rows={3} {...text} />;
@@ -84,7 +89,7 @@ function Control({ ids, field, value, onChange }) {
       <select {...ids} value={value === undefined ? '' : String(value)} onChange={(e) => onChange(e.target.value === '' ? undefined : e.target.value === 'true')}>
         <option value="">Not set</option><option value="true">Yes</option><option value="false">No</option>
       </select>);
-    case 'ref': return <RefPicker ids={ids} target={field.target} schema={field.schema} value={value} onChange={onChange} />;
+    case 'ref': return <RefPicker ids={ids} target={field.target} schema={field.schema} value={value} onChange={onChange} exclude={exclude} />;
     case 'any': return <AnyInput ids={ids} value={value} onChange={onChange} />;
     default: return field.name === 'lifecycleStatus' ? (
       <><input list="lifecycle" {...text} /><datalist id="lifecycle">{LIFECYCLE.map((s) => <option key={s} value={s} />)}</datalist></>
@@ -136,6 +141,15 @@ function RefPicker({ ids, target, schema, value, onChange, exclude, used = [] })
   );
 }
 
+/** Adds the owner in one step. It is one of the organizations that own something else, as roles are limited by its exact id. */
+function OwnerButtons({ items, onAdd }) {
+  const lists = useLists(LINKABLE);
+  if (ownersOf([{ relatedParty: items }]).length) return null;
+  return ownersOf(LINKABLE.flatMap((type) => lists[type].data || [])).slice(0, 5).map(({ id, name }) => (
+    <button type="button" className="quiet" key={id} onClick={() => onAdd({ id, name, role: 'Owner', '@referredType': 'Organization' })}>Make {name} the owner</button>
+  ));
+}
+
 function ListField({ spec, field, title, about, value, onChange, errors, path, self, type }) {
   const items = Array.isArray(value) ? value : [];
   const { item } = field;
@@ -163,6 +177,7 @@ function ListField({ spec, field, title, about, value, onChange, errors, path, s
         </div>
       ))}
       <button type="button" className="quiet" onClick={() => onChange([...items, blank])}>Add {noun}</button>
+      {path === 'relatedParty' && item.schema?.properties?.['@referredType'] && <OwnerButtons items={items} onAdd={(owner) => onChange([...items.filter((entry) => !isBlank(prune(entry))), owner])} />}
     </fieldset>
   );
 }

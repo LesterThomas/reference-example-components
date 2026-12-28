@@ -1,7 +1,7 @@
 {
   "name": "productordercaptureui",
   "version": "1.0.0",
-  "description": "A web interface for viewing, placing and cancelling product orders.",
+  "description": "A web interface for placing product orders, with a view of the product catalog, the service catalog and both inventories.",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",

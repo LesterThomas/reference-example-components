@@ -31,7 +31,7 @@ export function buildLinks(lists, columns) {
     for (const item of lists[type] || []) {
       for (const id of idsIn(item)) {
         if (!columnOf.has(id) || id === item.id) continue;
-        const backwards = columnOf.get(id) < i || (columnOf.get(id) === i && item.parentId === id);
+        const backwards = columnOf.get(id) < i || (columnOf.get(id) === i && (item.parentId || item.parent?.id) === id);
         const [from, to] = backwards ? [id, item.id] : [item.id, id];
         links.set(`${from}|${to}`, { from, to });
       }

@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react';
-import { load, reload, specOf, useList, useSpec } from './api.js';
+import { load, reload, specOf, useList, useLists, useSpec } from './api.js';
 import { SchemaFields } from './fields.jsx';
-import { RESOURCES, label, titleOf } from './resources.js';
+import { newItem, validateItems } from './orderItems.js';
+import { finder } from './OrderItems.jsx';
+import { ORDERING, ORDERING_TYPES, RESOURCES, label, titleOf } from './resources.js';
 import { navigate, paths } from './router.js';
 import { addTypes, bodySchema, buildPatch, fixedFields, prune, validate, withRequired, withUpdateTime } from './schema.js';
 import { Empty, Heading, Loading, Problem } from './ui.jsx';
@@ -34,11 +36,17 @@ function Form({ type, id, spec, original: loaded, onDone }) {
   const createSchema = bodySchema(spec, path, 'POST');
   const updateSchema = bodySchema(spec, path, 'PATCH');
   // Keep comparing with what was on screen when editing began, even if the list refreshes.
-  const [original] = useState(loaded || {});
+  const lists = useLists(ORDERING_TYPES);
+  const ordering = ORDERING && RESOURCES[type].definition === 'ProductOrder' && lists[ORDERING.offering].data?.length > 0;
+  const [original] = useState(loaded || (ORDERING && RESOURCES[type].definition === 'ProductOrder' ? { productOrderItem: [newItem([])] } : {}));
   const [value, setValue] = useState(original);
   const [submitted, setSubmitted] = useState(false);
   const form = useRef(null);
-  const { busy, failure, save } = useSave({ type, id, dirty: value !== original, onDone });
+  const done = (notice) => {
+    if (ordering && ORDERING.product) reload(ORDERING.product); // the order can have added products
+    onDone(notice);
+  };
+  const { busy, failure, save } = useSave({ type, id, dirty: value !== original, onDone: done });
 
   const updateOnly = updateSchema && { ...updateSchema, required: (createSchema || updateSchema).required?.filter((name) => updateSchema.properties?.[name]) };
   const schema = id ? updateOnly : createSchema;
@@ -46,6 +54,9 @@ function Form({ type, id, spec, original: loaded, onDone }) {
 
   const change = id ? buildPatch(spec, schema, original, value) : { patch: prune(value), errors: {} };
   const found = { ...change.errors, ...validate(spec, schema, value, { original }) };
+  if (ordering) {
+    for (const [at, message] of Object.entries(validateItems(value.productOrderItem || [], finder(lists), id && original.productOrderItem))) found[`productOrderItem.${at}`] = message;
+  }
   const errors = submitted ? found : {};
 
   function submit(event) {

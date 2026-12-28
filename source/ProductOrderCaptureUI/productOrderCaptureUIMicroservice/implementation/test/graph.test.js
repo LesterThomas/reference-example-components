@@ -21,6 +21,12 @@ test('tracing follows links both ways but not to siblings', () => {
   expect([...connected(links, 'sub').ids].sort()).toEqual(['cand', 'cat', 'live', 'root', 'spec', 'sub']);
 });
 
+test('a parent can be an id or a reference, and its own list of children gives the same link', () => {
+  const serviceCategory = [{ id: 'root', subCategory: [{ id: 'sub' }] }, { id: 'sub', parent: { id: 'root' } }];
+  expect(buildLinks({ serviceCategory }, COLUMNS)).toEqual([{ from: 'root', to: 'sub' }]);
+  expect(buildLinks({ serviceCategory: [{ id: 'root' }, serviceCategory[1]] }, COLUMNS)).toEqual([{ from: 'root', to: 'sub' }]);
+});
+
 test('a loop in the data does not hang the trace', () => {
   expect(connected([{ from: 'a', to: 'b' }, { from: 'b', to: 'a' }], 'a').ids.size).toBe(2);
 });

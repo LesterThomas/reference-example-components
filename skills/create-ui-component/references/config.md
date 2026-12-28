@@ -50,6 +50,11 @@ The server, the pages, the help page and the tests read it. Changing anything ex
 | `linked` | `false` for resources that nothing refers to, such as jobs. They are then not loaded to find references |
 | `byOrganization` | `false` if permissions on it have no organization limit. Only used with permission sets |
 
+**Product orders.** If the interface has both `ProductOrder` (TMF622, with `POST`) and the `ProductOffering` and
+`ProductSpecification` of a catalog (TMF620, `GET` is enough), the order form lets people choose an offering and then the
+options of its specification. With `Product` (TMF637) they can also choose an existing product to change or end, and with
+`ProductOfferingPrice` they see what an offering costs. Without the catalog, an order item is entered field by field.
+
 ## Presentation
 
 | Field | Meaning |

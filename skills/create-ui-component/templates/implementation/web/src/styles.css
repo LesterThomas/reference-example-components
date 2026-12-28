@@ -122,6 +122,7 @@ pre { overflow: auto; padding: 1rem; background: var(--panel); }
 /* Forms */
 .fields { max-width: 46rem; display: grid; gap: 1.25rem; }
 .field-title { margin-bottom: .25rem; }
+.as-label { font-weight: 550; }
 .field label { font-weight: 550; }
 .help, .required { color: var(--soft-ink); font-size: .875rem; font-weight: 400; }
 .error { color: var(--danger); font-size: .9375rem; }
@@ -134,6 +135,7 @@ details.group > .inline { margin-top: .75rem; }
 .entry { display: flex; align-items: flex-start; gap: .5rem; padding: .625rem 0; }
 .entry + .entry { border-top: 1px solid var(--line); }
 .entry-body { flex: 1; min-width: 0; }
+.entry-body > * + * { margin-top: 1rem; }
 .limit { display: grid; gap: .75rem; justify-items: start; margin-top: .75rem; padding: .75rem; background: #f0f4f8; border-radius: 4px; }
 .limit .field { width: 100%; }
 /* Characteristics, when editing */

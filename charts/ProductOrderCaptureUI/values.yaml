@@ -1,6 +1,6 @@
 # Default values for productordercaptureui.
 
-image: lesterthomas/productordercaptureui:1.0.0
+image: lesterthomas/productordercaptureui:1.1.0
 
 # The interface is a solution component: an ODA Component that TM Forum has no specification for.
 component:
@@ -10,7 +10,7 @@ component:
   id: SOL-ProductOrderCaptureUI
   name: productordercaptureui
   functionalBlock: CoreCommerce
-  publicationDate: 2026-12-27T00:00:00.000Z
+  publicationDate: 2026-12-28T00:00:00.000Z
 
 security:
   # The Keycloak role that the Canvas creates for its own use.
@@ -63,6 +63,46 @@ components:
         service: productorderingapi
         port: 8080
         path: /tmf-api/productOrderingManagement/v4
+  productcatalogmanagement:
+    releaseName: r1
+    name: productcatalogmanagement
+    componentName: ""
+    apis:
+      tmf620v5:
+        url: ""
+        service: prodcatapiv5
+        port: 8080
+        path: /tmf-api/productCatalogManagement/v5
+  productinventory:
+    releaseName: r1
+    name: productinventory
+    componentName: ""
+    apis:
+      tmf637:
+        url: ""
+        service: productinventoryapi
+        port: 8080
+        path: /tmf-api/productInventory/v4
+  servicecatalogmanagement:
+    releaseName: r1
+    name: servicecatalogmanagement
+    componentName: ""
+    apis:
+      tmf633:
+        url: ""
+        service: svcatapi
+        port: 8080
+        path: /tmf-api/serviceCatalogManagement/v4
+  serviceinventory:
+    releaseName: r1
+    name: serviceinventory
+    componentName: ""
+    apis:
+      tmf638:
+        url: ""
+        service: serviceinventoryapi
+        port: 8080
+        path: /tmf-api/serviceInventory/v4
 
 # Sign-in with Keycloak. Without an issuer there is no sign-in. Turn it on together with the
 # access checks of the components that have them (security.authorization.mode=enforce).

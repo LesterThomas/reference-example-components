@@ -6,7 +6,7 @@ import { CHARACTERISTIC_LISTS, valuesKeyOf } from './characteristics.js';
 import { CharacteristicTable, nameText, valueText } from './Characteristics.jsx';
 import { findUses } from './graph.js';
 import { ALL_ORGANIZATIONS, ORGANIZATION_LIMIT, characteristicValues, ownersOf } from './permissions.js';
-import { LINKABLE, RESOURCES, isPermissionSet, label, titleOf } from './resources.js';
+import { LINKABLE, RESOURCES, amountText, hasCharacteristics, isPermissionSet, label, titleOf } from './resources.js';
 import { navigate, paths } from './router.js';
 import { Dialog, Empty, Heading, Loading, Problem, ResourceLink, formatDate, looksLikeDate } from './ui.jsx';
 
@@ -54,7 +54,7 @@ export default function ResourceView({ type, id, onDone }) {
       <dl className="record">
         {keys.map((key) => (
           <div key={key} className={LAST.includes(key) ? 'minor' : undefined}>
-            <dt>{label(key)}<AboutLink topic={attributeTopic(key, api)} /></dt>
+            <dt>{label(key)}<AboutLink topic={attributeTopic(key, api, typeof item[key] === 'string')} /></dt>
             <dd>
               {key === 'permissionSpecification' ? <Permissions list={item[key]} owners={ownersOf(LINKABLE.flatMap((each) => lists[each].data || []))} />
                 : <Value name={key} value={item[key]} find={find} />}
@@ -104,8 +104,10 @@ function Value({ name, value, find }) {
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   if (looksLikeDate(value)) return <time dateTime={value}>{formatDate(value)}</time>;
   if (name === 'parentId' && find(value)) return <ResourceLink {...find(value)} />;
-  if (Array.isArray(value) && Object.hasOwn(CHARACTERISTIC_LISTS, name)) {
-    return <CharacteristicTable list={value} valuesKey={valuesKeyOf(CHARACTERISTIC_LISTS[name])} renderRest={(rest) => <Value value={rest} find={find} />} />;
+  if (amountText(value)) return amountText(value);
+  const characteristics = CHARACTERISTIC_LISTS[name] || (hasCharacteristics(name) && 'CharacteristicSpecification');
+  if (Array.isArray(value) && characteristics) {
+    return <CharacteristicTable list={value} valuesKey={valuesKeyOf(characteristics)} renderRest={(rest) => <Value value={rest} find={find} />} />;
   }
   if (Array.isArray(value) && value.every(isCharacteristicValue)) return <ValueTable list={value} find={find} />;
   if (Array.isArray(value)) {

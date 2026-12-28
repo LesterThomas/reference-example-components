@@ -155,8 +155,9 @@ export const ABOUT = TOPICS.map((topic) => ({
 
 export const topicOf = (id) => ABOUT.find((topic) => topic.id === id);
 
-/** The topic that explains an attribute: one that ui.config.json names, or the resource that it is named after. */
-export function attributeTopic(name, api) {
+/** The topic that explains an attribute: one that ui.config.json names, or the resource that it is named after,
+ * unless it is plain text: the `category` of an order is not a Category of the catalog. */
+export function attributeTopic(name, api, isText) {
   const topic = config.attributeTopics?.[name];
-  return topic || refTarget(`${name[0].toUpperCase()}${name.slice(1)}Ref`, api);
+  return topic || (isText ? undefined : refTarget(`${name[0].toUpperCase()}${name.slice(1)}Ref`, api));
 }

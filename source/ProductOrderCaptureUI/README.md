@@ -1,6 +1,6 @@
 # Product ordering UI Source Code
 
-A web interface for viewing, placing and cancelling product orders. To install it, see the Helm chart at [../../charts/ProductOrderCaptureUI](../../charts/ProductOrderCaptureUI/).
+A web interface for placing product orders, with a view of the product catalog, the service catalog and both inventories. To install it, see the Helm chart at [../../charts/ProductOrderCaptureUI](../../charts/ProductOrderCaptureUI/).
 
 It is a solution component of its own, which only talks to the Open APIs of the components in the table. It stores nothing itself. The `create-ui-component` skill generated it, based on the [Service Catalog UI](../ServiceCatalogUI/).
 
@@ -10,10 +10,21 @@ It is a solution component of its own, which only talks to the Open APIs of the 
 |---|---|---|---|
 | Product Order Capture and Validation | TMF622 | `productOrder` | View, create, edit, delete |
 | Product Order Capture and Validation | TMF622 | `cancelProductOrder` | View, create |
+| Product Catalog | TMF620 | `productCatalog` | View |
+| Product Catalog | TMF620 | `category` | View |
+| Product Catalog | TMF620 | `productOffering` | View |
+| Product Catalog | TMF620 | `productOfferingPrice` | View |
+| Product Catalog | TMF620 | `productSpecification` | View |
+| Product Inventory | TMF637 | `product` | View |
+| Service Catalog Management | TMF633 | `serviceCatalog` | View |
+| Service Catalog Management | TMF633 | `serviceCategory` | View |
+| Service Catalog Management | TMF633 | `serviceCandidate` | View |
+| Service Catalog Management | TMF633 | `serviceSpecification` | View |
+| Service Inventory | TMF638 | `service` | View |
 
 Event subscriptions (`/hub`) are not included.
 
-Each component checks the token of the person when it is installed with `security.authorization.mode=enforce`, and the interface then only shows what their roles allow. Without that setting, everyone who may open the interface can see and change everything.
+Each component checks the token of the person when it is installed with `security.authorization.mode=enforce`, and the interface then only shows what their roles allow. Without that setting, everyone who may open the interface can do everything in the table.
 
 ## How it works
 
@@ -74,7 +85,7 @@ cd productOrderCaptureUIMicroservice/implementation
 npm ci
 npm test
 npm run build
-export UPSTREAMS='{"productordercaptureandvalidation": {"component": "r1-productordercaptureandvalidation", "apis": {"tmf622": "http://localhost:8081/r1-productordercaptureandvalidation/tmf-api/productOrderingManagement/v4"}}}'
+export UPSTREAMS='{"productordercaptureandvalidation": {"component": "r1-productordercaptureandvalidation", "apis": {"tmf622": "http://localhost:8081/r1-productordercaptureandvalidation/tmf-api/productOrderingManagement/v4"}}, "productcatalogmanagement": {"component": "r1-productcatalogmanagement", "apis": {"tmf620v5": "http://localhost:8082/r1-productcatalogmanagement/tmf-api/productCatalogManagement/v5"}}, "productinventory": {"component": "r1-productinventory", "apis": {"tmf637": "http://localhost:8083/r1-productinventory/tmf-api/productInventory/v4"}}, "servicecatalogmanagement": {"component": "r1-servicecatalogmanagement", "apis": {"tmf633": "http://localhost:8084/r1-servicecatalogmanagement/tmf-api/serviceCatalogManagement/v4"}}, "serviceinventory": {"component": "r1-serviceinventory", "apis": {"tmf638": "http://localhost:8085/r1-serviceinventory/tmf-api/serviceInventory/v4"}}}'
 npm start
 ```
 

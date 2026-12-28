@@ -44,6 +44,16 @@ function typeOf(definition, api) {
   return found.find((type) => RESOURCES[type].api === api) || found[0];
 }
 
+/**
+ * The types that an order form needs, if this interface lists product orders and what can be ordered. Without
+ * them, the items of an order are edited like any other list.
+ */
+export const ORDERING = (() => {
+  const [offering, specification, product, price] = ['ProductOffering', 'ProductSpecification', 'Product', 'ProductOfferingPrice'].map((name) => typeOf(name));
+  return offering && specification && typeOf('ProductOrder') ? { offering, specification, product, price } : undefined;
+})();
+export const ORDERING_TYPES = ORDERING ? Object.values(ORDERING).filter(Boolean) : [];
+
 /** For a relationship or bundle entry whose "id" is another listed resource, such as ServiceSpecRelationship or BundledProductOffering. */
 export function relationshipTarget(definitionName, api) {
   const name = plainName(definitionName);
