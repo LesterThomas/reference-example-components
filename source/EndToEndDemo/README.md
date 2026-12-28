@@ -561,7 +561,7 @@ When you finish, send folder **6. Clean up**. It removes the order, the product 
 
 ## Changing the diagrams
 
-The diagrams are images, made from the Mermaid files next to them in [`diagrams`](diagrams). After changing one, make its image again in that folder:
+The diagrams are images, made from the Mermaid files that are with them in [`diagrams`](diagrams). After changing one, make its image again in that folder:
 
 ```bash
 npx -y @mermaid-js/mermaid-cli@11 -c config.json -b white -i overview.mmd -o overview.svg
