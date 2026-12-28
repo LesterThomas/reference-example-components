@@ -109,8 +109,9 @@ export const users = [
 ];
 
 // Which components call which others, with the role that lets them. An interface sends the token of the person
-// who is signed in, so its own role allows nothing, and only connects the two. Product Order Capture calls
-// the others as itself, so its role has a permission set there.
+// who is signed in, so its own role allows nothing, and only connects the two. Product Order Capture adds
+// products as itself, so its role has a permission set there. It reads the catalog with the token of the person
+// too, and as itself only when it does not check tokens.
 export const connections = [
   { kind: 'servicecatalogui', username: 'service-catalog-ui', to: ['servicecatalogmanagement'] },
   { kind: 'productcatalogui', username: 'product-catalog-ui', to: ['productcatalogmanagement', 'servicecatalogmanagement'] },

@@ -41,28 +41,40 @@ const {TError, TErrorEnum, sendError} = require('../utils/errorUtils');
 const MongoClient = require('mongodb').MongoClient;
 const assert = require('assert');
 
+/** The order items, with the ones nested inside them. */
+const allItems = items => (items || []).flatMap(item => [item, ...allItems(item.productOrderItem)]);
+
 /**
- * Checks that the product offerings of the order exist in the Product Catalog, and completes the
- * references with their name and href.
- * This component asks with its own Keycloak client, and not as the caller.
+ * Checks that the caller can retrieve the product offerings of the order from the Product Catalog, and
+ * completes the references with their name and href. The catalog decides what the caller may see, so
+ * this asks with the caller's token. If access is not checked here, the caller is not known, and this
+ * component asks as itself.
+ * @param {Array} known - the items that the order already has. Their offerings are not checked again.
  */
-async function checkOfferings(orderItems) {
+async function checkOfferings(req, orderItems, known) {
+  const callerAuthorization = req.access ? req.headers.authorization : undefined;
+  const offeringIds = items => items.filter(item => item.productOffering).map(item => item.productOffering.id);
+  const items = allItems(orderItems);
+  const knownIds = offeringIds(allItems(known));
   const invalidOfferings = [];
-  for (const item of orderItems) {
-    if (!item.productOffering || !item.productOffering.id) continue;
-    const offeringId = item.productOffering.id;
-    console.log('createProductOrder :: validating productOffering ' + offeringId + ' against Product Catalog');
-    const offering = await retrieveFromDownstreamAPI('downstreamproductcatalog', 'productOffering', offeringId);
+  for (const offeringId of new Set(offeringIds(items))) {
+    if (knownIds.includes(offeringId)) continue;
+    console.log('checkOfferings :: validating productOffering ' + offeringId + ' against Product Catalog');
+    const offering = await retrieveFromDownstreamAPI('downstreamproductcatalog', 'productOffering', offeringId, callerAuthorization);
     if (!offering) {
       invalidOfferings.push(offeringId);
-    } else {
-      if (offering.href) item.productOffering.href = offering.href;
-      if (offering.name) item.productOffering.name = offering.name;
+      continue;
+    }
+    for (const { productOffering } of items) {
+      if (!productOffering || productOffering.id !== offeringId) continue;
+      if (offering.href) productOffering.href = offering.href;
+      if (offering.name) productOffering.name = offering.name;
     }
   }
   if (invalidOfferings.length > 0) {
+    // The same answer for both, so that it does not tell whether a hidden offering exists
     throw new TError(TErrorEnum.UNPROCESSABLE_ENTITY,
-      'The following product offering(s) were not found in the Product Catalog: ' + invalidOfferings.join(', '));
+      'The following product offering(s) were not found in the Product Catalog, or you do not have access to them: ' + invalidOfferings.join(', '));
   }
 }
 
@@ -109,7 +121,7 @@ async function createProducts(order) {
 exports.createProductOrder = async function(req, res, next) {
   /**
    * Creates a ProductOrder
-   * Validates that all referenced product offerings exist in the Product Catalog,
+   * Validates that the caller can retrieve all referenced product offerings from the Product Catalog,
    * then creates corresponding products in the Product Inventory.
    *
    * productOrder ProductOrder_Create The ProductOrder to be created
@@ -126,12 +138,12 @@ exports.createProductOrder = async function(req, res, next) {
     order = await processCommonAttributes(req, resourceType, order);
     order = await processAssignmentRules('createProductOrder', order);
 
-    // Before any call to another component, which would act for this one and not for the caller
+    // Before any call to another component. The one to the inventory acts for this component and not for the caller
     const db = await mongoUtils.connect();
     const relatedParty = orderOwner.forNewOrder(req, order.relatedParty);
     if (relatedParty) order.relatedParty = relatedParty;
     order = await authorization.checkPayload(req, db, resourceType, order);
-    await checkOfferings(order.productOrderItem || []);
+    await checkOfferings(req, order.productOrderItem);
 
     order.state = 'acknowledged';
     order.orderDate = new Date().toISOString();
@@ -173,13 +185,16 @@ exports.patchProductOrder = async function(req, res, next) {
   try {
     // A change replaces the whole list of related parties, so the owner is put back in it
     const change = await swaggerUtils.getPayload(req);
-    if (change.relatedParty !== undefined) {
+    if (change.relatedParty !== undefined || change.productOrderItem !== undefined) {
       const type = getResponseType(req);
       const db = await mongoUtils.connect();
       const old = await db.collection(type).findOne({ id: swaggerUtils.getResourceId(req) });
       if (old) {
         await authorization.checkStored(req, db, type, old); // says no more about a hidden order than that it is not there
-        change.relatedParty = orderOwner.forChangedOrder(req, change.relatedParty, old);
+        if (change.relatedParty !== undefined) change.relatedParty = orderOwner.forChangedOrder(req, change.relatedParty, old);
+        if (change.productOrderItem !== undefined) {
+          await checkOfferings(req, change.productOrderItem, old.productOrderItem);
+        }
       }
     }
   } catch (error) {

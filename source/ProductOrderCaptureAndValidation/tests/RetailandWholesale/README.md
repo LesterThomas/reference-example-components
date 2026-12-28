@@ -88,11 +88,12 @@ Import and select the environment of the Product Catalog's collections, [`LocalC
 | `administratorUser` | Product Order Capture | `permissionsAdministrator` |
 | | Product Catalog, to load the data | One whose permission set has at least `Read` on `ProductOffering` for all organizations |
 | `salesAgentUser` | Product Order Capture | One whose permission set has `ReadWrite` on `ProductOrder` for `vodafone`, and for no other organization |
-| `mvnoBuyerUser` | Product Order Capture | The same for `example-mvno` |
+| | Product Catalog | One whose permission set has at least `Read` on `ProductOffering` for `vodafone` |
+| `mvnoBuyerUser` | Both | The same for `example-mvno` |
 
 The administrator places no orders, because an order belongs to the organization of the user who places it. The [demo users](../../../EndToEndDemo/USERS.md) have these roles.
 
-The component also reads the catalog itself, as its own Keycloak client, which [needs a role there](../../README.md#role-based-access). Without it, creating an order answers 422 because the offering is not found.
+The component looks up the offerings of an order in the catalog with the token of the user who places it. Without a role there that can read them, creating an order answers 422, or 403 if the token is not meant for the catalog.
 
 ## Running with Postman
 

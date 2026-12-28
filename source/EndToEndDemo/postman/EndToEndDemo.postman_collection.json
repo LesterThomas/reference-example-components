@@ -787,7 +787,7 @@
     },
     {
       "name": "4. Product ordering: one component calls another",
-      "description": "The sales agent places an order. The ordering component then calls the Product Catalog and the Product Inventory with a token of its own.",
+      "description": "The sales agent places an order. The ordering component then looks up the offering in the Product Catalog with the token of the sales agent, and adds the product to the Product Inventory with a token of its own.",
       "item": [
         {
           "name": "Offerings as vodafone-sales-agent",
@@ -900,7 +900,7 @@
                 }
               ]
             },
-            "description": "The request names the customer. The ordering component checks the token of the sales agent, and sets the owner to the organization of that user. Then it reads the offering from the Product Catalog, and adds the product to the Product Inventory, with its own token.",
+            "description": "The request names the customer. The ordering component checks the token of the sales agent, and sets the owner to the organization of that user. Then it reads the offering from the Product Catalog with the same token, so the sales agent can only order what the sales agent can see. It adds the product to the Product Inventory with its own token.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"description\": \"End-to-end demo order\",\n  \"relatedParty\": [\n    {\n      \"id\": \"CUST-1001\",\n      \"name\": \"Priya Shah\",\n      \"role\": \"Customer\",\n      \"@referredType\": \"Individual\"\n    }\n  ],\n  \"productOrderItem\": [\n    {\n      \"id\": \"1\",\n      \"action\": \"add\",\n      \"quantity\": 1,\n      \"productOffering\": {\n        \"id\": \"{{offeringId}}\",\n        \"name\": \"{{offeringName}}\"\n      },\n      \"product\": {\n        \"productCharacteristic\": [\n          {\n            \"name\": \"simType\",\n            \"valueType\": \"string\",\n            \"value\": \"Physical SIM\"\n          },\n          {\n            \"name\": \"internationalRoaming\",\n            \"valueType\": \"boolean\",\n            \"value\": true\n          }\n        ]\n      }\n    }\n  ]\n}",
@@ -1119,7 +1119,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Answers 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Has the offerings of more than one organization', () => pm.expect(pm.response.json().map(({ name }) => name).filter(name => /MVNO|Unlimited/.test(name)).length).to.be.above(1));"
+                  "pm.test('Has the offerings of more than one organization', () => pm.expect(pm.response.json().map(({ name }) => name).filter(name => /MVNO|Unlimited/.test(name)).length).to.be.above(1));",
+                  "pm.collectionVariables.set('hiddenOfferingId', pm.response.json().find(({ name }) => /^MVNO/.test(name)).id);"
                 ]
               }
             }
@@ -1137,6 +1138,51 @@
                   "type": "string"
                 }
               ]
+            }
+          }
+        },
+        {
+          "name": "Order an offering of another organization",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Answers 422', () => pm.response.to.have.status(422));",
+                  "pm.test('Does not tell that the offering exists', () => pm.expect(pm.response.text()).to.not.include('MVNO'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/{{productOrder}}/tmf-api/productOrderingManagement/v4/productOrder",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{salesToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "The previous request found an offering of Example MVNO Ltd, which vodafone-sales-agent cannot see. The ordering component looks it up with the token of the sales agent, so the answer is the same as for an offering that does not exist.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"End-to-end demo order\",\n  \"relatedParty\": [\n    {\n      \"id\": \"CUST-1001\",\n      \"name\": \"Priya Shah\",\n      \"role\": \"Customer\",\n      \"@referredType\": \"Individual\"\n    }\n  ],\n  \"productOrderItem\": [\n    {\n      \"id\": \"1\",\n      \"action\": \"add\",\n      \"quantity\": 1,\n      \"productOffering\": {\n        \"id\": \"{{hiddenOfferingId}}\"\n      }\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         },
