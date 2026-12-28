@@ -50,6 +50,10 @@ The Canvas finds an API by the address of its specification. A component that de
 
 People need the role `__ROLE__` on the interface's own Keycloak client, such as `ui-__COMPONENT__`. The Canvas creates the role, and you assign it to people or groups. It only opens the interface. Set `security.userRole` to an empty value to let in everyone who can sign in.
 
+Someone without permission in one of the components can still open the interface. It leaves out what they may not see and says so, and does not show an error. This covers a `403`, and also the `401` that a component answers when someone has no role in it, because Keycloak then leaves it out of their token. An expired token still leads to signing in again.
+
+By default, Keycloak puts all of a person's roles in their token, also those for other components. To limit that, turn off **Full scope allowed** in the client that people sign in with, such as `ui-__COMPONENT__-ui`, and add the roles of the components in the table above and `__ROLE__` to its scope. [The end-to-end demo](../../source/EndToEndDemo/README.md#which-components-a-token-is-for) has a script for it.
+
 The Canvas deletes that client when you uninstall the interface. After installing it again, assign this role and the ones for the dependent APIs once more. An upgrade keeps them.
 
 ## Metrics and traces

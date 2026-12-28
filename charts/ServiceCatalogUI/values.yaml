@@ -1,6 +1,6 @@
 # Default values for servicecatalogui.
 
-image: lesterthomas/servicecatalogui:1.11.1
+image: lesterthomas/servicecatalogui:1.12.0
 
 # The interface is a solution component: an ODA Component that TM Forum has no specification for.
 component:

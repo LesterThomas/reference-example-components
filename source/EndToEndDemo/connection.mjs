@@ -2,7 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import { administer, clientRole, must, only } from '../ServiceCatalogManagement/tests/keycloak.mjs';
-import { COMPONENTS, INTERFACES } from './users.mjs';
+import { COMPONENTS, connections, INTERFACES } from './users.mjs';
 
 export function setting(name, fallback) {
   const value = process.env[name] || fallback;
@@ -118,6 +118,44 @@ export async function storeSets({ sets }, wanted, token) {
     const { description, permissionSpecification } = set;
     if (stored) await must(200, 'PATCH', `${sets}/${stored.id}`, { token, body: { '@type': set['@type'], description, permissionSpecification } });
     else await must(201, 'POST', sets, { token, body: set });
+  }
+}
+
+/**
+ * Removes the permission sets of these names that have no permissions, and their roles. Earlier versions of setup.mjs
+ * made them. A set that someone has given permissions is kept.
+ */
+export async function removeEmptySets(kc, { name, sets }, names, token) {
+  const empty = (await must(200, 'GET', sets, { token })).filter(set => names.includes(set.name) && !set.permissionSpecification?.length);
+  const { id } = await clientOf(kc, name);
+  for (const set of empty) {
+    await must(204, 'DELETE', `${sets}/${set.id}`, { token });
+    // The Canvas removes the role after its set
+    await until(`the Canvas to remove the role ${set.name} of ${name}`, async () => !(await kc('GET', `/clients/${id}/roles`)).some(role => role.name === set.name));
+  }
+  return empty.map(set => set.name);
+}
+
+/**
+ * Limits the tokens that people get from each interface to the components that it calls, and to the interface itself.
+ * By default, Keycloak puts all of a person's roles in every token, so that each one is good for every component.
+ * The limit is a list of roles, so a role that is created later needs this again.
+ */
+export async function limitTokens(kc) {
+  for (const { name, kind } of interfaces) {
+    const [signIn] = await kc('GET', `/clients?clientId=${encodeURIComponent(`${name}-ui`)}`); // the Canvas makes it for the ExposedUI
+    if (!signIn) {
+      console.log(`${name}: the Canvas made no client to sign in with, so its tokens are not limited`);
+      continue;
+    }
+    const { to } = connections.find(connection => connection.kind === kind);
+    const called = components.filter(component => to.includes(component.kind)).map(component => component.name);
+    for (const target of [name, ...called]) {
+      const { id } = await clientOf(kc, target);
+      await kc('POST', `/clients/${signIn.id}/scope-mappings/clients/${id}`, await kc('GET', `/clients/${id}/roles`));
+    }
+    await kc('PUT', `/clients/${signIn.id}`, { ...signIn, fullScopeAllowed: false });
+    console.log(`${name}: its tokens are only for ${called.join(', ')}`);
   }
 }
 

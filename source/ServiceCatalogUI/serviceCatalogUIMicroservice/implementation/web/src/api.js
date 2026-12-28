@@ -8,6 +8,9 @@ export class ApiError extends Error {
     this.method = method;
   }
 
+  /** Whether the person may not do this, which is how the component is meant to work and not a fault. */
+  get noPermission() { return this.status === 403; }
+
   /** What the person can do about it, where there is something useful to say. */
   get advice() {
     if ((this.method === 'PATCH' || this.method === 'DELETE') && [500, 502].includes(this.status)) {

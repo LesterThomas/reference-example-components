@@ -10,8 +10,8 @@ sequenceDiagram
   and
     UI->>SC: GET / (entry point)
     alt vodafone-sales-agent
-      SC-->>UI: Nothing but self
-      Note over UI: Leaves out the Service Catalog
+      SC-->>UI: 401, the token is not for this component
+      Note over UI: No permission there, so it<br/>leaves out the Service Catalog
     else vodafone-operations
       SC-->>UI: List and retrieve
       UI->>SC: GET /serviceSpecification

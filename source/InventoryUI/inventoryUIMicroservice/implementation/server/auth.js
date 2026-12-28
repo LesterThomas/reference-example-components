@@ -20,6 +20,7 @@ const ACCESS_TIMEOUT_MS = 3000;
 const ENDED_MS = 10 * 60 * 1000;
 // The component accepts a token for 5 seconds after it expires. Longer than this means that it does not check.
 const UNCHECKED_AFTER_MS = 10 * 1000;
+const NO_ACCESS = Object.freeze({});
 
 const random = () => crypto.randomBytes(32).toString('base64url');
 const sha256 = (value) => crypto.createHash('sha256').update(value).digest('base64url');
@@ -66,6 +67,12 @@ function claimsOf(token) {
   if (!claims || typeof claims !== 'object') throw new Error('the token has no claims');
   return claims;
 }
+
+/**
+ * Whether a token is meant for a component. Keycloak only names the components where the person has a role, and
+ * a component answers 401 to a token for others. Unlike an expired token, signing in again does not change that.
+ */
+const isFor = (token, component) => [].concat(claimsOf(token).aud ?? []).includes(component);
 
 /**
  * @param {object} model - the components and their APIs, from model.js
@@ -268,7 +275,13 @@ export function createAuth({
     return true;
   }
 
-  /** Reads what the person may do from the component, with their own token, and once more if only that token had expired. */
+  /** Whether a component refused a token because the person has no role there. */
+  const hasNoRole = (status, token, left, component) => status === 401 && left > 0 && !isFor(token, connection.parts[component].component);
+
+  /**
+   * Reads what the person may do from the component, with their own token, and once more if only that token had
+   * expired. It is null when the component does not let them do anything, which is not an error.
+   */
   async function read(session, api, mayRetry = true) {
     const { key, title, component, componentTitle } = api;
     const url = `${connection.parts[component].upstreams[key].replace(/\/+$/, '')}/`;
@@ -290,6 +303,11 @@ export function createAuth({
       callDuration.observe({ api: key, method: 'GET', status }, (Date.now() - call.started) / 1000);
       if (status === 401 || status === 403) refusedCalls.inc({ by: 'component', api: key });
     }
+    if (status === 403 || hasNoRole(status, accessToken, left, component)) {
+      const why = status === 403 ? 'your roles there allow nothing' : 'you have no role there, so your token is not meant for it';
+      session.log.add({ ...call, status, noPermission: true, text: `You don’t have permission to use ${componentTitle}: ${why}. ${sent}` });
+      return null;
+    }
     if (status !== 200) {
       const reason = reasonIn(text).replace(/\.$/, '') || `status ${status}`;
       session.log.add({ ...call, status, rejected: true, text: `${componentTitle} rejected the call for ${what}: ${reason}. ${sent}` });
@@ -307,7 +325,9 @@ export function createAuth({
     if (!api.entryPoint) return allAccess(api.resources);
     const known = session.access[key];
     if (!known || Date.now() > known.expires) {
-      const answer = read(session, api).then(({ _links: links }) => {
+      const answer = read(session, api).then((entryPoint) => {
+        if (!entryPoint) return NO_ACCESS;
+        const { _links: links } = entryPoint;
         if (!links) throw new Error('it is not an entry point');
         return accessInLinks(links, api.resources);
       });
@@ -370,25 +390,29 @@ export function createAuth({
 
     renewAfter,
     accepted,
+    hasNoRole,
 
     accessToApi,
 
     /**
      * What a session may do with every type of resource. A component that does not say, or is not
-     * connected, gives no access, and does not stop the others.
+     * connected, gives no access, and does not stop the others. "noPermission" has the ones that refuse the person.
      */
     async accessOf(session) {
       const access = {};
       const problems = {};
+      const noPermission = [];
       await Promise.all(model.components.filter(({ key }) => !connection.parts[key].problem).map(async ({ key, apis }) => {
         try {
-          Object.assign(access, ...await Promise.all(apis.map((api) => accessToApi(session, api))));
+          const parts = await Promise.all(apis.map((api) => accessToApi(session, api)));
+          Object.assign(access, ...parts);
+          if (parts.every((part) => part === NO_ACCESS)) noPermission.push(key);
         } catch (error) {
           if (error.status !== 503) throw error;
           problems[key] = error.message;
         }
       }));
-      return { access, problems };
+      return { access, problems, noPermission };
     },
   };
 }

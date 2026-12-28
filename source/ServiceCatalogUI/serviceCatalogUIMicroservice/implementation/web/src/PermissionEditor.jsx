@@ -169,7 +169,7 @@ function OrganizationChoice({ title, values, error, onChange }) {
         <div className="sublist">
           <p className="help">An organization is listed when a service catalog names it as a related party with the role Owner and the referred type Organization.</p>
           {status === 'loading' && <p className="help">Loading…</p>}
-          {loadError && <p className="error">The service catalogs could not be loaded: {loadError.message}</p>}
+          {loadError && !loadError.noPermission && <p className="error">The service catalogs could not be loaded: {loadError.message}</p>}
           {status === 'ready' && !rows.length && <p className="help">No service catalog names its owner yet.</p>}
           {rows.map((row) => (
             <label key={row.id}>

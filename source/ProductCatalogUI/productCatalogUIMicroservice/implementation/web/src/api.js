@@ -9,6 +9,9 @@ export class ApiError extends Error {
     this.method = method;
   }
 
+  /** Whether the person may not do this, which is how the component is meant to work and not a fault. */
+  get noPermission() { return this.status === 403; }
+
   /** What the person can do about it, where there is something useful to say. */
   get advice() {
     if (this.status === 401 || this.status === 403) {
@@ -109,7 +112,9 @@ export const useConfig = () => useDocument(CONFIG);
 export function useAccess() {
   useConfig();
   const can = (operation) => (type) => accessTo(type).includes(operation);
-  return { canRead: can('GET'), canCreate: can('POST'), canEdit: can('PATCH'), canDelete: can('DELETE') };
+  const { user, components = [] } = cache.get(CONFIG)?.data || {};
+  const available = (type) => !user?.problems?.[RESOURCES[type].component] && !components.find(({ key }) => key === RESOURCES[type].component)?.problem;
+  return { available, canRead: can('GET'), canCreate: can('POST'), canEdit: can('PATCH'), canDelete: can('DELETE') };
 }
 
 export async function signOut() {
