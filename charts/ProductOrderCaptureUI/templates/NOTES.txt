@@ -4,7 +4,7 @@
   kubectl get components,dependentapis -n {{ .Release.Namespace }} -l oda.tmforum.org/componentName={{ include "productordercaptureui.componentName" . }}
 
 If the Canvas resolves dependencies with Keycloak, give the service account of the client {{ include "productordercaptureui.componentName" . }}
-a role on the client of each component that it should work with: Product Order Capture and Validation.
+a role on the client of each component that it should work with: Product Order Capture and Validation, Product Catalog, Product Inventory, Service Catalog Management and Service Inventory.
 {{- else }}
 Product ordering works with these addresses:
 

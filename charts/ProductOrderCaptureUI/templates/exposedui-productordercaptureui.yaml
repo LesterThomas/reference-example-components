@@ -10,7 +10,7 @@ metadata:
 spec:
   name: productordercaptureui
   title: {{ .Values.exposedUI.title | quote }}
-  description: "A web interface for viewing, placing and cancelling product orders. A solution component, not a TM Forum standard one."
+  description: "A web interface for placing product orders, with a view of the product catalog, the service catalog and both inventories. A solution component, not a TM Forum standard one."
   segment: coreFunction
   implementation: {{ .Release.Name }}-productordercaptureui
   port: {{ .Values.service.port }}

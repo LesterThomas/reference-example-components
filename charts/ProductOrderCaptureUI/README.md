@@ -1,10 +1,10 @@
 # Product ordering UI
 
-A web interface for viewing, placing and cancelling product orders. The source code, and the interface's known limits, are described in [../../source/ProductOrderCaptureUI](../../source/ProductOrderCaptureUI/).
+A web interface for placing product orders, with a view of the product catalog, the service catalog and both inventories. The source code, and the interface's known limits, are described in [../../source/ProductOrderCaptureUI](../../source/ProductOrderCaptureUI/).
 
 It is a **solution component**: an ODA Component that TM Forum has no specification for. It has the id `SOL-ProductOrderCaptureUI` in place of a TMFC number, and follows the same model as the standard components. The Canvas gives it the addresses of its dependent APIs, publishes it on the gateway, collects its [metrics](#metrics-and-traces) and creates the [role](#who-can-use-it) that people need to open it.
 
-Each component checks the token of the person when it is installed with `security.authorization.mode=enforce`, and the interface then only shows what their roles allow. Without that setting, everyone who may open the interface can see and change everything.
+Each component checks the token of the person when it is installed with `security.authorization.mode=enforce`, and the interface then only shows what their roles allow. Without that setting, everyone who may open the interface can do everything in the table.
 
 ## Installation
 
@@ -34,6 +34,10 @@ Then connect the [dependent APIs](#dependent-apis), and open https://localhost/u
 | Name | API | Component |
 |---|---|---|
 | `productorderingmanagement` | TMF622 | Product Order Capture and Validation (TMFC002) |
+| `productcatalogmanagement` | TMF620 | Product Catalog (TMFC001) |
+| `productinventorymanagement` | TMF637 | Product Inventory (TMFC005) |
+| `servicecatalogmanagement` | TMF633 | Service Catalog Management (TMFC006) |
+| `serviceinventorymanagement` | TMF638 | Service Inventory (TMFC008) |
 
 The component stays at `In-Progress-DepApi` until the Canvas has resolved all of them. How that happens depends on the dependency operator of the Canvas:
 
@@ -80,7 +84,7 @@ Then open http://localhost:8080. The interface builds the addresses of the APIs 
 
 | Variable Name | Default | Explanation |
 |---|---|---|
-| `image` | `lesterthomas/productordercaptureui:1.0.0` | Docker image |
+| `image` | `lesterthomas/productordercaptureui:1.1.0` | Docker image |
 | `component.enabled` | `true` | Installs it as an ODA Component. The `components` values are only used without it |
 | `component.id`, `component.name` | `SOL-ProductOrderCaptureUI`, `productordercaptureui` | Identity of the solution component |
 | `security.canvasSystemRole` | `canvasRole` | Keycloak role that the Canvas creates for its own use |
@@ -96,6 +100,18 @@ Then open http://localhost:8080. The interface builds the addresses of the APIs 
 | `components.productordercaptureandvalidation.releaseName` | `r1` | Helm release of Product Order Capture and Validation |
 | `components.productordercaptureandvalidation.componentName` | `<releaseName>-productordercaptureandvalidation` | Name of the component |
 | `components.productordercaptureandvalidation.apis.tmf622.url` | built from the names | Base URL of the TMF622 API |
+| `components.productcatalogmanagement.releaseName` | `r1` | Helm release of Product Catalog |
+| `components.productcatalogmanagement.componentName` | `<releaseName>-productcatalogmanagement` | Name of the component |
+| `components.productcatalogmanagement.apis.tmf620v5.url` | built from the names | Base URL of the TMF620 API |
+| `components.productinventory.releaseName` | `r1` | Helm release of Product Inventory |
+| `components.productinventory.componentName` | `<releaseName>-productinventory` | Name of the component |
+| `components.productinventory.apis.tmf637.url` | built from the names | Base URL of the TMF637 API |
+| `components.servicecatalogmanagement.releaseName` | `r1` | Helm release of Service Catalog Management |
+| `components.servicecatalogmanagement.componentName` | `<releaseName>-servicecatalogmanagement` | Name of the component |
+| `components.servicecatalogmanagement.apis.tmf633.url` | built from the names | Base URL of the TMF633 API |
+| `components.serviceinventory.releaseName` | `r1` | Helm release of Service Inventory |
+| `components.serviceinventory.componentName` | `<releaseName>-serviceinventory` | Name of the component |
+| `components.serviceinventory.apis.tmf638.url` | built from the names | Base URL of the TMF638 API |
 | `signIn.issuer` | empty | Keycloak realm as browsers reach it. Empty means no sign-in |
 | `signIn.internalUrl` | the issuer | Keycloak realm as the pod reaches it |
 | `signIn.publicUrl` | `https://localhost` | Where browsers reach the interface, without `basePath` |

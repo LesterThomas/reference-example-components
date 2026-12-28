@@ -26,7 +26,7 @@ const schema = {
 
 group('fields', () => {
   test('leave out what the server sets and extension fields', () => {
-    expect(fieldsOf(spec, schema).map((f) => f.name)).toEqual(['name', 'url', 'description', 'isBundle', 'value', 'category', 'relatedParty', 'validFor']);
+    expect(fieldsOf(spec, schema).map((f) => f.name)).toEqual(['name', 'url', 'description', 'isBundle', 'relatedParty', 'value', 'category', 'validFor']);
   });
   test('keep required "@" fields and ids inside nested objects', () => {
     expect(fieldsOf(spec, spec.definitions.RelatedParty, { nested: true }).map((f) => f.name)).toEqual(['id', '@referredType']);

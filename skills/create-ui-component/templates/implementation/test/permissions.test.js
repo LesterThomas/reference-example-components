@@ -87,7 +87,8 @@ test('ownersOf lists each owning organization once, and no other related party',
   const party = (id, role, type = 'Organization') => ({ id, name: id.toUpperCase(), role, '@referredType': type });
   expect(ownersOf([
     { relatedParty: [party('b', 'Owner'), party('s', 'Supplier'), party('p', 'Owner', 'Individual')] },
-    { relatedParty: [party('b', 'owner'), party('a', 'Owner')] },
+    { relatedParty: [party('b', 'owner')] },
+    { relatedParty: [{ role: 'Owner', partyOrPartyRole: { id: 'a', name: 'A', '@referredType': 'Organization' } }] }, // v5
     {},
   ])).toEqual([{ id: 'a', name: 'A', count: 1 }, { id: 'b', name: 'B', count: 2 }]);
 });

@@ -63,8 +63,17 @@ export function addTypes(spec, property, value) {
   if (Array.isArray(value)) return value.map((entry) => addTypes(spec, schema.items || {}, entry));
   if (!value || typeof value !== 'object' || !schema.properties) return value;
   const typed = Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, addTypes(spec, schema.properties[key] || {}, entry)]));
-  if (!schema.required?.includes('@type') || typed['@type']) return typed;
-  return { '@type': typeFor(Object.keys(schema.discriminator?.mapping || {}), plainName(name), value), ...typed };
+  if (!schema.required?.includes('@type')) return typed;
+  const base = plainName(name);
+  if (typed['@type'] && !contradicts(typed['@type'], base, value)) return typed;
+  return { ...typed, '@type': typeFor(Object.keys(schema.discriminator?.mapping || {}), base, value) };
+}
+
+const HOLDS = { Integer: Number.isInteger, Number: (value) => typeof value === 'number', String: (value) => typeof value === 'string', Boolean: (value) => typeof value === 'boolean' };
+/** Whether a value was changed to one that its stored type, such as IntegerCharacteristic, cannot hold. */
+function contradicts(type, base, { value }) {
+  const kind = Object.keys(HOLDS).find((each) => type === each + base);
+  return Boolean(kind) && value !== undefined && !HOLDS[kind](value);
 }
 
 function typeFor(choices, base, { value }) {
@@ -96,13 +105,15 @@ const ORDER = ['name', 'url', 'description', 'status', 'state', 'lifecycleStatus
 
 /**
  * The fields of a definition, in display order. "@" fields are for schema extension, so they
- * are left out unless the API requires them, and "@type" is always added by addTypes. Set "nested" for objects inside a resource,
+ * are left out unless the API requires them, and "@type" is always added by addTypes. "@referredType" stays, because it can be all that
+ * says what a reference is to, such as whether an owner is an organization. Set "nested" for objects inside a resource,
  * where the id belongs to the thing being referred to and has to be entered. withUpdateTime adds "lastUpdate".
  */
 export function fieldsOf(spec, schema, { nested = false } = {}) {
   const required = schema.required || [];
   return Object.entries(schema.properties || {})
     .filter(([name]) => (required.includes(name) && name !== '@type' && (nested || name !== 'lastUpdate'))
+      || (nested && name === '@referredType')
       || !(name.startsWith('@') || name === 'href' || (!nested && SERVER_FIELDS.includes(name))))
     .map(([name, property]) => {
       const kind = describe(spec, name, property);
@@ -118,7 +129,8 @@ export const withUpdateTime = (schema, body) => (schema.required?.includes('last
 function rank(field) {
   const known = ORDER.indexOf(field.name);
   if (known !== -1) return known;
-  return field.required ? ORDER.length : ORDER.length + 1;
+  if (field.required) return ORDER.length;
+  return ORDER.length + (field.name === 'relatedParty' ? 1 : 2); // it says who the owner is
 }
 
 export const isBlank = (value) => value === undefined || value === null || value === ''

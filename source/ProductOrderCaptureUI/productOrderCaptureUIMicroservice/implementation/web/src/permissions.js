@@ -33,8 +33,9 @@ export const OWNED = GRID.filter((row) => row.scoped).map((row) => row.type);
 export function ownersOf(items) {
   const owners = new Map();
   for (const item of items) {
-    for (const party of item.relatedParty || []) {
-      if (party.role?.toLowerCase() !== 'owner' || party['@referredType']?.toLowerCase() !== 'organization') continue;
+    for (const related of item.relatedParty || []) {
+      const party = related.partyOrPartyRole || related; // v5 has a reference inside the related party
+      if (related.role?.toLowerCase() !== 'owner' || party['@referredType']?.toLowerCase() !== 'organization') continue;
       const owner = owners.get(party.id) || { id: party.id, name: party.name || party.id, count: 0 };
       owner.count += 1;
       owners.set(party.id, owner);

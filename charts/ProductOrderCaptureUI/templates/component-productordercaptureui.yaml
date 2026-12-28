@@ -14,7 +14,7 @@ spec:
     publicationDate: {{ .Values.component.publicationDate }}
     status: specified
     version: {{ .Chart.AppVersion | quote }}
-    description: "A web interface for viewing, placing and cancelling product orders. A solution component, not a TM Forum standard one."
+    description: "A web interface for placing product orders, with a view of the product catalog, the service catalog and both inventories. A solution component, not a TM Forum standard one."
     maintainers:
     - name: "Lester Thomas"
       email: "lester.thomas@vodafone.com"
@@ -34,6 +34,34 @@ spec:
       required: true
       specification:
       - url: "https://raw.githubusercontent.com/tmforum-apis/TMF622_ProductOrdering/master/TMF622-ProductOrdering-v4.0.0.swagger.json"
+    # Product Catalog
+    - name: productcatalogmanagement
+      id: TMF620
+      apiType: openapi
+      required: true
+      specification:
+      - url: "https://raw.githubusercontent.com/tmforum-apis/TMF620_ProductCatalog/main/TMF620-Product_Catalog_Management-v5.0.0.oas.yaml"
+    # Product Inventory
+    - name: productinventorymanagement
+      id: TMF637
+      apiType: openapi
+      required: true
+      specification:
+      - url: "https://raw.githubusercontent.com/tmforum-apis/TMF637_ProductInventory/master/TMF637-ProductInventory-v4.0.0.swagger.json"
+    # Service Catalog Management
+    - name: servicecatalogmanagement
+      id: TMF633
+      apiType: openapi
+      required: true
+      specification:
+      - url: "https://raw.githubusercontent.com/tmforum-apis/TMF633_ServiceCatalog/main/TMF633_Service_Catalog_Management_API_v4.0.0_swagger.json"
+    # Service Inventory
+    - name: serviceinventorymanagement
+      id: TMF638
+      apiType: openapi
+      required: true
+      specification:
+      - url: "https://tmf-open-api-table-documents.s3.eu-west-1.amazonaws.com/OpenApiTable/TMF638_Service_Inventory/4.0.0/swagger/TMF638_Service_Inventory_Management_API_v4.0.0_swagger.json"
   eventNotification:
     publishedEvents: []
     subscribedEvents: []
