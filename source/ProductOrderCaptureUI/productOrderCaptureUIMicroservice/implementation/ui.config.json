@@ -516,11 +516,10 @@
     }
   ],
   "map": [
-    "serviceSpecification",
-    "productSpecification",
-    "productOffering",
     "productOrder",
-    "product"
+    "productOffering",
+    "productSpecification",
+    "serviceSpecification"
   ],
   "labels": {
     "productOfferingPrice": "Prices",

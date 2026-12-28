@@ -1,6 +1,6 @@
 # Default values for productordercaptureui.
 
-image: lesterthomas/productordercaptureui:1.1.0
+image: lesterthomas/productordercaptureui:1.1.1
 
 # The interface is a solution component: an ODA Component that TM Forum has no specification for.
 component:
