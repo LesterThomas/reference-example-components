@@ -1,8 +1,9 @@
 'use strict';
 
 // The component with different kinds of OpenID Connect provider. For each one it starts the TMF622 API
-// and the real TMF672 API with nothing but settings that differ, and a real MongoDB. One stand-in plays
-// the provider, the Canvas's info service, the Product Catalog, the Product Inventory and a listener.
+// and the real TMF672 API with a real MongoDB. Only the files differ that the Canvas's identity operator
+// writes. One stand-in plays the provider, the Canvas's info service, the Product Catalog, the Product
+// Inventory and a listener.
 
 const { describe, test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
@@ -33,6 +34,7 @@ const GUIDS = {
 
 /**
  * issuer: the "iss" claim. discoveredIssuer: the one in the discovery document, if it differs.
+ * settings: what the identity operator writes. scope: the one of the Product Inventory, in the info service.
  * user: the claims of a person's access token. own: those of a token for the component itself, for a scope.
  * signIn: what the token endpoint refuses. inventory: the audience that the Product Inventory accepts.
  */
@@ -41,11 +43,8 @@ const PROVIDERS = {
     issuer: `https://login.microsoftonline.com/${GUIDS.tenant}/v2.0`,
     clientId: GUIDS.client,
     methods: ['client_secret_post', 'private_key_jwt', 'client_secret_basic'],
-    env: {
-      AUTHORIZATION_AUDIENCE: GUIDS.api, AUTHORIZATION_ROLES_CLAIM: 'roles',
-      COMPONENT_CLIENT_SCOPE: `api://${GUIDS.api}/.default`,
-      COMPONENT_CLIENT_SCOPES: JSON.stringify({ downstreamproductinventory: `api://${GUIDS.inventory}/.default` })
-    },
+    settings: () => ({ client_id: GUIDS.client, audience: GUIDS.api, roles_claim: 'roles', scope: `api://${GUIDS.api}/.default` }),
+    scope: `api://${GUIDS.inventory}/.default`,
     user: roles => ({ aud: GUIDS.api, azp: 'the-interface', ver: '2.0', tid: GUIDS.tenant, scp: 'access_as_user', roles }),
     own: scope => {
       const [, app] = /^api:\/\/([^/]+)\/\.default$/.exec(scope) || [];
@@ -58,17 +57,22 @@ const PROVIDERS = {
     clientId: 'component:client',
     methods: undefined, // the default is client_secret_basic
     header: { typ: 'at+jwt' },
-    env: { AUTHORIZATION_ROLES_CLAIM: 'https://example.com/roles', COMPONENT_CLIENT_SCOPE: 'orders' },
+    settings: () => ({ audience: COMPONENT, roles_claim: 'https://example.com/roles', scope: 'orders' }),
     user: roles => ({ aud: [COMPONENT], client_id: 'the-interface', 'https://example.com/roles': roles }),
     own: scope => ({ aud: scope, client_id: 'component:client', sub: 'component:client' }),
     inventory: 'orders'
   },
+  // Its discovery document can have addresses that do not work in the cluster, so the operator gives them
   'Keycloak, reached at another address in the cluster': {
     issuer: 'http://localhost:8083/auth/realms/odari',
     discoveredIssuer: 'http://keycloak.canvas:8083/auth/realms/odari',
     clientId: COMPONENT,
     methods: ['private_key_jwt', 'client_secret_basic', 'client_secret_post'],
-    env: { AUTHORIZATION_ROLES_CLAIM: 'resource_access.{clientId}.roles' },
+    settings: url => ({
+      issuer: 'http://localhost:8083/auth/realms/odari,http://keycloak.canvas:8083/auth/realms/odari',
+      discovery_url: undefined, jwks_uri: url + '/some/keys', token_endpoint: url + '/some/sign-in',
+      client_id: COMPONENT, audience: COMPONENT, roles_claim: 'resource_access.{clientId}.roles'
+    }),
     user: roles => ({ typ: 'Bearer', aud: [COMPONENT, 'account'], azp: 'the-interface', resource_access: { [COMPONENT]: { roles } } }),
     own: () => ({ typ: 'Bearer', aud: ['inventory', 'account'], azp: COMPONENT, sub: 'a-service-account' }),
     inventory: 'inventory'
@@ -89,7 +93,7 @@ async function until(what, check) {
 for (const [name, provider] of Object.entries(PROVIDERS)) describe(name, () => {
   const database = `openid_test_${process.pid}_${Object.keys(PROVIDERS).indexOf(name)}`;
   const children = [], outputs = [], requests = [], calls = [], events = [];
-  let support, supportUrl, secretDir, keys, mongoClient, orders, sets, available = false;
+  let support, supportUrl, secretDir, identityDir, settings, keys, mongoClient, orders, sets, available = false;
 
   const sign = ({ iss = provider.issuer, sub = 'jane', exp = '5m', ...claims }, key = keys.privateKey) =>
     new jose.SignJWT({ ...claims, iss, sub }).setProtectedHeader({ alg: 'RS256', kid: 'k1', ...provider.header })
@@ -114,8 +118,9 @@ for (const [name, provider] of Object.entries(PROVIDERS)) describe(name, () => {
   }
 
   // The Canvas's info service answers which APIs this component is connected to
-  const connection = (dependencyName, url) => ({ serviceCharacteristic: [
-    { name: 'componentName', value: COMPONENT }, { name: 'dependencyName', value: dependencyName }, { name: 'url', value: url }
+  const connection = (dependencyName, url, scope) => ({ serviceCharacteristic: [
+    { name: 'componentName', value: COMPONENT }, { name: 'dependencyName', value: dependencyName }, { name: 'url', value: url },
+    ...(scope ? [{ name: 'scope', value: scope }] : [])
   ] });
 
   async function answer(req, data) {
@@ -129,7 +134,7 @@ for (const [name, provider] of Object.entries(PROVIDERS)) describe(name, () => {
     if (url === '/some/keys') return [200, { keys: [{ ...await jose.exportJWK(keys.publicKey), kid: 'k1', use: 'sig' }] }]; // Entra ID gives no "alg"
     if (url === '/some/sign-in') return signIn(req, data);
     if (url === '/info/service') {
-      return [200, [connection('downstreamproductcatalog', supportUrl + '/catalog'), connection('downstreamproductinventory', supportUrl + '/inventory')]];
+      return [200, [connection('downstreamproductcatalog', supportUrl + '/catalog'), connection('downstreamproductinventory', supportUrl + '/inventory', provider.scope)]];
     }
     const bearer = (req.headers.authorization || '').replace('Bearer ', '');
     const claims = bearer && jose.decodeJwt(bearer);
@@ -149,9 +154,8 @@ for (const [name, provider] of Object.entries(PROVIDERS)) describe(name, () => {
       env: Object.assign({}, process.env, {
         PORT: String(port), COMPONENT_NAME: COMPONENT, NODE_ENV: 'production', NO_PROXY: '127.0.0.1',
         MONGODB_HOST: mongoHost, MONGODB_PORT: mongoPort, MONGODB_DATABASE: database,
-        AUTHORIZATION_MODE: 'enforce', AUTHORIZATION_ISSUER: provider.issuer, OIDC_DISCOVERY_URL: supportUrl + '/idp/.well-known/openid-configuration',
-        COMPONENT_CLIENT_DIR: secretDir, CANVAS_INFO_HOST_PORT: supportUrl.replace('http://', ''), CANVAS_INFO_BASEPATH: '/info/'
-      }, provider.env, env)
+        AUTHORIZATION_MODE: 'enforce', IDENTITY_DIR: identityDir, COMPONENT_CLIENT_DIR: secretDir, CANVAS_INFO_HOST_PORT: supportUrl.replace('http://', ''), CANVAS_INFO_BASEPATH: '/info/'
+      }, env)
     });
     children.push(child);
     const output = { text: '' };
@@ -184,6 +188,8 @@ for (const [name, provider] of Object.entries(PROVIDERS)) describe(name, () => {
     await new Promise(resolve => support.listen(0, '127.0.0.1', resolve));
     supportUrl = 'http://127.0.0.1:' + support.address().port;
     secretDir = fs.mkdtempSync(path.join(os.tmpdir(), 'component-client-'));
+    identityDir = fs.mkdtempSync(path.join(os.tmpdir(), 'identity-'));
+    settings = { issuer: provider.issuer, discovery_url: supportUrl + '/idp/.well-known/openid-configuration', ...provider.settings(supportUrl) };
     fs.writeFileSync(path.join(secretDir, 'client_id'), provider.clientId);
     fs.writeFileSync(path.join(secretDir, 'client_secret'), SECRET + '\n');
     mongoClient = await load('mongodb').MongoClient.connect(`mongodb://${mongoHost}:${mongoPort}`, { useNewUrlParser: true, useUnifiedTopology: true, serverSelectionTimeoutMS: 5000 });
@@ -196,16 +202,21 @@ for (const [name, provider] of Object.entries(PROVIDERS)) describe(name, () => {
 
   after(async () => {
     children.forEach(child => child.kill());
-    if (secretDir) fs.rmSync(secretDir, { recursive: true });
+    for (const dir of [secretDir, identityDir]) if (dir) fs.rmSync(dir, { recursive: true });
     if (support) { support.closeAllConnections(); support.close(); }
     if (mongoClient) { await mongoClient.db(database).dropDatabase(); await mongoClient.close(); }
   });
 
-  test('requests wait for a provider that is down, and work when it is back', async () => {
-    assert.equal((await call('GET', orders + '/productOrder', await user('seller'))).status, 503);
-    assert.equal((await call('GET', orders + '/productOrder')).status, 401, 'no token at all');
-    available = true;
+  test('tokens are refused until the Canvas has described the provider and the provider answers', async () => {
     const status = async () => (await call('GET', orders + '/productOrder', await user('seller'))).status;
+    assert.equal(await status(), 503);
+    assert.equal((await call('GET', orders + '/productOrder')).status, 401, 'no token at all');
+    for (const [name, value] of Object.entries(settings)) if (value) fs.writeFileSync(path.join(identityDir, name), value);
+    if (settings.discovery_url) {
+      await until('the provider to be tried', async () => (await status()) === 503 && outputs[1].text.includes('could not be read at ' + settings.discovery_url));
+      assert.equal(await status(), 503);
+    }
+    available = true;
     await until('the discovery document to be read again', async () => (await status()) !== 503);
     assert.equal(await status(), 403, 'the role has no permission yet');
   });
@@ -261,7 +272,7 @@ for (const [name, provider] of Object.entries(PROVIDERS)) describe(name, () => {
   });
 
   test('the TMF672 API shows all sets to the component, and not to a person who signed in through its client', async () => {
-    const scope = provider.env.COMPONENT_CLIENT_SCOPE;
+    const { scope } = settings;
     const all = await call('GET', sets, await ownToken(scope));
     assert.equal(all.status, 200, all.text);
     assert.deepEqual(all.body.map(set => set.name), ['seller']);
@@ -274,7 +285,7 @@ for (const [name, provider] of Object.entries(PROVIDERS)) describe(name, () => {
     const used = new Set(requests.map(({ way }) => way));
     assert.deepEqual([...used], [provider.methods ? 'client_secret_post' : 'client_secret_basic']);
     const scopes = new Set(requests.map(({ scope }) => scope));
-    assert.equal(scopes.size, provider.env.COMPONENT_CLIENT_SCOPES ? 2 : 1);
+    assert.equal(scopes.size, provider.scope ? 2 : 1);
     assert.ok(requests.length <= scopes.size * 2, 'both APIs sign in, and neither does so for every call');
     for (const { text } of outputs) {
       assert.ok(!text.includes(SECRET) && !text.includes(encodeURIComponent(SECRET)));

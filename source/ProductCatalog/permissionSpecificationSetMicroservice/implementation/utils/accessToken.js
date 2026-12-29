@@ -32,28 +32,16 @@ function rolesIn(payload, rolesClaim, clientId) {
 }
 
 /**
- * @param {Object} config
- * @param {string[]} config.issuers - accepted values of the "iss" claim. The issuer that the
- *   discovery document names is accepted too
- * @param {string} [config.jwksUrl] - where the issuer publishes its public keys. Without it, the
- *   discovery document says where they are
- * @param {string} config.audience - the value that the "aud" claim must contain
- * @param {string} config.clientId - the value of {clientId} in rolesClaim
- * @param {string} config.rolesClaim - where the token has the roles, see rolesIn
- * @param {Function} [config.isOwnToken] - says whether a valid token belongs to the component
- *   itself, which then needs no audience, because some providers leave a client out of the audience
- *   of its own tokens
+ * The rules for a valid token come from identityProvider.js.
+ * @param {Function} [isOwnToken] - says whether a valid token belongs to the component itself, which
+ *   then needs no audience, because some providers leave a client out of the audience of its own tokens
  */
-function createTokenValidator({ issuers, jwksUrl, audience, clientId, rolesClaim, isOwnToken }) {
-  const keySet = url => ({ url, keys: jose.createRemoteJWKSet(new URL(url)) });
-  let known = jwksUrl && { ...keySet(jwksUrl), issuers };
+function createTokenValidator(isOwnToken) {
+  let known = {};
 
-  async function provider() {
-    if (!known) {
-      const { issuer, jwks_uri: url } = await identityProvider.discover();
-      known = { ...keySet(url), issuers: [...issuers, issuer] };
-    }
-    return known;
+  async function keysAt(url) {
+    if (known.url !== url) known = { url, keys: jose.createRemoteJWKSet(new URL(url)) };
+    return known.keys;
   }
 
   return async function validate(authorization) {
@@ -61,11 +49,11 @@ function createTokenValidator({ issuers, jwksUrl, audience, clientId, rolesClaim
     const match = /^Bearer +([^\s]+)$/i.exec(authorization);
     if (!match) throw new TError(TErrorEnum.INVALID_CREDENTIALS, 'The Authorization header must hold a Bearer token');
 
-    let payload, source;
+    let payload, rules;
     try {
-      source = await provider();
-      ({ payload } = await jose.jwtVerify(match[1], source.keys, {
-        issuer: source.issuers,
+      rules = await identityProvider.tokenRules();
+      ({ payload } = await jose.jwtVerify(match[1], await keysAt(rules.jwksUrl), {
+        issuer: rules.issuers,
         algorithms: ALGORITHMS,
         clockTolerance: CLOCK_TOLERANCE_SECONDS,
         requiredClaims: ['exp', 'sub']
@@ -76,23 +64,23 @@ function createTokenValidator({ issuers, jwksUrl, audience, clientId, rolesClaim
         console.log('accessToken: token refused: ' + error.message);
         throw new TError(TErrorEnum.INVALID_CREDENTIALS, 'The access token is not valid for this component');
       }
-      console.log('accessToken: could not check the token' + (source ? ' with the keys at ' + source.url : '') + ': ' + error.message);
+      console.log('accessToken: could not check the token' + (rules ? ' with the keys at ' + rules.jwksUrl : '') + ': ' + error.message);
       throw new TError(TErrorEnum.SERVICE_UNAVAILABLE, 'The access token could not be checked');
     }
     // Only azp is in OpenID Connect, and client_id in RFC 9068. The others are common
     const client = payload.azp || payload.client_id || payload.appid || payload.cid;
     const isComponent = async () => Boolean(isOwnToken) && isOwnToken(payload, client);
 
-    if (![].concat(payload.aud || []).includes(audience) && !await isComponent()) {
+    if (![].concat(payload.aud || []).includes(rules.audience) && !await isComponent()) {
       console.log('accessToken: token refused: it is for another audience');
       throw new TError(TErrorEnum.INVALID_CREDENTIALS, 'The access token is not valid for this component');
     }
     // An ID token has the same signature, but is not meant for calling APIs. The audience refuses
-    // most of them. Only ID tokens have these hashes, and some providers also set typ
-    if (payload.typ === 'ID' || payload.at_hash || payload.c_hash) {
+    // most of them, and OpenID Connect defines these hashes only for ID tokens
+    if (payload.at_hash || payload.c_hash) {
       throw new TError(TErrorEnum.INVALID_CREDENTIALS, 'An ID token is not an access token');
     }
-    return { subject: payload.sub, client, isComponent, roles: rolesIn(payload, rolesClaim, clientId) };
+    return { subject: payload.sub, client, isComponent, roles: rolesIn(payload, rules.rolesClaim, rules.clientId) };
   };
 }
 

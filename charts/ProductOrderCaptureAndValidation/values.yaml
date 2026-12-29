@@ -46,43 +46,44 @@ security:
   authorization:
     # "off", "log" (record what enforcing would do, and refuse nothing) or "enforce"
     mode: "off"
-    # The "iss" claim of the tokens, for example https://keycloak.example.com/realms/odari, or
-    # https://login.microsoftonline.com/<tenant id>/v2.0. Separate several values with commas
-    issuer: ""
-    # The identity provider's OpenID Connect discovery document, which says where its keys and its
-    # token endpoint are. Set it if the pods reach the provider at another address than the issuer.
-    # The issuer that the document names is accepted too, because other components sign in there.
-    # Defaults to <issuer>/.well-known/openid-configuration
-    discoveryUrl: ""
-    # Where the issuer's public keys are, if it is not the address in the discovery document
-    jwksUrl: ""
-    # The claim that holds the roles of the caller. OpenID Connect does not define one, so this
-    # depends on the provider. Dots lead into nested claims, and {clientId} is the clientId below.
-    # The default is where Keycloak puts the roles of a client. Entra ID uses: roles
-    rolesClaim: "resource_access.{clientId}.roles"
-    # The client whose roles apply, for {clientId} in rolesClaim. Defaults to
-    # <release name>-<component name>, which is the client that the Canvas creates
-    clientId: ""
-    # The value that the "aud" claim must contain. Defaults to clientId.
-    audience: ""
     # The only role that may change the permission sets in the TMF672 API. It can always read them all
     administratorRole: permissionsAdministrator
+    # The rest describes the identity provider. Leave it empty: the Canvas's identity operator writes
+    # these settings to a ConfigMap, and the APIs read them there. A value here overrides the
+    # ConfigMap, for a Canvas that does not write it
+    #
+    # The ConfigMap. Defaults to <release name>-<component name>-identity
+    configMapName: ""
+    # The "iss" claim of the tokens. Separate several values with commas
+    issuer: ""
+    # The provider's OpenID Connect discovery document, as the pods reach it. Defaults to
+    # <issuer>/.well-known/openid-configuration
+    discoveryUrl: ""
+    # Where the public keys are, if it is not the address in the discovery document
+    jwksUrl: ""
+    # The claim that holds the roles of the caller. Dots lead into nested claims, and {clientId} is
+    # the clientId below. Defaults to roles
+    rolesClaim: ""
+    # The component's client. Defaults to <release name>-<component name>
+    clientId: ""
+    # The value that the "aud" claim must contain. Defaults to clientId
+    audience: ""
   # The client that the Canvas creates for this component at the identity provider. The component signs
   # in with it to call other components, which decide what its roles allow
   componentClient:
-    # The identity provider's token endpoint, if it is not the one in the discovery document. Without
-    # this and without authorization.issuer or discoveryUrl, calls to other components have no token
-    tokenUrl: ""
-    # Some providers, such as Entra ID, need a scope that says which API a token is for, such as
-    # api://<application id of the API>/.default. Keycloak needs none.
-    # The scope for this component's own APIs, and for the ones without an entry in scopes
-    scope: ""
-    # The scope for each API that the component calls, by the name of the dependent API, for example
-    #   downstreamproductinventory: api://<application id of the Product Inventory>/.default
-    scopes: {}
     # The Secret with client_id and client_secret, which the Canvas's credentials operator creates.
     # Defaults to <release name>-<component name>-secret
     secretName: ""
+    # The rest overrides what the Canvas says, like the settings above
+    #
+    # The token endpoint, if it is not the one in the discovery document
+    tokenUrl: ""
+    # Some providers need a scope that says which API a token is for. This is the one for this
+    # component's own APIs
+    scope: ""
+    # The scope for each API that the component calls, by the name of the dependent API:
+    # downstreamproductcatalog or downstreamproductinventory
+    scopes: {}
 mongodb:
   port: 27017
   database: tmf

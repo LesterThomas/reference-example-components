@@ -46,7 +46,7 @@ The main API microservice lives in `productOrderingMicroservice/implementation/`
 | `service/NotificationListenersClientSideService.js` | Stub implementations for incoming notification listener endpoints |
 | `utils/downstreamAPI.js` | Extended downstream API client — supports multiple named dependency URLs (parameterised by `dependencyName`) and both GET and POST operations |
 | `utils/componentClient.js` | Signs in as the component's own client at the identity provider, and adds the token to the calls to the inventory. The calls to the catalog have the caller's token when access is checked |
-| `utils/identityProvider.js` | Reads the identity provider's OpenID Connect discovery document |
+| `utils/identityProvider.js` | Reads the identity provider's settings from the ConfigMap that the Canvas provides, and its OpenID Connect discovery document |
 | `utils/authorization.js`, `accessToken.js`, `rolePermissions.js`, `organizationScope.js` | Role-based access, see below |
 | `utils/ownership.js` | Who owns what in this API |
 | `utils/orderOwner.js` | Sets the owner of an order from the caller's role |
@@ -84,7 +84,7 @@ The two downstream dependency names (`downstreamproductcatalog` and `downstreamp
 
 The TMF622 API can check every request against the roles in the caller's token. The files are the ones of the `add-component-access-control` skill. Only `utils/ownership.js` and `utils/orderOwner.js` are specific to this API. The chart's `security.authorization.mode` sets `AUTHORIZATION_MODE`: `off` (the default), `log` or `enforce`. The [chart README](../../charts/ProductOrderCaptureAndValidation/README.md#role-based-access) says how to turn it on and what it does not cover yet.
 
-1. **Token.** The signature, issuer, expiry and audience are checked with the issuer's public keys. The roles are the ones under `resource_access.<client id>.roles`.
+1. **Token.** The signature, issuer, expiry and audience are checked with the issuer's public keys. The Canvas says which claim holds the roles.
 2. **Permissions.** Each role is the `involvementRole` of a TMF672 `PermissionSpecificationSet`. A permission has the `function` `ProductOrder` or `CancelProductOrder`, the `action` `Read` or `ReadWrite`, and a characteristic named `organizationId`, with the ids of the organizations the role covers or `*` for all. Without that limit it grants nothing.
 3. **Organization.** An order belongs to the organization in its `relatedParty` that has the role `Owner` and the `@referredType` `Organization`. A cancellation belongs to the owner of its `productOrder`. Another party that they name, such as the customer, gets no access from that.
 

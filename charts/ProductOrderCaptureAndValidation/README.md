@@ -73,11 +73,10 @@ The TMF622 API and the TMF672 API can check the token of every caller, and limit
 
 ```
 helm upgrade <release name> oda-components/productordercaptureandvalidation -n components \
-  --set security.authorization.mode=enforce \
-  --set security.authorization.issuer=<issuer of the tokens>
+  --set security.authorization.mode=enforce
 ```
 
-It works with any identity provider that supports OpenID Connect and issues its access tokens as JWTs. See [Settings for your identity provider](#settings-for-your-identity-provider).
+It works with any identity provider that supports OpenID Connect and issues its access tokens as JWTs, with the settings that the Canvas provides. See [Settings for your identity provider](#settings-for-your-identity-provider).
 
 1. Give the orders that you have already an owner: a `relatedParty` with the role `Owner` and the `@referredType` `Organization`. Until then, only a role for all organizations sees them. With the checks on, the component sets the owner of each new order itself, from the one organization that the role of the user covers. A role for all organizations can read orders, and cannot place one. A cancellation belongs to the owner of the order that it cancels.
 2. Create a permission set for each role in the component's TMF672 API, limited by `organizationId`. While the mode is not `enforce`, this needs no token. The [source README](../../source/ProductOrderCaptureAndValidation/README.md#role-based-access) has the format and the rules.
@@ -88,25 +87,35 @@ It works with any identity provider that supports OpenID Connect and issues its 
 
 #### Settings for your identity provider
 
-The component reads the provider's keys and token endpoint from its discovery document, at `<issuer>/.well-known/openid-configuration`. The rest differs between providers:
+The component knows only OpenID Connect, and nothing about the product behind it. It gets the provider's details from the Canvas: the identity operator writes a ConfigMap `<release name>-<component name>-identity` when it creates the component's client. The pods read it while they run, so it can come after the component, and a change needs no restart. Until it exists, every request with a token gets a 503.
 
-| Setting, in `security` | Keycloak | Entra ID |
+| Key of the ConfigMap | What it holds | Override in `security` |
 |---|---|---|
-| `authorization.issuer`: the `iss` claim of the tokens | `https://<host>/realms/<realm>`, with the host name that clients use | `https://login.microsoftonline.com/<tenant id>/v2.0` |
-| `authorization.discoveryUrl` | Only if the pods reach Keycloak at another address: `http://<service>:<port>/realms/<realm>/.well-known/openid-configuration` | Not needed |
-| `authorization.rolesClaim` | `resource_access.{clientId}.roles`, the default | `roles` |
-| `authorization.audience`: a value in the `aud` claim | Not needed. Keycloak adds the component's client when a user signs in through another client and has a role on this one | The application id of the component's app registration |
-| `componentClient.scope` | Not needed | `api://<application id of the component>/.default` |
-| `componentClient.scopes.<dependent API>` | Not needed | `api://<application id of the called component>/.default` |
+| `issuer` | Accepted `iss` claims of the tokens, separated with commas | `authorization.issuer` |
+| `discovery_url` | The provider's discovery document. Without it, `<first issuer>/.well-known/openid-configuration` | `authorization.discoveryUrl` |
+| `jwks_uri` | The provider's public keys. Without it, from the discovery document | `authorization.jwksUrl` |
+| `token_endpoint` | Where the component gets its own tokens. Without it, from the discovery document | `componentClient.tokenUrl` |
+| `client_id` | The component's client | `authorization.clientId` |
+| `audience` | The value that the `aud` claim must contain | `authorization.audience` |
+| `roles_claim` | The claim that holds the roles: a name, or a path with dots. `{clientId}` stands for the client. Without it, `roles` | `authorization.rolesClaim` |
+| `scope` | The scope that the component asks for in its own tokens, if the provider needs one | `componentClient.scope` |
 
-The discovery document can hold addresses that the pods cannot reach, for example when a proxy or service mesh in front of Keycloak leaves out its port. Then every request with a token gets a 503. Set `authorization.jwksUrl` and `componentClient.tokenUrl` to addresses that work, leave `discoveryUrl` empty, and add the issuer of tokens that components fetch inside the cluster to `authorization.issuer`.
+Only `issuer` is required. If your Canvas's identity operator does not write this ConfigMap yet, set the overrides yourself, or name a ConfigMap of your own in `authorization.configMapName`. A provider can also need a scope for each API that the component calls. That one comes from the Canvas's info service, as a `scope` next to the `url` of the called API, or from `componentClient.scopes`. No Canvas operator writes it yet.
 
-OpenID Connect does not say which claim holds the roles, so `rolesClaim` is always a setting. It is the name of a claim, or a path with dots into nested claims.
+For Entra ID, these are the values:
 
-The values for Entra ID follow its documentation and were tested with a stand-in that issues tokens like it, not with Entra ID itself. In the app registration, set `requestedAccessTokenVersion` to 2, or the tokens have another issuer. Two things there need more than settings:
+| Key | Value |
+|---|---|
+| `issuer` | `https://login.microsoftonline.com/<tenant id>/v2.0` |
+| `audience` | The application id of the component's app registration |
+| `roles_claim` | `roles` |
+| `scope` | `api://<application id of the component>/.default` |
+| scope of a called API | `api://<application id of the called component>/.default` |
+
+They follow Entra ID's documentation and were tested with a stand-in that issues tokens like it, not with Entra ID itself. In the app registration, set `requestedAccessTokenVersion` to 2, or the tokens have another issuer. Two things there need more than settings:
 
 * **Orders look up offerings with the user's own token**, so that token must be valid for the Product Catalog too. A token from Entra ID has one audience. Both components must therefore accept the same `audience`, or else every order gets a 403.
-* **The client and the roles.** The Canvas creates these in Keycloak. For another provider, create them yourself, with the Secret that `componentClient.secretName` names.
+* **The client and the roles.** The Canvas's identity operator creates these in Keycloak only. For another provider, create them yourself, with the Secret that `componentClient.secretName` names.
 
 With `mode=enforce`, the chart also makes its Services `ClusterIP` instead of `NodePort`, because a NodePort lets callers go around the gateway. To turn the checks off again, set the mode to `off`, after deleting the permission set of the Canvas role: the job that creates it runs again.
 
@@ -126,7 +135,7 @@ With `mode=enforce`, the chart also makes its Services `ClusterIP` instead of `N
 The component writes to the Product Inventory as itself, and not as the person whose request it is handling. It reads the Product Catalog with that person's token when `security.authorization.mode` is `enforce`, because the catalog decides which offerings that person may see. In the other modes it reads the catalog as itself too. The Canvas creates a client for every component at the identity provider, and its [credentials operator](https://github.com/tmforum-oda/oda-canvas/tree/main/source/operators/TMFOP004-Credentials-Management) writes that client's id and secret to the Secret `<release name>-<component name>-secret`. The component signs in with them, and adds the token to those calls.
 
 1. Install the credentials operator. It has its own Helm chart.
-2. With `security.authorization.issuer` set, there is nothing to configure for Keycloak. Other providers can need a scope for each called API, see [Settings for your identity provider](#settings-for-your-identity-provider). If the called component has another `discoveryUrl` or `jwksUrl`, check that it accepts the issuer of these tokens, because Keycloak names the address where the component signed in.
+2. The token endpoint comes from the Canvas too. Some providers need a scope for each called API, see [Settings for your identity provider](#settings-for-your-identity-provider). Check that the called component accepts the issuer of these tokens, because some providers name the address where the component signed in.
 3. In the identity provider, give the service account of this component's client a role on the client of the component that it calls. That role needs a permission set in the other component. With the Canvas's Keycloak-based dependency operator, giving the role also connects the two components.
 
 For these calls, the other component decides what this component may do, and does not see who the person is, so this component must check what the person may ask for. Without a token endpoint or the Secret, calls have no token, and a component that checks tokens refuses them. The Secret can be created later: the pods do not need a restart.
@@ -193,16 +202,11 @@ You can configure the following aspects of the component by changing the values 
 | `component.dependentAPIs.enabled` | `true` | When `true`, declares the TMF620 and TMF637 dependent APIs in the Component CRD so the Canvas can wire up downstream connections. Both are mandatory for order validation and inventory creation. |
 | `component.dependentAPIs.rejectUnauthorizedCertificates` | `false` | When `true`, the API microservice will reject self-signed TLS certificates from downstream APIs. |
 | `security.authorization.mode` | `off` | Role-based access: `off`, `log` or `enforce` |
-| `security.authorization.issuer` | empty | Accepted `iss` claim of the tokens. Separate several with commas. The issuer in the discovery document is accepted too, for tokens of other components |
-| `security.authorization.discoveryUrl` | `<issuer>/.well-known/openid-configuration` | The provider's discovery document, as reached from the cluster |
-| `security.authorization.jwksUrl` | from the discovery document | URL of the issuer's public keys, as reached from the cluster |
-| `security.authorization.rolesClaim` | `resource_access.{clientId}.roles` | The claim that holds the roles of the caller |
-| `security.authorization.clientId` | `<release name>-<component name>` | The client whose roles apply, for `{clientId}` in `rolesClaim` |
-| `security.authorization.audience` | the client id | Value that the `aud` claim must contain |
+| `security.authorization.configMapName` | `<release name>-<component name>-identity` | The ConfigMap with the identity provider's settings, which the Canvas's identity operator writes |
+| `security.authorization.issuer`, `discoveryUrl`, `jwksUrl`, `rolesClaim`, `clientId`, `audience` | empty | Override one key of that ConfigMap. See [Settings for your identity provider](#settings-for-your-identity-provider) |
 | `security.authorization.administratorRole` | `permissionsAdministrator` | The only role that may change the permission sets. It can always read them all |
-| `security.componentClient.tokenUrl` | from the discovery document | The provider's token endpoint, as the pods reach it. Without any address, calls to other components have no token |
-| `security.componentClient.scope` | empty | Scope for tokens for the component's own APIs, and for APIs without an entry in `scopes` |
-| `security.componentClient.scopes` | `{}` | Scope for each API that the component calls, by the name of the dependent API: `downstreamproductcatalog`, `downstreamproductinventory` |
+| `security.componentClient.tokenUrl`, `scope` | empty | Override one key of that ConfigMap |
+| `security.componentClient.scopes` | `{}` | Override the scope of an API that the component calls, by the name of the dependent API: `downstreamproductcatalog`, `downstreamproductinventory` |
 | `security.componentClient.secretName` | `<release name>-<component name>-secret` | Secret with `client_id` and `client_secret` of the component's own client |
 | `canvasinfo.host` | `info.canvas.svc.cluster.local` | The Canvas Info service hostname used to discover dependent API URLs at runtime. |
 | `canvasinfo.basepath` | `/` | The base path for the Canvas Info Service Inventory API. |

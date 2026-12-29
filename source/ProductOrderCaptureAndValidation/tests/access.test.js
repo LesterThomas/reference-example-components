@@ -230,7 +230,7 @@ for (const service of config.services) {
         expired: await token(['administrator'], { expires: Math.floor(Date.now() / 1000) - 60 }),
         'other issuer': await token(['administrator'], { issuer: 'http://keycloak.test/realms/other' }),
         'other audience': await token(['administrator'], { audience: 'another-component' }),
-        'ID token': await token(['administrator'], { claims: { typ: 'ID' } }),
+        'ID token': await token(['administrator'], { claims: { at_hash: 'x' } }),
         unsigned: new jose.UnsecuredJWT({ resource_access: { [COMPONENT]: { roles: ['administrator'] } } })
           .setIssuer(ISSUER).setAudience(COMPONENT).setSubject('x').setExpirationTime('5m').encode()
       };

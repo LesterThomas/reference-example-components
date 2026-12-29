@@ -25,7 +25,7 @@ spec:
         version: {{.Values.permissionspec.versionLabel}}
     spec:
       {{- if ne $mode "off" }}
-      {{- with include "productordercaptureandvalidation.componentClientVolume" . }}{{ . | trim | nindent 6 }}{{- end }}
+      {{- include "productordercaptureandvalidation.identityVolumes" . | nindent 6 }}
       {{- end }}
       containers:
       - name: {{.Release.Name}}-permissionspecapi
@@ -48,9 +48,8 @@ spec:
         - name: AUTHORIZATION_ADMIN_ROLE
           value: {{ .Values.security.authorization.administratorRole | quote }}
         {{- /* It signs in too, to recognize the tokens of the component itself */}}
-        {{- with include "productordercaptureandvalidation.identityProviderEnv" . }}{{ . | nindent 8 }}{{- end }}
-        {{- with include "productordercaptureandvalidation.componentClientEnv" . }}{{ . | trim | nindent 8 }}{{- end }}
-        {{- with include "productordercaptureandvalidation.componentClientMount" . }}{{ . | trim | nindent 8 }}{{- end }}
+        {{- include "productordercaptureandvalidation.identityEnv" . | nindent 8 }}
+        {{- include "productordercaptureandvalidation.identityMounts" . | nindent 8 }}
         {{- end }}
         imagePullPolicy: Always
         ports:

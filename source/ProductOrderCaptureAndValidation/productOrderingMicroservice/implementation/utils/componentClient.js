@@ -12,24 +12,16 @@ const identityProvider = require('./identityProvider');
  * and secret to a Kubernetes Secret, which the chart mounts at COMPONENT_CLIENT_DIR. The API that is
  * called decides what the roles of that client allow.
  *
- * The token endpoint is COMPONENT_CLIENT_TOKEN_URL, or else the one in the provider's discovery
- * document. Without either, the component does not sign in, and its calls have no token.
- *
- * Some providers need a scope that says which API the token is for. COMPONENT_CLIENT_SCOPES is a
- * JSON object with the scope for each API that the component calls, by the name of the dependency.
- * COMPONENT_CLIENT_SCOPE is the scope for all others, such as the component's own APIs.
+ * Some providers need a scope that says which API the token is for. Without one, the token is for
+ * the component's own APIs. If the Canvas has not described the provider (identityProvider.js), the
+ * component does not sign in, and its calls have no token.
  */
-const TOKEN_URL = process.env.COMPONENT_CLIENT_TOKEN_URL;
-const CONFIGURED = Boolean(TOKEN_URL) || identityProvider.isConfigured;
-const SCOPE = process.env.COMPONENT_CLIENT_SCOPE || '';
-const SCOPES = JSON.parse(process.env.COMPONENT_CLIENT_SCOPES || '{}');
 const SECRET_DIR = process.env.COMPONENT_CLIENT_DIR || '/var/run/secrets/component-client';
 const TIMEOUT_MS = 3000;
 const RENEW_BEFORE_MS = 30000;
 const RETRY_AFTER_MS = 5000;
 
 const signedIn = new Map(); // by scope: { token: a promise of the Authorization header, until: when to sign in again }
-const scopeOf = api => SCOPES[api] || SCOPE;
 
 /** The client's id and secret. Read every time: the Secret can appear after the pod has started, and it can change. */
 async function credentials() {
@@ -41,16 +33,11 @@ async function credentials() {
   }
 }
 
-/** Where to sign in, and whether the credentials go in the body or in a header. */
-async function tokenEndpoint() {
-  if (TOKEN_URL) return { url: TOKEN_URL, inBody: true };
-  const { token_endpoint: url, token_endpoint_auth_methods_supported: methods } = await identityProvider.discover();
-  return { url, inBody: (methods || []).includes('client_secret_post') }; // without a list, only the header is sure to work
-}
-
 async function signIn(entry, scope) {
   const { id, secret } = await credentials();
-  const { url, inBody } = await tokenEndpoint();
+  const endpoint = await identityProvider.tokenEndpoint();
+  if (!endpoint) throw new Error('the Canvas has not described the identity provider yet');
+  const { url, inBody } = endpoint;
   const form = new URLSearchParams({ grant_type: 'client_credentials' });
   const headers = { 'Content-Type': 'application/x-www-form-urlencoded' };
   if (scope) form.set('scope', scope);
@@ -77,11 +64,10 @@ async function signIn(entry, scope) {
 
 /**
  * The Authorization header with the component's own token. Throws if it cannot sign in.
- * @param {string} [api] - which API it is for, as in COMPONENT_CLIENT_SCOPES
+ * @param {string} [scope] - the scope of the API that it is for, if that is not the component's own
  */
-function authorization(api) {
-  if (!CONFIGURED) return Promise.reject(new Error('there is no token endpoint, so the component cannot sign in'));
-  const scope = scopeOf(api);
+async function authorization(scope) {
+  scope = scope || await identityProvider.ownScope();
   const current = signedIn.get(scope);
   if (current && Date.now() < current.until) return current.token;
 
@@ -98,13 +84,12 @@ function authorization(api) {
  * Calls another component's API with the component's own token. If it cannot sign in, the call has
  * no token, and an API that checks tokens refuses it.
  * @param {Object} config - as for axios.request
- * @param {string} [api] - which API it calls, as in COMPONENT_CLIENT_SCOPES
+ * @param {string} [scope] - the scope of the API that it calls, if the provider needs one
  */
-async function request(config, api) {
-  if (!CONFIGURED) return axios.request(config);
+async function request(config, scope) {
   let header;
   try {
-    header = await authorization(api);
+    header = await authorization(scope);
   } catch (error) {
     console.log('utils/componentClient/request :: calling without a token: ' + error.message);
     return axios.request(config);
@@ -115,9 +100,8 @@ async function request(config, api) {
   } catch (error) {
     if (!error.response || error.response.status !== 401) throw error;
     // The token may be older than a role that the client was given since. A new one has that role.
-    const current = signedIn.get(scopeOf(api));
-    if (current && await current.token.catch(() => null) === header) signedIn.delete(scopeOf(api));
-    return send(await authorization(api));
+    for (const [key, entry] of signedIn) if (await entry.token.catch(() => null) === header) signedIn.delete(key);
+    return send(await authorization(scope));
   }
 }
 

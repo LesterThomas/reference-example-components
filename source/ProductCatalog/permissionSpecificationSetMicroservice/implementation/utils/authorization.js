@@ -33,16 +33,7 @@ if (mode !== 'off') {
     if (!process.env[name]) throw new Error(name + ' is required when AUTHORIZATION_MODE is ' + mode);
     return process.env[name];
   };
-  if (!process.env.AUTHORIZATION_JWKS_URL) required('OIDC_DISCOVERY_URL');
-  const clientId = process.env.AUTHORIZATION_CLIENT_ID || required('COMPONENT_NAME');
-  validateToken = createTokenValidator({
-    issuers: required('AUTHORIZATION_ISSUER').split(',').map(issuer => issuer.trim()).filter(Boolean),
-    jwksUrl: process.env.AUTHORIZATION_JWKS_URL,
-    audience: process.env.AUTHORIZATION_AUDIENCE || clientId,
-    clientId,
-    rolesClaim: process.env.AUTHORIZATION_ROLES_CLAIM || 'roles',
-    isOwnToken
-  });
+  validateToken = createTokenValidator(isOwnToken);
 }
 console.log('authorization: mode is ' + mode);
 
