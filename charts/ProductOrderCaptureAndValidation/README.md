@@ -99,6 +99,8 @@ The component reads the provider's keys and token endpoint from its discovery do
 | `componentClient.scope` | Not needed | `api://<application id of the component>/.default` |
 | `componentClient.scopes.<dependent API>` | Not needed | `api://<application id of the called component>/.default` |
 
+The discovery document can hold addresses that the pods cannot reach, for example when a proxy or service mesh in front of Keycloak leaves out its port. Then every request with a token gets a 503. Set `authorization.jwksUrl` and `componentClient.tokenUrl` to addresses that work, leave `discoveryUrl` empty, and add the issuer of tokens that components fetch inside the cluster to `authorization.issuer`.
+
 OpenID Connect does not say which claim holds the roles, so `rolesClaim` is always a setting. It is the name of a claim, or a path with dots into nested claims.
 
 The values for Entra ID follow its documentation and were tested with a stand-in that issues tokens like it, not with Entra ID itself. In the app registration, set `requestedAccessTokenVersion` to 2, or the tokens have another issuer. Two things there need more than settings:
