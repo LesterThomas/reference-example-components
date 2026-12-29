@@ -51,6 +51,7 @@ spec:
         - name: INTERNAL_LISTENER_URL
           value: http://{{.Release.Name}}-{{.Values.component.name}}-sm:4000/listener
         {{- end }}
+        {{- with include "productordercaptureandvalidation.identityProviderEnv" . }}{{ . | nindent 8 }}{{- end }}
         {{- with include "productordercaptureandvalidation.componentClientEnv" . }}{{ . | trim | nindent 8 }}{{- end }}
         {{- with include "productordercaptureandvalidation.componentClientMount" . }}{{ . | trim | nindent 8 }}{{- end }}
         imagePullPolicy: IfNotPresent

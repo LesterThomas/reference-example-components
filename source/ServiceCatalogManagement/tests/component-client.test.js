@@ -111,9 +111,16 @@ test('neither the secret nor a token is logged when a call fails', async () => {
   for (const line of log) assert.doesNotMatch(line, /a-wrong-secret|token-\d|\bs1\b/);
 });
 
+// These have the version for any OpenID Connect provider, which the other components do not have yet
+const GENERIC = ['source/ProductOrderCaptureAndValidation/', 'source/ProductCatalog/permissionSpecificationSetMicroservice/'];
+
 test('every component has the same copy', () => {
   const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard', 'source', 'skills'], { cwd: root, encoding: 'utf8' }).split('\n').filter(file => file.endsWith('/componentClient.js'));
   assert.ok(files.length > 9);
   const expected = fs.readFileSync(path.join(utils, 'componentClient.js'), 'utf8');
-  for (const file of files) assert.equal(fs.readFileSync(path.join(root, file), 'utf8'), expected, file);
+  const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+  const generic = files.filter(file => GENERIC.some(start => file.startsWith(start)));
+  assert.equal(generic.length, GENERIC.length);
+  assert.equal(read(generic[1]), read(generic[0]));
+  for (const file of files) if (!generic.includes(file)) assert.equal(read(file), expected, file);
 });

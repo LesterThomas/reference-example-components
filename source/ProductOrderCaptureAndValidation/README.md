@@ -45,7 +45,8 @@ The main API microservice lives in `productOrderingMicroservice/implementation/`
 | `service/EventsSubscriptionService.js` | Delegates hub register/unregister to `notificationUtils` |
 | `service/NotificationListenersClientSideService.js` | Stub implementations for incoming notification listener endpoints |
 | `utils/downstreamAPI.js` | Extended downstream API client — supports multiple named dependency URLs (parameterised by `dependencyName`) and both GET and POST operations |
-| `utils/componentClient.js` | Signs in as the component's own Keycloak client, and adds the token to the calls to the inventory. The calls to the catalog have the caller's token when access is checked |
+| `utils/componentClient.js` | Signs in as the component's own client at the identity provider, and adds the token to the calls to the inventory. The calls to the catalog have the caller's token when access is checked |
+| `utils/identityProvider.js` | Reads the identity provider's OpenID Connect discovery document |
 | `utils/authorization.js`, `accessToken.js`, `rolePermissions.js`, `organizationScope.js` | Role-based access, see below |
 | `utils/ownership.js` | Who owns what in this API |
 | `utils/orderOwner.js` | Sets the owner of an order from the caller's role |
@@ -120,7 +121,7 @@ The component does not require a customer. If it does not check access, it store
 | The same, with a token that is not valid for the Product Catalog | 403 |
 | The keys or the permission sets cannot be read, or the Product Catalog does not answer | 503 |
 
-**Calls to the inventory** carry a token of the component's own Keycloak client, and not the caller's. So do calls to the catalog when access is not checked (`off` or `log`), because the caller is not known then. That client needs a role in each of them:
+**Calls to the inventory** carry a token of the component's own client, and not the caller's. So do calls to the catalog when access is not checked (`off` or `log`), because the caller is not known then. That client needs a role in each of them:
 
 | Component | Permission |
 |---|---|
@@ -129,9 +130,10 @@ The component does not require a customer. If it does not check access, it store
 
 ### Tests
 
-[`tests/access.test.js`](tests/access.test.js) and [`tests/orders.test.js`](tests/orders.test.js) start the API with a real MongoDB on port 27017, and stand-ins for Keycloak, the catalog and the inventory. Install the API's packages first:
+[`tests/access.test.js`](tests/access.test.js) and [`tests/orders.test.js`](tests/orders.test.js) start the API with a real MongoDB on port 27017, and stand-ins for Keycloak, the catalog and the inventory. [`tests/openid-connect.test.js`](tests/openid-connect.test.js) also starts the TMF672 API, and runs both with three kinds of OpenID Connect provider: like Entra ID, like RFC 9068 describes, and like Keycloak. Install the packages of both APIs first:
 
 ```bash
+(cd ../ProductCatalog/permissionSpecificationSetMicroservice/implementation && npm install)
 (cd productOrderingMicroservice/implementation && npm install)
 cd tests && npm test
 ```

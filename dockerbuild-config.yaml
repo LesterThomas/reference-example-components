@@ -36,7 +36,7 @@ images:
     republishedFrom: lesterthomas/partyroleapi:1.1
   - name: permissionspecapi
     organization: lesterthomas
-    version: 1.0.4
+    version: 1.0.5
     context: source/ProductCatalog
     dockerfile: permissionspec-dockerfile
     paths:
@@ -178,7 +178,7 @@ images:
   # ProductOrderCaptureAndValidation
   - name: productorderingapi
     organization: lesterthomas
-    version: 1.0.3
+    version: 1.0.4
     context: source/ProductOrderCaptureAndValidation
     dockerfile: productordering-dockerfile
     paths:

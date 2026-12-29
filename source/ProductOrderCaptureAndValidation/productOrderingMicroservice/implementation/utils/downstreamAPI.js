@@ -105,7 +105,7 @@ async function listFromDownstreamAPI(dependencyName, resourceType) {
                 url: downstreamAPIList[downstreamAPI] + resourceType,
                 timeout: 1000,
                 httpsAgent: new (https.Agent)({ rejectUnauthorized: DEPENDENT_APIS_REJECT_UNAUTHORIZED_CERTIFICATES })
-            })
+            }, dependencyName)
             console.log('utils/downstreamAPI/listFromDownstreamAPI :: received ' + apiResponse.data.length + ' records');
             resourceList = resourceList.concat(apiResponse.data);  
         } catch (AxiosError) {
@@ -142,7 +142,7 @@ async function retrieveFromDownstreamAPI(dependencyName, resourceType, id, calle
         try {
             const apiResponse = callerAuthorization
                 ? await axios.request({ ...config, headers: { Authorization: callerAuthorization } })
-                : await componentClient.request(config);
+                : await componentClient.request(config, dependencyName);
             // An id such as ".." leads to another address, which can answer with something else
             if (apiResponse.data && apiResponse.data.id === id) {
                 console.log('utils/downstreamAPI/retrieveFromDownstreamAPI :: received data record');
@@ -183,7 +183,7 @@ async function createInDownstreamAPI(dependencyName, resourceType, body) {
                 timeout: 5000,
                 httpsAgent: new (https.Agent)({ rejectUnauthorized: DEPENDENT_APIS_REJECT_UNAUTHORIZED_CERTIFICATES }),
                 headers: { 'Content-Type': 'application/json' }
-            })
+            }, dependencyName)
             if (apiResponse.data) {
                 console.log('utils/downstreamAPI/createInDownstreamAPI :: created resource successfully');
                 return apiResponse.data;

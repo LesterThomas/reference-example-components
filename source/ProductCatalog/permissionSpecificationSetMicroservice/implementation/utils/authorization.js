@@ -1,7 +1,10 @@
 'use strict';
 
+const jose = require('jose');
+
 const mongoUtils = require('./mongoUtils');
 const {createTokenValidator} = require('./accessToken');
+const componentClient = require('./componentClient');
 const {TError, TErrorEnum, sendError} = require('./errorUtils');
 
 /**
@@ -30,15 +33,34 @@ if (mode !== 'off') {
     if (!process.env[name]) throw new Error(name + ' is required when AUTHORIZATION_MODE is ' + mode);
     return process.env[name];
   };
+  if (!process.env.AUTHORIZATION_JWKS_URL) required('OIDC_DISCOVERY_URL');
   const clientId = process.env.AUTHORIZATION_CLIENT_ID || required('COMPONENT_NAME');
   validateToken = createTokenValidator({
     issuers: required('AUTHORIZATION_ISSUER').split(',').map(issuer => issuer.trim()).filter(Boolean),
-    jwksUrl: required('AUTHORIZATION_JWKS_URL'),
+    jwksUrl: process.env.AUTHORIZATION_JWKS_URL,
     audience: process.env.AUTHORIZATION_AUDIENCE || clientId,
-    clientId
+    clientId,
+    rolesClaim: process.env.AUTHORIZATION_ROLES_CLAIM || 'roles',
+    isOwnToken
   });
 }
 console.log('authorization: mode is ' + mode);
+
+/**
+ * Whether a valid token belongs to the component itself, and not to a person who signed in through
+ * its client. Providers mark this in different ways, so the component signs in too, and compares:
+ * an issuer never gives two callers the same subject.
+ */
+async function isOwnToken({ iss, sub }, client) {
+  try {
+    if (client && client !== (await componentClient.credentials()).id) return false; // saves signing in
+    const own = jose.decodeJwt((await componentClient.authorization()).replace('Bearer ', ''));
+    return own.iss === iss && own.sub === sub;
+  } catch (error) {
+    console.log('authorization: could not tell whether the caller is the component itself: ' + error.message);
+    return false;
+  }
+}
 
 const pathOf = req => req.originalUrl.split('?')[0];
 
@@ -90,7 +112,7 @@ async function authorize(req, basePath) {
   const denied = new TError(TErrorEnum.ACCESS_DENIED, 'Your roles do not allow this operation');
   if (req.method !== 'GET' && req.method !== 'HEAD') throw denied;
 
-  if (caller.isComponent && isPermissionSets(pathOf(req), basePath)) return;
+  if (isPermissionSets(pathOf(req), basePath) && await caller.isComponent()) return;
 
   let sets;
   try {
