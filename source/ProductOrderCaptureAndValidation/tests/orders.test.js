@@ -25,7 +25,10 @@ const mongoHost = process.env.MONGODB_HOST || '127.0.0.1';
 const mongoPort = process.env.MONGODB_PORT || '27017';
 
 const OFFERING = { id: 'broadband', name: 'Broadband', href: '/catalog/productOffering/broadband' };
-let support, supportUrl, mongoClient, keys, child, api, secretDir, inventoryStatus;
+// What the catalog lets each role retrieve. An offering of b can also be visible to a role of a
+const OFFERING_OF_B = { id: 'partner-tv', name: 'Partner TV', href: '/catalog/productOffering/partner-tv' };
+const VISIBLE = { 'a-editor': [OFFERING], 'a-reseller': [OFFERING, OFFERING_OF_B], 'b-editor': [OFFERING_OF_B], administrator: [OFFERING, OFFERING_OF_B] };
+let support, supportUrl, mongoClient, keys, child, api, secretDir, inventoryStatus, catalogStatus;
 let calls = [];
 
 function role(name, action, organizations) {
@@ -37,7 +40,7 @@ function role(name, action, organizations) {
     }))
   };
 }
-const ROLES = [role('a-editor', 'ReadWrite', ['a']), role('b-editor', 'ReadWrite', ['b']), role('administrator', 'ReadWrite', ['*'])];
+const ROLES = [role('a-editor', 'ReadWrite', ['a']), role('a-reseller', 'ReadWrite', ['a']), role('b-editor', 'ReadWrite', ['b']), role('administrator', 'ReadWrite', ['*'])];
 
 const token = (roles, claims = {}) =>
   new jose.SignJWT({ typ: 'Bearer', azp: 'a-client', resource_access: { [COMPONENT]: { roles } }, ...claims })
@@ -72,7 +75,16 @@ async function answer(req, data) {
   }
   const bearer = (req.headers.authorization || '').replace('Bearer ', '');
   calls.push({ method: req.method, url, claims: bearer && jose.decodeJwt(bearer), body: data && JSON.parse(data) });
-  if (url === '/catalog/productOffering/' + OFFERING.id) return [200, OFFERING];
+  if (url.startsWith('/catalog/')) {
+    if (catalogStatus !== 200) return [catalogStatus, {}];
+    if (url === '/catalog/productOffering' || url === '/catalog/') return [200, [OFFERING, OFFERING_OF_B]];
+    const { claims } = calls.at(-1);
+    const roles = claims ? claims.resource_access[COMPONENT].roles : [];
+    // The component itself sees everything, so a test fails if it asks as itself
+    const visible = claims.component ? [OFFERING, OFFERING_OF_B] : roles.flatMap(name => VISIBLE[name] || []);
+    const offering = visible.find(({ id }) => url === '/catalog/productOffering/' + id);
+    return offering ? [200, offering] : [404, {}];
+  }
   if (url === '/inventory/product') return [inventoryStatus, inventoryStatus === 201 ? { id: 'p1', href: '/inventory/product/p1', name: 'Broadband' } : {}];
   return [404, {}];
 }
@@ -117,7 +129,7 @@ before(async () => {
   }
 });
 
-beforeEach(() => { calls = []; inventoryStatus = 201; });
+beforeEach(() => { calls = []; inventoryStatus = 201; catalogStatus = 200; });
 
 after(async () => {
   if (child) child.kill();
@@ -126,7 +138,7 @@ after(async () => {
   if (mongoClient) { await mongoClient.db(database).dropDatabase(); await mongoClient.close(); }
 });
 
-test('An order is checked in the catalog and creates a product with the same owner, as the component and not as the caller', async () => {
+test('An order is checked in the catalog as the caller, and creates a product with the same owner as the component', async () => {
   const res = await call('POST', '/productOrder', 'a-editor', orderFor('a'));
   assert.equal(res.status, 201, res.text);
   assert.equal(res.body.state, 'acknowledged');
@@ -135,7 +147,8 @@ test('An order is checked in the catalog and creates a product with the same own
   assert.ok(!res.text.includes('"_'));
 
   assert.deepEqual(calls.map(c => c.method + ' ' + c.url), ['GET /catalog/productOffering/broadband', 'POST /inventory/product']);
-  assert.ok(calls.every(c => c.claims.component && c.claims.azp === COMPONENT), 'the token is the component\'s own');
+  assert.equal(calls[0].claims.sub, 'user-a-editor', 'the catalog gets the token of the caller');
+  assert.ok(calls[1].claims.component && calls[1].claims.azp === COMPONENT, 'the inventory gets the component\'s own token');
   assert.deepEqual(partiesOf(calls[1].body), ['Customer jane', 'Owner a']);
   assert.equal(calls[1].body.productOrderItem[0].productOrderId, res.body.id);
 
@@ -199,6 +212,70 @@ test('An unknown offering refuses the order, and creates no product', async () =
   const res = await call('POST', '/productOrder', 'a-editor', orderFor('a', 'unknown'));
   assert.equal(res.status, 422, res.text);
   assert.ok(calls.every(c => c.method === 'GET'));
+});
+
+test('An offering that the caller cannot retrieve is refused like one that does not exist', async () => {
+  const answers = [];
+  for (const id of [OFFERING_OF_B.id, 'unknown']) {
+    const res = await call('POST', '/productOrder', 'a-editor', orderFor('a', id));
+    assert.equal(res.status, 422, res.text);
+    assert.ok(!res.text.includes(OFFERING_OF_B.name));
+    answers.push(res.text.replace(id, 'ID'));
+  }
+  assert.equal(answers[0], answers[1]);
+  assert.ok(calls.every(c => c.method === 'GET'));
+});
+
+test('An offering of another organization can be ordered by a caller who can retrieve it', async () => {
+  const res = await call('POST', '/productOrder', 'a-reseller', orderFor('a', OFFERING_OF_B.id));
+  assert.equal(res.status, 201, res.text);
+  assert.equal(res.body.productOrderItem[0].productOffering.name, OFFERING_OF_B.name);
+  assert.deepEqual(partiesOf(res.body), ['Customer jane', 'Owner a']);
+});
+
+test('One hidden offering refuses the whole order, also in a nested item', async () => {
+  const hidden = { id: '2', action: 'add', productOffering: { id: OFFERING_OF_B.id } };
+  const [item] = orderFor('a').productOrderItem;
+  for (const productOrderItem of [[item, hidden], [{ ...item, productOrderItem: [hidden] }]]) {
+    const res = await call('POST', '/productOrder', 'a-editor', { ...orderFor('a'), productOrderItem });
+    assert.equal(res.status, 422, res.text);
+  }
+  assert.ok(calls.every(c => c.method === 'GET'));
+});
+
+test('An id that leads to another address of the catalog is not an offering', async () => {
+  for (const id of ['', '.', '..', '../productOffering/' + OFFERING.id, OFFERING.id + '?fields=name']) {
+    const res = await call('POST', '/productOrder', 'a-editor', orderFor('a', id));
+    assert.equal(res.status, 422, JSON.stringify(id) + ' ' + res.text);
+  }
+});
+
+test('A change cannot add an offering that the caller cannot retrieve', async () => {
+  const { id, productOrderItem } = (await call('POST', '/productOrder', 'a-editor', orderFor('a'))).body;
+  const change = (role, items) => call('PATCH', '/productOrder/' + id, role, { productOrderItem: items });
+  const other = { id: '2', action: 'add', productOffering: { id: OFFERING_OF_B.id } };
+  calls = [];
+  assert.equal((await change('b-editor', [other])).status, 404, 'an order that the caller cannot see');
+  assert.deepEqual(calls, [], 'the offerings of a hidden order are not checked');
+  assert.equal((await change('a-editor', [...productOrderItem, other])).status, 422);
+  assert.equal((await call('GET', '/productOrder/' + id, 'a-editor')).body.productOrderItem.length, 1);
+
+  const changed = await change('a-reseller', [...productOrderItem, other]);
+  assert.equal(changed.status, 200, changed.text);
+  assert.equal(changed.body.productOrderItem[1].productOffering.name, OFFERING_OF_B.name);
+  // An offering that the order already has stays, for a caller who cannot retrieve it too
+  const kept = await change('a-editor', changed.body.productOrderItem);
+  assert.equal(kept.status, 200, kept.text);
+});
+
+test('An order is refused with the reason when the catalog cannot check its offerings', async () => {
+  for (const [status, expected] of [[401, 403], [403, 422], [500, 503]]) {
+    catalogStatus = status;
+    const res = await call('POST', '/productOrder', 'a-editor', orderFor('a'));
+    assert.equal(res.status, expected, 'the catalog answered ' + status + ': ' + res.text);
+  }
+  assert.ok(calls.every(c => c.method === 'GET'));
+  assert.ok(calls.every(c => !c.claims.component), 'it does not ask again as the component');
 });
 
 test('An order is kept when the inventory refuses the product', async () => {

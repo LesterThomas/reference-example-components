@@ -16,11 +16,11 @@ The diagram is generated from the Helm chart with the optional features switched
 
 In its **core function** it implements:
 * The *mandatory* TMF622 Product Ordering Management Open API.
-* A *dependent* integration with one or more downstream TMF620 Product Catalog Management Open APIs to validate that product offerings referenced in an order actually exist.
+* A *dependent* integration with one or more downstream TMF620 Product Catalog Management Open APIs to validate that product offerings referenced in an order actually exist, and that the user may see them.
 * A *dependent* integration with one or more downstream TMF637 Product Inventory Management Open APIs to create product instances once an order is accepted.
 
 When an order is submitted (POST `/productOrder`), the component:
-1. Validates each `productOrderItem.productOffering.id` against the downstream Product Catalog.
+1. Validates each `productOrderItem.productOffering.id` against the downstream Product Catalog. With [role-based access](#role-based-access), the user must be able to retrieve the offering there.
 2. If all offerings are valid, sets the order state to `acknowledged` and persists it.
 3. For each order item with `action: add`, creates the corresponding product in the downstream Product Inventory.
 
@@ -81,8 +81,9 @@ helm upgrade <release name> oda-components/productordercaptureandvalidation -n c
 1. Give the orders that you have already an owner: a `relatedParty` with the role `Owner` and the `@referredType` `Organization`. Until then, only a role for all organizations sees them. With the checks on, the component sets the owner of each new order itself, from the one organization that the role of the user covers. A role for all organizations can read orders, and cannot place one. A cancellation belongs to the owner of the order that it cancels.
 2. Create a permission set for each role in the component's TMF672 API, limited by `organizationId`. While the mode is not `enforce`, this needs no token. The [source README](../../source/ProductOrderCaptureAndValidation/README.md#role-based-access) has the format and the rules.
 3. If callers already use the API, install with `mode=log` first. The APIs then write what they would refuse to their logs, and refuse nothing.
-4. Change to `mode=enforce`.
-5. In Keycloak, give the role `permissionsAdministrator` on the component's client to whoever manages the permission sets. If the component was already installed, add the role to the client yourself first: the Canvas's component operator does not pass on roles that an upgrade adds.
+4. Give everyone who places orders a role in the Product Catalog that can read the offerings that they may order, if it checks tokens too. Their tokens must also contain that component in `aud`. The component looks up each offering with the user's own token, so users can order exactly the offerings that they can retrieve, whoever owns them. `mode=log` does not report the offerings that this would refuse.
+5. Change to `mode=enforce`.
+6. In Keycloak, give the role `permissionsAdministrator` on the component's client to whoever manages the permission sets. If the component was already installed, add the role to the client yourself first: the Canvas's component operator does not pass on roles that an upgrade adds.
 
 `issuer` must equal the `iss` claim of the tokens, which depends on the host name that clients use to reach Keycloak. `jwksUrl` can be a different, in-cluster address. The token's `aud` must contain the component's Keycloak client. Keycloak adds it when a user signs in through another client and has a role on this one.
 
@@ -92,7 +93,7 @@ With `mode=enforce`, the chart also makes its Services `ClusterIP` instead of `N
 
 **What is not protected yet.** Do not rely on `enforce` alone where callers are not trusted:
 
-* The component reads the catalog and writes to the inventory as itself. It checks that the caller may create the order, and not that the caller may see the offerings in it, so the reply tells a caller whether an offering id exists.
+* The component writes to the inventory as itself. It checks that the caller may create the order, and not that the caller may create products there.
 * The order processor works directly on the component's database. It has no API, and changes only the state of an order.
 * Anyone who can reach the TMF672 API can register a listener, because the Canvas does so without a token. Listeners learn which role changed, but not what it may do.
 * The metrics endpoint needs no token. It shows how many events and orders there are, and nothing about them.
@@ -101,13 +102,13 @@ With `mode=enforce`, the chart also makes its Services `ClusterIP` instead of `N
 
 ### Calling other components
 
-The component calls the APIs that it depends on as itself, and not as the person whose request it is handling. The Canvas creates a Keycloak client for every component, and its [credentials operator](https://github.com/tmforum-oda/oda-canvas/tree/main/source/operators/TMFOP004-Credentials-Management) writes that client's id and secret to the Secret `<release name>-<component name>-secret`. The component signs in with them, and adds the token to its calls.
+The component writes to the Product Inventory as itself, and not as the person whose request it is handling. It reads the Product Catalog with that person's token when `security.authorization.mode` is `enforce`, because the catalog decides which offerings that person may see. In the other modes it reads the catalog as itself too. The Canvas creates a Keycloak client for every component, and its [credentials operator](https://github.com/tmforum-oda/oda-canvas/tree/main/source/operators/TMFOP004-Credentials-Management) writes that client's id and secret to the Secret `<release name>-<component name>-secret`. The component signs in with them, and adds the token to those calls.
 
 1. Install the credentials operator. It has its own Helm chart.
 2. With `security.authorization` set, there is nothing to configure: the token endpoint is next to `jwksUrl`. Otherwise set `security.componentClient.tokenUrl` to Keycloak's token endpoint, as the pods reach it: `http://<keycloak service>:<port>/realms/<realm>/protocol/openid-connect/token`. Use the same address as the `jwksUrl` of the component that it calls, because Keycloak names that address as the issuer of the token.
 3. In Keycloak, give the service account of this component's client a role on the client of the component that it calls. That role needs a permission set in the other component. With the Canvas's Keycloak-based dependency operator, giving the role also connects the two components.
 
-The other component decides what this component may do, and does not see who the person is, so this component must check what the person may ask for. Without a token endpoint or the Secret, calls have no token, and a component that checks tokens refuses them. The Secret can be created later: the pods do not need a restart.
+For these calls, the other component decides what this component may do, and does not see who the person is, so this component must check what the person may ask for. Without a token endpoint or the Secret, calls have no token, and a component that checks tokens refuses them. The Secret can be created later: the pods do not need a restart.
 
 ## Microservices
 
@@ -158,7 +159,7 @@ You can configure the following aspects of the component by changing the values 
 |---|---|---|
 | `mongodb.port` | `27017` | The port to connect to the MongoDB instance. The host is derived from the release name. |
 | `mongodb.database` | `tmf` | The database name to connect to in MongoDB. |
-| `api.image` | `lesterthomas/productorderingapi:1.0.2` | The image for the TMF622 Product Ordering API microservice. |
+| `api.image` | `lesterthomas/productorderingapi:1.0.3` | The image for the TMF622 Product Ordering API microservice. |
 | `api.otlp.console.enabled` | `false` | Whether OpenTelemetry traces are logged to the console instead of being sent to the collector. |
 | `api.otlp.protobuffCollector.enabled` | `true` | Whether OpenTelemetry traces are sent to the OTL Collector. Does not apply if `api.otlp.console.enabled` is `true`. |
 | `api.otlp.protobuffCollector.url` | `http://observability-opentelemetry-collector.monitoring.svc.cluster.local:4318/v1/traces` | The URL of the OTL Collector endpoint. |

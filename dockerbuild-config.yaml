@@ -178,7 +178,7 @@ images:
   # ProductOrderCaptureAndValidation
   - name: productorderingapi
     organization: lesterthomas
-    version: 1.0.2
+    version: 1.0.3
     context: source/ProductOrderCaptureAndValidation
     dockerfile: productordering-dockerfile
     paths:

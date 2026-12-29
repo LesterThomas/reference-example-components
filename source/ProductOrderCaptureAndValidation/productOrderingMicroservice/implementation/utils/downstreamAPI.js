@@ -3,6 +3,7 @@
 const axios = require('axios');
 const https = require('https');
 const componentClient = require('./componentClient');
+const { TError, TErrorEnum } = require('./errorUtils');
 const CANVAS_INFO_HOST_PORT = process.env.CANVAS_INFO_HOST_PORT;
 const CANVAS_INFO_BASEPATH = process.env.CANVAS_INFO_BASEPATH;
 const DEPENDENT_APIS_REJECT_UNAUTHORIZED_CERTIFICATES = process.env.DEPENDENT_APIS_REJECT_UNAUTHORIZED_CERTIFICATES === 'true';
@@ -120,30 +121,44 @@ async function listFromDownstreamAPI(dependencyName, resourceType) {
  * @param {string} dependencyName - The dependency name (e.g., 'downstreamproductcatalog')
  * @param {string} resourceType - The resource type (e.g., 'productOffering')
  * @param {string} id - The resource ID
- * @returns The resource document or null if not found
+ * @param {string} [callerAuthorization] - The Authorization header of the caller, to retrieve only what
+ *   the caller may see. Without it, the call has the component's own token.
+ * @returns The resource document, or null if every API answers that there is none to see
+ * @throws {TError} If no API has the resource, and at least one could not say so
  */
-async function retrieveFromDownstreamAPI(dependencyName, resourceType, id) {
+async function retrieveFromDownstreamAPI(dependencyName, resourceType, id, callerAuthorization) {
     console.log('utils/downstreamAPI/retrieveFromDownstreamAPI :: dependencyName = ' + dependencyName + ', resourceType = ' + resourceType + ', id = ' + id);
     const downstreamAPIList = await getDownstreamAPIs(dependencyName);
-    for (const downstreamAPI in downstreamAPIList) {
-        console.log('utils/downstreamAPI/retrieveFromDownstreamAPI :: getting data from downstream API at ' + downstreamAPIList[downstreamAPI] + resourceType + '/' + id);
+    let tokenRefused = false, failed = false;
+    for (const downstreamAPI of downstreamAPIList) {
+        const url = downstreamAPI + resourceType + '/' + encodeURIComponent(id);
+        console.log('utils/downstreamAPI/retrieveFromDownstreamAPI :: getting data from downstream API at ' + url);
+        const config = {
+            method: 'get',
+            url,
+            timeout: 1000,
+            httpsAgent: new (https.Agent)({ rejectUnauthorized: DEPENDENT_APIS_REJECT_UNAUTHORIZED_CERTIFICATES })
+        };
         try {
-            const apiResponse = await componentClient.request({
-                method: 'get',
-                url: downstreamAPIList[downstreamAPI] + resourceType + '/' + id,
-                timeout: 1000,
-                httpsAgent: new (https.Agent)({ rejectUnauthorized: DEPENDENT_APIS_REJECT_UNAUTHORIZED_CERTIFICATES })
-            })
-            if (apiResponse.data) {
+            const apiResponse = callerAuthorization
+                ? await axios.request({ ...config, headers: { Authorization: callerAuthorization } })
+                : await componentClient.request(config);
+            // An id such as ".." leads to another address, which can answer with something else
+            if (apiResponse.data && apiResponse.data.id === id) {
                 console.log('utils/downstreamAPI/retrieveFromDownstreamAPI :: received data record');
                 return apiResponse.data;
             }
         }
         catch (AxiosError) {
-            console.log('utils/downstreamAPI/retrieveFromDownstreamAPI :: error getting data from downstream API at ' + downstreamAPIList[downstreamAPI] + resourceType + '/' + id);
+            console.log('utils/downstreamAPI/retrieveFromDownstreamAPI :: error getting data from downstream API at ' + url);
             console.log(AxiosError.message);
+            const status = AxiosError.response && AxiosError.response.status;
+            if (status === 401 && callerAuthorization) tokenRefused = true;
+            else if (![400, 403, 404].includes(status)) failed = true;
         }
     }
+    if (failed) throw new TError(TErrorEnum.SERVICE_UNAVAILABLE, resourceType + ' ' + id + ' could not be checked, because another component did not answer as expected');
+    if (tokenRefused) throw new TError(TErrorEnum.ACCESS_DENIED, resourceType + ' ' + id + ' could not be checked, because your access token is not valid for the component that has it');
     return null;
 }
 

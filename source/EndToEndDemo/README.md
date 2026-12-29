@@ -336,7 +336,9 @@ The sales agent can only view the Product Inventory. In folder 4 of the Postman 
 
 Product Order Capture did, as itself. It has its own account in Keycloak, and gets a token with that.
 
-![Product Order Capture gets its own token, and calls the Product Catalog and the Product Inventory with it](diagrams/component-token.svg)
+It does not use that token for everything. It looks up the offering in the Product Catalog with the token of the sales agent, so nobody can order an offering that they cannot see.
+
+![Product Order Capture reads the Product Catalog with the token of the user, and calls the Product Inventory with its own](diagrams/component-token.svg)
 
 Folder 5 of the Postman collection gets such a token by hand. Compare it with the token of a user:
 
@@ -359,7 +361,7 @@ Folder 5 of the Postman collection gets such a token by hand. Compare it with th
 | How it is requested | The user signs in | Client ID and secret, without a user |
 | `aud` | The components that the interface calls and where the user has a role | Only `pc1` and `pi1`. Any other component answers `401` |
 | Role | `vodafone-sales-agent` | `product-order-capture` |
-| Used for | Calls from an interface to a component | Calls from one component to another |
+| Used for | Calls from an interface to a component, and looking up the offerings of an order | Other calls from one component to another |
 
 ### The roles between components
 
@@ -367,14 +369,14 @@ A role connects each pair of components. It does up to two things: it tells the 
 
 | Caller | Role | On | Permission set | Whose token does it send? |
 |---|---|---|---|---|
-| Product Order Capture (`po1`) | `product-order-capture` | `pc1` | View, all organizations | Its own |
+| Product Order Capture (`po1`) | `product-order-capture` | `pc1` | View, all organizations. Used only when Product Order Capture does not check tokens | The user's |
 | Product Order Capture (`po1`) | `product-order-capture` | `pi1` | **Change** products, all organizations | Its own |
 | Service Catalog interface (`scui`) | `service-catalog-ui` | `sc1` | None | The user's |
 | Product Catalog interface (`pcui`) | `product-catalog-ui` | `pc1`, `sc1` | None | The user's |
 | Product ordering interface (`poui`) | `product-order-ui` | All five | None | The user's |
 | Inventory interface (`iui`) | `inventory-ui` | `pi1`, `si1` | None | The user's |
 
-The interfaces have no permissions of their own, so nobody can do more through an interface than with their own token. Product Order Capture covers all organizations, because it works for all of them. It must therefore check each order against the token of the user first, and it does: **Place an order for another organization** in folder 4 names another owner, and gets `403`.
+The interfaces have no permissions of their own, so nobody can do more through an interface than with their own token. Product Order Capture covers all organizations, because it works for all of them. It must therefore check each order against the token of the user first, and it does: **Place an order for another organization** in folder 4 names another owner, and gets `403`. **Order an offering of another organization** in folder 5 names an offering that the sales agent cannot see, and gets `422`, as for one that does not exist.
 
 ![What the Canvas and connect.mjs do to let Product Order Capture call the others](diagrams/component-roles.svg)
 
@@ -495,11 +497,12 @@ The owner has no name, because the permission set only holds the ID of the organ
 }
 ```
 
-Folder 5 ends with the limits of the component's own token:
+Folder 5 ends with what the component's own token is good for:
 
-| Request, with the token of Product Order Capture | Answer |
+| Request, with the token of Product Order Capture unless it says otherwise | Answer |
 |---|---|
 | List the offerings in the Product Catalog | `200`, with those of every organization. The sales agent only gets those of Vodafone |
+| Order an offering of Example MVNO Ltd, with the token of the sales agent | `422`. The component can see that offering, and the sales agent cannot |
 | Create a product catalog | `403`. The role may only view there |
 | List the service catalogs | `401`. The token is not meant for that component |
 

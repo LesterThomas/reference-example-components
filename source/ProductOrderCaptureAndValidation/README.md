@@ -45,7 +45,7 @@ The main API microservice lives in `productOrderingMicroservice/implementation/`
 | `service/EventsSubscriptionService.js` | Delegates hub register/unregister to `notificationUtils` |
 | `service/NotificationListenersClientSideService.js` | Stub implementations for incoming notification listener endpoints |
 | `utils/downstreamAPI.js` | Extended downstream API client — supports multiple named dependency URLs (parameterised by `dependencyName`) and both GET and POST operations |
-| `utils/componentClient.js` | Signs in as the component's own Keycloak client, and adds the token to the calls to the catalog and the inventory |
+| `utils/componentClient.js` | Signs in as the component's own Keycloak client, and adds the token to the calls to the inventory. The calls to the catalog have the caller's token when access is checked |
 | `utils/authorization.js`, `accessToken.js`, `rolePermissions.js`, `organizationScope.js` | Role-based access, see below |
 | `utils/ownership.js` | Who owns what in this API |
 | `utils/orderOwner.js` | Sets the owner of an order from the caller's role |
@@ -71,8 +71,8 @@ The main API microservice lives in `productOrderingMicroservice/implementation/`
 
 `service/ProductOrderService.js` implements the TMFC002-specific flow on `createProductOrder`:
 
-1. Extracts all `productOrderItem[].productOffering.id` values from the request.
-2. Calls `retrieveFromDownstreamAPI('downstreamproductcatalog', 'productOffering', id)` for each — returns HTTP 422 if any offering is not found.
+1. Extracts all `productOrderItem[].productOffering.id` values from the request, including those of nested items.
+2. Calls `retrieveFromDownstreamAPI('downstreamproductcatalog', 'productOffering', id, callerAuthorization)` for each — returns HTTP 422 if any offering is not found, or the caller cannot see it. A change to an order (`patchProductOrder`) does the same for the offerings that it adds.
 3. Sets `state: 'acknowledged'` and `orderDate` on the order, then persists it to MongoDB.
 4. For each order item with `action: 'add'`, calls `createInDownstreamAPI('downstreamproductinventory', 'product', productPayload)` to create the product instance.
 5. Publishes a `ProductOrderCreateEvent` event to registered listeners.
@@ -88,6 +88,8 @@ The TMF622 API can check every request against the roles in the caller's token. 
 3. **Organization.** An order belongs to the organization in its `relatedParty` that has the role `Owner` and the `@referredType` `Organization`. A cancellation belongs to the owner of its `productOrder`. Another party that they name, such as the customer, gets no access from that.
 
 4. **Owner.** The component sets the owner of a new order, from the one organization that the caller's role covers. A request does not need to name it, and cannot name another. A caller whose roles cover several organizations, or all of them, cannot place an order. The owner never changes after that. The organization's id comes from the permission set, which holds no name, so the owner has none.
+
+5. **Offerings.** A caller can order exactly the offerings that the Product Catalog lets that caller retrieve, also those of another organization. The component asks the catalog with the caller's own token. The catalog has its own roles and permission sets, so the caller needs a role there too, and a token that is also meant for that component.
 
 A request names the customer, with the role `Customer`:
 
@@ -114,13 +116,15 @@ The component does not require a customer. If it does not check access, it store
 | An order of another organization | 404 |
 | A new or changed order that names another owner | 403 |
 | A new order from a caller whose roles do not cover exactly one organization | 403, before the catalog or the inventory is called |
-| The keys or the permission sets cannot be read | 503 |
+| A new order, or a change that adds an item, with an offering that does not exist or that the caller cannot retrieve | 422, the same for both |
+| The same, with a token that is not valid for the Product Catalog | 403 |
+| The keys or the permission sets cannot be read, or the Product Catalog does not answer | 503 |
 
-**Calls to the catalog and the inventory** carry a token of the component's own Keycloak client, and not the caller's. That client needs a role in each of them:
+**Calls to the inventory** carry a token of the component's own Keycloak client, and not the caller's. So do calls to the catalog when access is not checked (`off` or `log`), because the caller is not known then. That client needs a role in each of them:
 
 | Component | Permission |
 |---|---|
-| Product Catalog | `Read` on `ProductOffering` |
+| Product Catalog | `Read` on `ProductOffering`, used only with `off` or `log`. With `enforce` the role still connects the two components, if the Canvas uses Keycloak for that |
 | Product Inventory | `ReadWrite` on `Product` |
 
 ### Tests
@@ -140,7 +144,7 @@ The images are published to the `tmforumodacanvas` Docker Hub organization by th
 
 | Image | Dockerfile |
 |-------|------------|
-| `lesterthomas/productorderingapi:1.0.2` | `productordering-dockerfile` |
+| `lesterthomas/productorderingapi:1.0.3` | `productordering-dockerfile` |
 | `tmforumodacanvas/productordercaptureandvalidationmetrics:1.0.0` | `openMetricsMicroservice-dockerfile` |
 | `tmforumodacanvas/productorderprocessor:1.0.0` | `productorderprocessor-dockerfile` |
 | `tmforumodacanvas/productorderinitialization:1.0.0` | `productorderinitialization-dockerfile` |
