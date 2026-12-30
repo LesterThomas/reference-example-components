@@ -95,9 +95,8 @@ The component knows only OpenID Connect, and nothing about the product behind it
 | `discovery_url` | The provider's discovery document. Without it, `<first issuer>/.well-known/openid-configuration` | `authorization.discoveryUrl` |
 | `jwks_uri` | The provider's public keys. Without it, from the discovery document | `authorization.jwksUrl` |
 | `token_endpoint` | Where the component gets its own tokens. Without it, from the discovery document | `componentClient.tokenUrl` |
-| `client_id` | The component's client | `authorization.clientId` |
 | `audience` | The value that the `aud` claim must contain | `authorization.audience` |
-| `roles_claim` | The claim that holds the roles: a name, or a path with dots. `{clientId}` stands for the client. Without it, `roles` | `authorization.rolesClaim` |
+| `roles_claim` | The claim that holds the roles: a name, or a path with dots. Without it, `roles` | `authorization.rolesClaim` |
 | `scope` | The scope that the component asks for in its own tokens, if the provider needs one | `componentClient.scope` |
 
 Only `issuer` is required. If your Canvas's identity operator does not write this ConfigMap yet, set the overrides yourself, or name a ConfigMap of your own in `authorization.configMapName`. A provider can also need a scope for each API that the component calls. That one comes from the Canvas's info service, as a `scope` next to the `url` of the called API, or from `componentClient.scopes`. No Canvas operator writes it yet.
@@ -203,7 +202,7 @@ You can configure the following aspects of the component by changing the values 
 | `component.dependentAPIs.rejectUnauthorizedCertificates` | `false` | When `true`, the API microservice will reject self-signed TLS certificates from downstream APIs. |
 | `security.authorization.mode` | `off` | Role-based access: `off`, `log` or `enforce` |
 | `security.authorization.configMapName` | `<release name>-<component name>-identity` | The ConfigMap with the identity provider's settings, which the Canvas's identity operator writes |
-| `security.authorization.issuer`, `discoveryUrl`, `jwksUrl`, `rolesClaim`, `clientId`, `audience` | empty | Override one key of that ConfigMap. See [Settings for your identity provider](#settings-for-your-identity-provider) |
+| `security.authorization.issuer`, `discoveryUrl`, `jwksUrl`, `rolesClaim`, `audience` | empty | Override one key of that ConfigMap. See [Settings for your identity provider](#settings-for-your-identity-provider) |
 | `security.authorization.administratorRole` | `permissionsAdministrator` | The only role that may change the permission sets. It can always read them all |
 | `security.componentClient.tokenUrl`, `scope` | empty | Override one key of that ConfigMap |
 | `security.componentClient.scopes` | `{}` | Override the scope of an API that the component calls, by the name of the dependent API: `downstreamproductcatalog`, `downstreamproductinventory` |

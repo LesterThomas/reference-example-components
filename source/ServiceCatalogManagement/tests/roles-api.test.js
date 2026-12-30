@@ -58,7 +58,7 @@ async function start(env) {
       PORT: String(port), COMPONENT_NAME: COMPONENT, NODE_ENV: 'production', NO_PROXY: '127.0.0.1',
       MONGODB_HOST: mongoHost, MONGODB_PORT: mongoPort, MONGODB_DATABASE: database
     }, env && { AUTHORIZATION_ISSUER: ISSUER + ',' + INTERNAL_ISSUER, AUTHORIZATION_JWKS_URL: supportUrl + '/certs',
-      AUTHORIZATION_ROLES_CLAIM: 'resource_access.{clientId}.roles', AUTHORIZATION_ADMIN_ROLE: ADMIN,
+      AUTHORIZATION_ROLES_CLAIM: `resource_access.${COMPONENT}.roles`, AUTHORIZATION_ADMIN_ROLE: ADMIN,
       COMPONENT_CLIENT_TOKEN_URL: supportUrl + '/token', COMPONENT_CLIENT_DIR: secretDir }, env)
   });
   child.stdout.on('data', data => { instance.output += data; });

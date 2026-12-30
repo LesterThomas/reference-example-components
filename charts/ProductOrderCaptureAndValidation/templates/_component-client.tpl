@@ -18,7 +18,6 @@ The environment variables only override the ConfigMap, for a Canvas that does no
   "OIDC_DISCOVERY_URL" $auth.discoveryUrl
   "AUTHORIZATION_JWKS_URL" $auth.jwksUrl
   "AUTHORIZATION_ROLES_CLAIM" $auth.rolesClaim
-  "AUTHORIZATION_CLIENT_ID" $auth.clientId
   "AUTHORIZATION_AUDIENCE" $auth.audience
   "COMPONENT_CLIENT_TOKEN_URL" $client.tokenUrl
   "COMPONENT_CLIENT_SCOPE" $client.scope

@@ -19,15 +19,24 @@ const TOKEN_ERRORS = ['ERR_JWT_CLAIM_VALIDATION_FAILED', 'ERR_JWT_INVALID', 'ERR
   'ERR_JWS_SIGNATURE_VERIFICATION_FAILED', 'ERR_JWKS_NO_MATCHING_KEY', 'ERR_JOSE_ALG_NOT_ALLOWED',
   'ERR_JOSE_NOT_SUPPORTED'];
 
+/** A name on the path can have dots itself, such as https://example.com/roles, so the longest name goes first. */
+function claimAt(value, path) {
+  if (value === null || typeof value !== 'object') return undefined;
+  if (Object.prototype.hasOwnProperty.call(value, path)) return value[path];
+  for (let dot = path.lastIndexOf('.'); dot > 0; dot = path.lastIndexOf('.', dot - 1)) {
+    const name = path.slice(0, dot);
+    const found = Object.prototype.hasOwnProperty.call(value, name) ? claimAt(value[name], path.slice(dot + 1)) : undefined;
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
 /**
  * OpenID Connect does not say which claim holds the roles, so its name is configured. It is the
- * name of a claim, or a path with dots into nested claims. {clientId} stands for the client's id.
+ * name of a claim, or a path with dots into nested claims.
  */
-function rolesIn(payload, rolesClaim, clientId) {
-  const own = (value, name) => value && Object.prototype.hasOwnProperty.call(value, name) ? value[name] : undefined;
-  // The name first, because it can have dots itself, such as https://example.com/roles
-  const roles = own(payload, rolesClaim) ||
-    rolesClaim.split('.').reduce((value, name) => own(value, name.replace('{clientId}', clientId)), payload);
+function rolesIn(payload, rolesClaim) {
+  const roles = claimAt(payload, rolesClaim);
   return (Array.isArray(roles) ? roles : [roles]).filter(role => typeof role === 'string');
 }
 
@@ -80,7 +89,7 @@ function createTokenValidator(isOwnToken) {
     if (payload.at_hash || payload.c_hash) {
       throw new TError(TErrorEnum.INVALID_CREDENTIALS, 'An ID token is not an access token');
     }
-    return { subject: payload.sub, client, isComponent, roles: rolesIn(payload, rules.rolesClaim, rules.clientId) };
+    return { subject: payload.sub, client, isComponent, roles: rolesIn(payload, rules.rolesClaim) };
   };
 }
 

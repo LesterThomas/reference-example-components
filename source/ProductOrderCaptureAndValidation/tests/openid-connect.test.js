@@ -43,7 +43,7 @@ const PROVIDERS = {
     issuer: `https://login.microsoftonline.com/${GUIDS.tenant}/v2.0`,
     clientId: GUIDS.client,
     methods: ['client_secret_post', 'private_key_jwt', 'client_secret_basic'],
-    settings: () => ({ client_id: GUIDS.client, audience: GUIDS.api, roles_claim: 'roles', scope: `api://${GUIDS.api}/.default` }),
+    settings: () => ({ audience: GUIDS.api, roles_claim: 'roles', scope: `api://${GUIDS.api}/.default` }),
     scope: `api://${GUIDS.inventory}/.default`,
     user: roles => ({ aud: GUIDS.api, azp: 'the-interface', ver: '2.0', tid: GUIDS.tenant, scp: 'access_as_user', roles }),
     own: scope => {
@@ -71,7 +71,7 @@ const PROVIDERS = {
     settings: url => ({
       issuer: 'http://localhost:8083/auth/realms/odari,http://keycloak.canvas:8083/auth/realms/odari',
       discovery_url: undefined, jwks_uri: url + '/some/keys', token_endpoint: url + '/some/sign-in',
-      client_id: COMPONENT, audience: COMPONENT, roles_claim: 'resource_access.{clientId}.roles'
+      audience: COMPONENT, roles_claim: `resource_access.${COMPONENT}.roles`
     }),
     user: roles => ({ typ: 'Bearer', aud: [COMPONENT, 'account'], azp: 'the-interface', resource_access: { [COMPONENT]: { roles } } }),
     own: () => ({ typ: 'Bearer', aud: ['inventory', 'account'], azp: COMPONENT, sub: 'a-service-account' }),

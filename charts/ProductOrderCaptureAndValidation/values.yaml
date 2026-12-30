@@ -61,12 +61,9 @@ security:
     discoveryUrl: ""
     # Where the public keys are, if it is not the address in the discovery document
     jwksUrl: ""
-    # The claim that holds the roles of the caller. Dots lead into nested claims, and {clientId} is
-    # the clientId below. Defaults to roles
+    # The claim that holds the roles of the caller. Dots lead into nested claims. Defaults to roles
     rolesClaim: ""
-    # The component's client. Defaults to <release name>-<component name>
-    clientId: ""
-    # The value that the "aud" claim must contain. Defaults to clientId
+    # The value that the "aud" claim must contain. Defaults to <release name>-<component name>
     audience: ""
   # The client that the Canvas creates for this component at the identity provider. The component signs
   # in with it to call other components, which decide what its roles allow

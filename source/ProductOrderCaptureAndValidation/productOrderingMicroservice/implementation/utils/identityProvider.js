@@ -17,7 +17,6 @@ const OVERRIDES = {
   discovery_url: process.env.OIDC_DISCOVERY_URL, // if it is not at <issuer>/.well-known/openid-configuration
   jwks_uri: process.env.AUTHORIZATION_JWKS_URL, // these two: if they are not the ones in the discovery document
   token_endpoint: process.env.COMPONENT_CLIENT_TOKEN_URL,
-  client_id: process.env.AUTHORIZATION_CLIENT_ID,
   audience: process.env.AUTHORIZATION_AUDIENCE, // the value that the "aud" claim must contain
   roles_claim: process.env.AUTHORIZATION_ROLES_CLAIM, // see rolesIn in accessToken.js
   scope: process.env.COMPONENT_CLIENT_SCOPE // to ask for in a token for this component
@@ -45,8 +44,7 @@ async function readSettings() {
     discoveryUrl: values.discovery_url || (issuers[0] && issuers[0].replace(/\/$/, '') + '/.well-known/openid-configuration'),
     jwksUrl: values.jwks_uri,
     tokenUrl: values.token_endpoint,
-    clientId: values.client_id || process.env.COMPONENT_NAME,
-    audience: values.audience || values.client_id || process.env.COMPONENT_NAME,
+    audience: values.audience || process.env.COMPONENT_NAME,
     rolesClaim: values.roles_claim || 'roles',
     scope: values.scope
   };
@@ -88,8 +86,8 @@ function discover(url) {
 
 /** What is needed to check a token. Throws if it is not known yet. */
 async function tokenRules() {
-  const { issuers, discoveryUrl, jwksUrl, audience, clientId, rolesClaim } = await getSettings();
-  const rules = { audience, clientId, rolesClaim };
+  const { issuers, discoveryUrl, jwksUrl, audience, rolesClaim } = await getSettings();
+  const rules = { audience, rolesClaim };
   if (jwksUrl && issuers.length > 0) return { ...rules, issuers, jwksUrl };
   // The provider can have another name in the cluster, where other components sign in
   const { issuer, jwks_uri: discovered } = await discover(discoveryUrl);
