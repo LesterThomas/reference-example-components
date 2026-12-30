@@ -90,7 +90,7 @@ These files started as copies of the `templates/source/utils/` directory in the 
 | `retrieveResource.js` | Generic retrieve (GET by id) |
 | `writeResource.js` | Generic create, patch and delete, which also publish the event |
 | `authorization.js` | Middleware and checks for role-based access, see below |
-| `accessToken.js` | Validates a Keycloak access token and reads its roles |
+| `accessToken.js` | Validates an access token and reads its roles |
 | `rolePermissions.js` | Looks up what a role may do in the TMF672 permission sets |
 | `organizationScope.js` | Works out which organization each resource belongs to |
 | `operationsUtils.js` | `traverse`, `processCommonAttributes`, `addHref` |
@@ -101,15 +101,16 @@ These files started as copies of the `templates/source/utils/` directory in the 
 | `errorUtils.js` | `TError`, `TErrorEnum`, `sendError` |
 | `writer.js` | HTTP response helpers |
 | `downstreamAPI.js` | Helpers for calling dependent APIs |
-| `componentClient.js` | Signs in as the component's own Keycloak client, and adds the token to calls to other components |
+| `componentClient.js` | Signs in as the component's own client at the identity provider, and adds the token to calls to other components |
+| `identityProvider.js` | Reads the identity provider's settings from the ConfigMap that the Canvas provides, and its OpenID Connect discovery document |
 | `instrumentationUtil.js` | OpenTelemetry instrumentation setup |
 
 ## Role-based access
 
 The Service Catalog and Service Quality Management APIs can check every request against the roles in the caller's token. Both use the same rules and the same files, so change `utils/` in one service and copy the file to the other. A test compares them. The chart's `security.authorization.mode` sets `AUTHORIZATION_MODE`: `off` (the default), `log` or `enforce`. The [chart README](../../charts/ServiceCatalogManagement/README.md#role-based-access) says how to turn it on and what it does not cover yet.
 
-1. **Token.** The signature, issuer, expiry and audience are checked with the issuer's public keys. The roles are the ones under `resource_access.<client id>.roles`.
-2. **Permissions.** Each role is the `involvementRole` of a TMF672 `PermissionSpecificationSet`. The Canvas creates the Keycloak role from the set's `name`, so keep the two the same. `function` is a resource's class name and `action` is `Read` or `ReadWrite`. Permissions on catalogs, categories, candidates, specifications, service level specifications and service level objectives need a characteristic named `organizationId`, with the ids of the organizations the role covers or `*` for all. A permission with no limit, or with one the component does not know, grants nothing. Several roles are combined. Answers are kept for 10 seconds.
+1. **Token.** The signature, issuer, expiry and audience are checked with the issuer's public keys. The Canvas says which claim holds the roles.
+2. **Permissions.** Each role is the `involvementRole` of a TMF672 `PermissionSpecificationSet`. The Canvas creates the role from the set's `name`, so keep the two the same. `function` is a resource's class name and `action` is `Read` or `ReadWrite`. Permissions on catalogs, categories, candidates, specifications, service level specifications and service level objectives need a characteristic named `organizationId`, with the ids of the organizations the role covers or `*` for all. A permission with no limit, or with one the component does not know, grants nothing. Several roles are combined. Answers are kept for 10 seconds.
 3. **Organization.** A catalog belongs to the organization in its `relatedParty` that has the role `Owner` and the `@referredType` `Organization`. TMF633 v4 has no `relatedParty` on categories and candidates, so they belong to the organization of the catalog that contains them, and so do the specifications of those candidates. A specification can also name its own owner. TMF657 v4 has no `relatedParty` at all, so a service level specification belongs to the organizations of the service specifications that list it in `serviceLevelSpecification`, and its objectives belong to the same ones.
 
 ```json
@@ -144,7 +145,7 @@ The TMF672 API (`permissionspecapi`, whose source is in [`ProductCatalog`](../Pr
 - With `enforce`, the Component declares this role and the Canvas role as static roles, because the job that creates the Canvas role has no token.
 - The entry point lists every operation for the administrator role, and only the GET operations for other roles. Otherwise it follows the same rules as the ones of the other two APIs.
 - Registering a listener needs no token, because the Canvas registers one without it. Listeners are told the id, name and role of the set that changed, and not its permissions.
-- The Service Catalog and Service Quality Management APIs read the permission sets of the caller's roles from this API with the caller's own token, like other applications such as the [user interface](../ServiceCatalogUI/). An event has no token of the listener. To decide who receives it, they read the listener's sets with a token of the component's own Keycloak client. This API lets that client's service account read every set and change none, without a role.
+- The Service Catalog and Service Quality Management APIs read the permission sets of the caller's roles from this API with the caller's own token, like other applications such as the [user interface](../ServiceCatalogUI/). An event has no token of the listener. To decide who receives it, they read the listener's sets with a token of the component's own client. This API lets that client's service account read every set and change none, without a role.
 - `/healthz` needs no token. It is for the startup probe and shows no data.
 
 Other components use the same image. Without `AUTHORIZATION_MODE` it needs no token, as before.

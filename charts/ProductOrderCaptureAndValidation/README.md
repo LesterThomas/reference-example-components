@@ -87,34 +87,9 @@ It works with any identity provider that supports OpenID Connect and issues its 
 
 #### Settings for your identity provider
 
-The component knows only OpenID Connect, and nothing about the product behind it. It gets the provider's details from the Canvas: the identity operator writes a ConfigMap `<release name>-<component name>-identity` when it creates the component's client. The pods read it while they run, so it can come after the component, and a change needs no restart. Until it exists, every request with a token gets a 503.
+The component knows only OpenID Connect, and gets the provider's details from a ConfigMap that the Canvas writes. Until it exists, every request with a token gets a 503. [Settings for your identity provider](../../docs/identity-provider.md) lists the settings, how to override them, and the values for Entra ID.
 
-| Key of the ConfigMap | What it holds | Override in `security` |
-|---|---|---|
-| `issuer` | Accepted `iss` claims of the tokens, separated with commas | `authorization.issuer` |
-| `discovery_url` | The provider's discovery document. Without it, `<first issuer>/.well-known/openid-configuration` | `authorization.discoveryUrl` |
-| `jwks_uri` | The provider's public keys. Without it, from the discovery document | `authorization.jwksUrl` |
-| `token_endpoint` | Where the component gets its own tokens. Without it, from the discovery document | `componentClient.tokenUrl` |
-| `audience` | The value that the `aud` claim must contain | `authorization.audience` |
-| `roles_claim` | The claim that holds the roles: a name, or a path with dots. Without it, `roles` | `authorization.rolesClaim` |
-| `scope` | The scope that the component asks for in its own tokens, if the provider needs one | `componentClient.scope` |
-
-Only `issuer` is required. If your Canvas's identity operator does not write this ConfigMap yet, set the overrides yourself, or name a ConfigMap of your own in `authorization.configMapName`. A provider can also need a scope for each API that the component calls. That one comes from the Canvas's info service, as a `scope` next to the `url` of the called API, or from `componentClient.scopes`. No Canvas operator writes it yet.
-
-For Entra ID, these are the values:
-
-| Key | Value |
-|---|---|
-| `issuer` | `https://login.microsoftonline.com/<tenant id>/v2.0` |
-| `audience` | The application id of the component's app registration |
-| `roles_claim` | `roles` |
-| `scope` | `api://<application id of the component>/.default` |
-| scope of a called API | `api://<application id of the called component>/.default` |
-
-They follow Entra ID's documentation and were tested with a stand-in that issues tokens like it, not with Entra ID itself. In the app registration, set `requestedAccessTokenVersion` to 2, or the tokens have another issuer. Two things there need more than settings:
-
-* **Orders look up offerings with the user's own token**, so that token must be valid for the Product Catalog too. A token from Entra ID has one audience. Both components must therefore accept the same `audience`, or else every order gets a 403.
-* **The client and the roles.** The Canvas's identity operator creates these in Keycloak only. For another provider, create them yourself, with the Secret that `componentClient.secretName` names.
+**Orders look up offerings with the user's own token**, so that token must be valid for the Product Catalog too. A token from Entra ID has one audience. Both components must therefore accept the same `audience`, or else every order gets a 403.
 
 With `mode=enforce`, the chart also makes its Services `ClusterIP` instead of `NodePort`, because a NodePort lets callers go around the gateway. To turn the checks off again, set the mode to `off`, after deleting the permission set of the Canvas role: the job that creates it runs again.
 

@@ -47,7 +47,7 @@ images:
   # PartyManagement
   - name: partymanagementapi
     organization: lesterthomas
-    version: 1.0.1
+    version: 1.0.2
     context: source/PartyManagement
     dockerfile: partymanagement-dockerfile
     paths:
@@ -82,7 +82,7 @@ images:
   # ProductCatalog
   - name: productcatalogapi
     organization: lesterthomas
-    version: 1.1.1
+    version: 1.1.2
     context: source/ProductCatalog
     dockerfile: prodcat-v4-dockerfile
     paths:
@@ -92,7 +92,7 @@ images:
     republishedFrom: lesterthomas/productcatalogapi:1.6
   - name: productcatalogapiv5
     organization: lesterthomas
-    version: 1.0.1
+    version: 1.0.2
     context: source/ProductCatalog
     dockerfile: prodcat-v5-dockerfile
     paths:
@@ -117,7 +117,7 @@ images:
     republishedFrom: lesterthomas/productcatalogmcp:0.14
   - name: promotionmgmtapi
     organization: lesterthomas
-    version: 1.0.1
+    version: 1.0.2
     context: source/ProductCatalog
     dockerfile: promotionmgmt-dockerfile
     paths:
@@ -144,7 +144,7 @@ images:
   # ProductInventory
   - name: productinventoryapi
     organization: lesterthomas
-    version: 1.0.3
+    version: 1.0.4
     context: source/ProductInventory
     dockerfile: productinventory-dockerfile
     paths:
@@ -221,7 +221,7 @@ images:
   # ServiceCatalogManagement
   - name: servicecatalogapi
     organization: lesterthomas
-    version: 1.0.5
+    version: 1.0.6
     context: source/ServiceCatalogManagement
     dockerfile: svcatapi-dockerfile
     paths:
@@ -230,7 +230,7 @@ images:
     republishedFrom: lesterthomas/servicecatalogapi:0.2
   - name: servicequalityapi
     organization: lesterthomas
-    version: 1.0.3
+    version: 1.0.4
     context: source/ServiceCatalogManagement
     dockerfile: svcqualapi-dockerfile
     paths:
@@ -239,7 +239,7 @@ images:
     republishedFrom: lesterthomas/servicequalityapi:0.2
   - name: processflowapi
     organization: lesterthomas
-    version: 1.0.2
+    version: 1.0.3
     context: source/ServiceCatalogManagement
     dockerfile: procflowapi-dockerfile
     paths:
@@ -296,7 +296,7 @@ images:
   # ServiceInventory
   - name: serviceinventoryapi
     organization: lesterthomas
-    version: 1.0.3
+    version: 1.0.4
     context: source/ServiceInventory
     dockerfile: serviceinventory-dockerfile
     paths:
@@ -330,7 +330,7 @@ images:
   # ServiceOrderManagement
   - name: serviceorderapi
     organization: lesterthomas
-    version: 1.0.2
+    version: 1.0.3
     context: source/ServiceOrderManagement
     dockerfile: serviceordermanagement-dockerfile
     paths:

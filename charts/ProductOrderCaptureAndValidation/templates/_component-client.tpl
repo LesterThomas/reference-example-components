@@ -11,7 +11,7 @@ The environment variables only override the ConfigMap, for a Canvas that does no
   value: /var/run/config/identity
 - name: COMPONENT_CLIENT_DIR
   value: /var/run/secrets/component-client
-{{- $auth := .Values.security.authorization }}
+{{- $auth := .Values.security.authorization | default dict }}
 {{- $client := .Values.security.componentClient }}
 {{- range $name, $value := dict
   "AUTHORIZATION_ISSUER" $auth.issuer
@@ -48,7 +48,7 @@ volumeMounts:
 volumes:
 - name: identity
   configMap:
-    name: {{ .Values.security.authorization.configMapName | default (printf "%s-identity" $component) }}
+    name: {{ (.Values.security.authorization | default dict).configMapName | default (printf "%s-identity" $component) }}
     optional: true
 - name: component-client
   secret:

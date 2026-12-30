@@ -63,26 +63,24 @@ The Service Catalog API, its MCP server, the Service Quality Management API and 
 
 ```
 helm upgrade <release name> oda-components/servicecatalogmanagement -n components \
-  --set security.authorization.mode=log \
-  --set security.authorization.issuer=https://<keycloak host>/realms/<realm> \
-  --set security.authorization.jwksUrl=http://<keycloak service>:<port>/realms/<realm>/protocol/openid-connect/certs
+  --set security.authorization.mode=log
 ```
 
 1. Give each catalog an owner: a `relatedParty` with the role `Owner` and the `@referredType` `Organization`.
 2. Create a permission set for each role in the component's TMF672 API, limited by `organizationId`. Until step 4 this needs no token. The [source README](../../source/ServiceCatalogManagement/README.md#role-based-access) has the format and the rules.
 3. Install with `mode=log`. The APIs then write what they would allow or refuse to their logs, and refuse nothing.
 4. Change to `mode=enforce`.
-5. In Keycloak, give the role `permissionsAdministrator` on the component's client to whoever manages the permission sets. From now on, only they can change them, and everyone else can read only the sets of their own roles, unless a role has a permission on `PermissionSpecificationSet`. If the component was already installed, add the role to the client yourself first: the Component declares it, but the Canvas's component operator does not pass on roles that an upgrade adds.
+5. In the identity provider, give the role `permissionsAdministrator` on the component's client to whoever manages the permission sets. From now on, only they can change them, and everyone else can read only the sets of their own roles, unless a role has a permission on `PermissionSpecificationSet`. If the component was already installed, add the role to the client yourself first: the Component declares it, but the Canvas's component operator does not pass on roles that an upgrade adds.
 
 **Upgrading from chart 1.0.11 or earlier with `enforce` on.** The Service Quality Management API did not check tokens before chart 1.0.12. It now needs a token, and a role needs permissions on `ServiceLevelObjective` and `ServiceLevelSpecification` that are limited by `organizationId`. Add them to the permission sets of the roles that use service levels, because a permission without that limit grants nothing. For the [demo users](../../source/EndToEndDemo/USERS.md), run `setup.mjs` again.
 
 To try this out with ready-made roles, users and catalogs, use the [access control test data](../../source/ServiceCatalogManagement/tests/AccessControl/README.md).
 
-`issuer` must equal the `iss` claim of the tokens, which depends on the host name that clients use to reach Keycloak. `jwksUrl` can be a different, in-cluster address. The token's `aud` must contain the component's Keycloak client. Keycloak adds it when a user signs in through another client and has a role on this one. A token issued to the component's own client does not have it.
+The component works with any identity provider that supports OpenID Connect and issues its access tokens as JWTs. The Canvas provides the settings, so the chart needs none. See [Settings for your identity provider](../../docs/identity-provider.md).
 
 With `mode=enforce`, the chart also makes its Services `ClusterIP` instead of `NodePort`, because a NodePort lets callers go around the gateway and reach MongoDB directly.
 
-**Events.** A listener receives only the events that the roles of whoever registered it may read. The component looks these roles up for each event, with a token of its own Keycloak client, as [Calling other components](#calling-other-components) describes. Until the Canvas's credentials operator has created the Secret, registered listeners receive nothing. Requests and the component's own metrics do not depend on it.
+**Events.** A listener receives only the events that the roles of whoever registered it may read. The component looks these roles up for each event, with a token of its own, as [Calling other components](#calling-other-components) describes. Until the Canvas's credentials operator has created the Secret, registered listeners receive nothing. Requests and the component's own metrics do not depend on it.
 
 **What is not protected yet.** Do not rely on `enforce` alone where callers are not trusted:
 
@@ -92,11 +90,11 @@ With `mode=enforce`, the chart also makes its Services `ClusterIP` instead of `N
 
 ### Calling other components
 
-The component calls the APIs that it depends on as itself, and not as the person whose request it is handling. The Canvas creates a Keycloak client for every component, and its [credentials operator](https://github.com/tmforum-oda/oda-canvas/tree/main/source/operators/TMFOP004-Credentials-Management) writes that client's id and secret to the Secret `<release name>-<component name>-secret`. The component signs in with them, and adds the token to its calls.
+The component calls the APIs that it depends on as itself, and not as the person whose request it is handling. The Canvas creates a client for every component at the identity provider, and its [credentials operator](https://github.com/tmforum-oda/oda-canvas/tree/main/source/operators/TMFOP004-Credentials-Management) writes that client's id and secret to the Secret `<release name>-<component name>-secret`. The component signs in with them, and adds the token to its calls.
 
 1. Install the credentials operator. It has its own Helm chart.
-2. With `security.authorization` set, there is nothing to configure: the token endpoint is next to `jwksUrl`. Otherwise set `security.componentClient.tokenUrl` to Keycloak's token endpoint, as the pods reach it: `http://<keycloak service>:<port>/realms/<realm>/protocol/openid-connect/token`. Use the same address as the `jwksUrl` of the component that it calls, because Keycloak names that address as the issuer of the token.
-3. In Keycloak, give the service account of this component's client a role on the client of the component that it calls. That role needs a permission set in the other component. With the Canvas's Keycloak-based dependency operator, giving the role also connects the two components.
+2. The token endpoint comes from the Canvas too. Some providers need a scope for each called API, see [Settings for your identity provider](../../docs/identity-provider.md). Check that the called component accepts the issuer of these tokens, because some providers name the address where the component signed in.
+3. In the identity provider, give the service account of this component's client a role on the client of the component that it calls. That role needs a permission set in the other component. With the Canvas's Keycloak-based dependency operator, giving the role also connects the two components.
 
 The other component decides what this component may do, and does not see who the person is, so this component must check what the person may ask for. Without a token endpoint or the Secret, calls have no token, and a component that checks tokens refuses them. The Secret can be created later: the pods do not need a restart.
 
@@ -153,24 +151,23 @@ helm install r1 .\servicecatalogmanagement --set permissionspec.enabled=false -n
 |---|---|---|
 | `mongodb.port` | `27017` | Port for the MongoDB instance (host derived from release name) |
 | `mongodb.database` | `tmf` | Database name |
-| `svcatapi.image` | `lesterthomas/servicecatalogapi:1.0.5` | Docker image for the Service Catalog API microservice |
+| `svcatapi.image` | `lesterthomas/servicecatalogapi:1.0.6` | Docker image for the Service Catalog API microservice |
 | `svcatapi.otlp.console.enabled` | `false` | Log OpenTelemetry traces to console |
 | `svcatapi.otlp.protobuffCollector.enabled` | `true` | Send OpenTelemetry traces to the OTLP collector |
 | `svcatapi.otlp.protobuffCollector.url` | `http://observability-opentelemetry-collector...` | OTLP collector endpoint URL |
-| `svcqualapi.image` | `lesterthomas/servicequalityapi:1.0.3` | Docker image for the Service Quality Management API microservice |
+| `svcqualapi.image` | `lesterthomas/servicequalityapi:1.0.4` | Docker image for the Service Quality Management API microservice |
 | `processflow.enabled` | `false` | Deploy the TMF701 Process Flow Management API microservice |
-| `processflow.image` | `lesterthomas/processflowapi:1.0.2` | Docker image for the Process Flow API microservice |
+| `processflow.image` | `lesterthomas/processflowapi:1.0.3` | Docker image for the Process Flow API microservice |
 | `component.MCPServer.enabled` | `true` | Deploy the MCP server for AI agent access to the Service Catalog API |
 | `mcp.image` | `lesterthomas/servicecatalogmcp:1.0.2` | Docker image for the MCP server microservice |
 | `metrics.image` | `lesterthomas/servicecatalogmetrics:1.0.1` | Docker image for the open metrics microservice |
 | `permissionspec.enabled` | `true` | Use TMF672 PermissionSpecificationSet API (set `false` for TMF669 PartyRole) |
-| `permissionspec.image` | `lesterthomas/permissionspecapi:1.0.4` | Docker image for the TMF672 role management microservice |
+| `permissionspec.image` | `lesterthomas/permissionspecapi:1.0.5` | Docker image for the TMF672 role management microservice |
 | `security.authorization.mode` | `off` | Role-based access: `off`, `log` or `enforce` |
-| `security.authorization.issuer` | empty | Accepted `iss` claim of the tokens. Separate several with commas. The issuer at the address of `jwksUrl` is accepted too, with and without its port, for tokens of other components |
-| `security.authorization.jwksUrl` | empty | URL of the issuer's public keys, as reached from the cluster |
-| `security.authorization.clientId` | `<release name>-<component name>` | Keycloak client whose roles apply |
-| `security.authorization.audience` | the client id | Value that the `aud` claim must contain |
+| `security.authorization.configMapName` | `<release name>-<component name>-identity` | The ConfigMap with the identity provider's settings, which the Canvas's identity operator writes |
+| `security.authorization.issuer`, `discoveryUrl`, `jwksUrl`, `rolesClaim`, `audience` | empty | Override one key of that ConfigMap. See [Settings for your identity provider](../../docs/identity-provider.md) |
 | `security.authorization.administratorRole` | `permissionsAdministrator` | The only role that may change the permission sets. It can always read them all |
-| `security.componentClient.tokenUrl` | next to `jwksUrl` | Keycloak's token endpoint, as the pods reach it. Without it, calls to other components have no token |
-| `security.componentClient.secretName` | `<release name>-<component name>-secret` | Secret with `client_id` and `client_secret` of the component's own Keycloak client |
+| `security.componentClient.tokenUrl`, `scope` | empty | Override what the Canvas says about the identity provider. See [Settings for your identity provider](../../docs/identity-provider.md) |
+| `security.componentClient.scopes` | `{}` | Override the scope of an API that the component calls, by the name of the dependent API |
+| `security.componentClient.secretName` | `<release name>-<component name>-secret` | Secret with `client_id` and `client_secret` of the component's own client |
 | `partyrole.image` | `lesterthomas/partyroleapi:1.0.1` | Docker image for the TMF669 role management microservice |

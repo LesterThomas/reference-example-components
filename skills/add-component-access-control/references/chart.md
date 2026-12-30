@@ -5,19 +5,21 @@ the API on which the initialization Job registers the metrics listener.
 
 | Part | Change |
 |---|---|
-| `values.yaml` | `security.authorization`: `mode` (`off`), `issuer`, `jwksUrl`, `clientId`, `audience`, `administratorRole` |
-| `_authorization.tpl` | Checks those values, and gives the environment variables |
+| `values.yaml` | `security.authorization`: `mode` (`off`), `administratorRole`, and empty overrides of what the Canvas says about the identity provider |
+| `_authorization.tpl` | Checks the mode, and gives the environment variables |
 | API deployments | `AUTHORIZATION_*`, `INTERNAL_LISTENER_URL` on the first, and a probe on `/healthz` |
-| `_component-client.tpl`, `security.componentClient` | The credentials of the component's own Keycloak client, mounted in the named APIs and in others that call other components |
+| `_component-client.tpl`, `security.componentClient` | The Canvas's ConfigMap about the identity provider and the credentials of the component's own client, mounted in the named APIs, in others that call other components, and in the TMF672 API |
 | TMF672 deployment | `AUTHORIZATION_*`, and a probe on `/healthz`. The named APIs call its normal port, 8080, with the caller's token |
 | Services | `NodePort` becomes `ClusterIP` with `enforce`, because a NodePort goes around the gateway |
 | Initialization Jobs | Left out with `enforce`, because they send no token. The Component declares their roles in `componentRole` |
 
 ## By hand, after the script
 
-- **TMF672 image.** `permissionspec.image` must be a build that checks tokens: `lesterthomas/permissionspecapi:1.0.4`,
+- **TMF672 image.** `permissionspec.image` must be a build that checks tokens: `lesterthomas/permissionspecapi:1.0.5`,
   or a build of the same source or later from the organization that the chart uses. An older image
   has no `/healthz`, so the pod does not start.
+- **Identity operator.** The Canvas's TMFOP003 operator writes the ConfigMap `<release name>-<component name>-identity`.
+  On a Canvas whose operator does not, set the overrides (`docs/identity-provider.md`). Without either, tokens get a 503.
 - **Credentials operator.** The Canvas's TMFOP004 operator, which has its own chart, writes the Secret
   `<release name>-<component name>-secret`. Without it registered listeners receive no events.
 - **Images and versions.** Raise the version of each changed API image in `dockerbuild-config.yaml`, in
@@ -36,14 +38,13 @@ the API on which the initialization Job registers the metrics listener.
 
 ```bash
 for mode in off log enforce; do
-  helm lint charts/<C> --set security.authorization.mode=$mode \
-    --set security.authorization.issuer=http://keycloak/realms/odari --set security.authorization.jwksUrl=http://keycloak/certs
+  helm lint charts/<C> --set security.authorization.mode=$mode
 done
 ```
 
 Compare `helm template` before and after with the defaults: only the startup probes, and what you
-changed by hand, may differ. `log` or `enforce` without an issuer, or with `permissionspec.enabled=false`,
-must fail.
+changed by hand, may differ. `log` or `enforce` with `permissionspec.enabled=false` must fail. Nothing
+that the chart renders may name an identity provider's product.
 
 ## What stays unprotected
 

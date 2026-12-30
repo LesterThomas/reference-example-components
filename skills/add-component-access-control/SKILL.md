@@ -2,7 +2,7 @@
 name: add-component-access-control
 description: >
   Add role-based access control to an existing ODA Component, so that each caller sees and changes
-  only the data of the organizations that their role covers. It checks Keycloak tokens in the
+  only the data of the organizations that their role covers. It checks OpenID Connect tokens in the
   component's APIs, reads what each role may do from TMF672 permission sets, and adds
   off / log / enforce modes to the Helm chart. Use it whenever the user wants to:
   - Add authentication, authorization, access control, multi-tenancy or role-based access to a component or a TMF API
@@ -14,7 +14,8 @@ description: >
 
 # Add access control to an ODA Component
 
-The component starts with APIs that answer anyone. It ends with APIs that check a Keycloak token,
+The component starts with APIs that answer anyone. It ends with APIs that check an access token
+from any OpenID Connect provider,
 look up the caller's roles in the component's own TMF672 permission sets, and show or change only
 what belongs to the organizations those roles cover.
 
@@ -23,8 +24,9 @@ skill needs the component to have the TMF672 API (`permissionspec.enabled=true`)
 
 ## How it works
 
-1. **Token.** Signature, issuer, expiry and audience are checked. The roles are those under
-   `resource_access.<component>.roles`.
+1. **Token.** Signature, issuer, expiry and audience are checked. The Canvas writes
+   the provider's settings, and the claim that holds the roles, to a ConfigMap that the APIs read. The
+   component has no logic for one product. Keep it that way (`docs/identity-provider.md`).
 2. **Permissions.** Each role is a TMF672 `PermissionSpecificationSet`. A permission has a `function`
    (the resource's class name), an `action` (`Read` or `ReadWrite`) and a characteristic
    `organizationId`, with organization ids or `*`. Without that limit it grants nothing.
@@ -46,7 +48,7 @@ skill needs the component to have the TMF672 API (`permissionspec.enabled=true`)
 
 - `references/source.md`: ownership rules, the code, services that need a merge by hand
 - `references/chart.md`: the chart, turning it on, what stays unprotected
-- `references/canvas.md`: Keycloak and Canvas behaviour that causes refusals. Read it before you debug one
+- `references/canvas.md`: identity provider and Canvas behaviour that causes refusals. Read it before you debug one
 - `scripts/apply_access.py`, `scripts/apply_chart.py`: make the edits
 - `templates/`: the files that the scripts copy, and `templates/tests/` for the access test
 
@@ -102,7 +104,7 @@ API, and per resource a body that the API accepts, and `links` for its reference
 cd source/<C>/tests && node --test access.test.js
 ```
 
-It signs its own tokens and needs no Keycloak. It covers what is the same for every API. **Write more
+It signs its own tokens and needs no identity provider. It covers what is the same for every API. **Write more
 tests for the links between resources**, because that is where the agreed rules are: what a container
 shows, content that two organizations share, references that must be hidden, and moving a resource to
 another organization. `source/ServiceCatalogManagement/tests/authorization.test.js` has an example of each.

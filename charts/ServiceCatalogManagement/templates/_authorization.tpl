@@ -12,8 +12,6 @@ Checks security.authorization, and gives the mode: off, log or enforce.
 {{- if not .Values.permissionspec.enabled -}}
 {{- fail "security.authorization needs the TMF672 API, so set permissionspec.enabled=true" -}}
 {{- end -}}
-{{- $_ := required "security.authorization.issuer is required" $auth.issuer -}}
-{{- $_ := required "security.authorization.jwksUrl is required" $auth.jwksUrl -}}
 {{- end -}}
 {{- $mode -}}
 {{- end -}}
@@ -24,25 +22,13 @@ The environment variables that tell an API how to check tokens. Empty when the m
 {{- define "servicecatalogmanagement.authorizationEnv" -}}
 {{- $mode := include "servicecatalogmanagement.authorizationMode" . -}}
 {{- if ne $mode "off" -}}
-{{- $component := printf "%s-%s" .Release.Name .Values.component.name -}}
 - name: AUTHORIZATION_MODE
   value: {{ $mode | quote }}
-{{- /* Components sign in through the address inside the cluster, which Keycloak then names as the issuer. Istio can leave out its port. The keys are the same */}}
-{{- $internal := trimSuffix "/protocol/openid-connect/certs" .Values.security.authorization.jwksUrl }}
-{{- $issuers := splitList "," (nospace .Values.security.authorization.issuer) }}
-- name: AUTHORIZATION_ISSUER
-  value: {{ ternary $issuers (concat $issuers (list $internal (regexReplaceAll "^(https?://[^/:]+):[0-9]+" $internal "${1}"))) (eq $internal .Values.security.authorization.jwksUrl) | uniq | join "," | quote }}
-- name: AUTHORIZATION_JWKS_URL
-  value: {{ .Values.security.authorization.jwksUrl | quote }}
-- name: AUTHORIZATION_CLIENT_ID
-  value: {{ .Values.security.authorization.clientId | default $component | quote }}
-- name: AUTHORIZATION_AUDIENCE
-  value: {{ .Values.security.authorization.audience | default .Values.security.authorization.clientId | default $component | quote }}
 {{- end -}}
 {{- end -}}
 
 {{/*
-Where the TMF633 and TMF657 APIs read what each role may do. Empty when the mode is off.
+Where the APIs of the component read what each role may do. Empty when the mode is off.
 */}}
 {{- define "servicecatalogmanagement.permissionsEnv" -}}
 {{- if ne (include "servicecatalogmanagement.authorizationMode" .) "off" -}}

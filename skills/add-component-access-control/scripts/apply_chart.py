@@ -12,7 +12,8 @@ that out. The chart is one that create-oda-component writes. The script:
 1. adds templates/_authorization.tpl and _component-client.tpl, and security.authorization (off by
    default) and security.componentClient to values.yaml;
 2. gives the APIs and the TMF672 API their settings, and probes /healthz, which needs no token. The
-   APIs, and others that call other components, get the credentials of the component's own client;
+   APIs, and others that call other components, get the Canvas's settings for the identity provider
+   and the credentials of the component's own client;
 3. makes every NodePort Service ClusterIP when access is enforced;
 4. leaves out the two initialization Jobs when access is enforced, because they have no token,
    and declares their roles in the Component instead.
@@ -62,21 +63,20 @@ def edit_api(s, chart, name, listener):
         env += ("        - name: INTERNAL_LISTENER_URL\n"
                 "          value: http://{{.Release.Name}}-{{.Values.component.name}}-sm:4000/listener\n")
     env += "        {{- end }}\n"
-    # componentClientMount starts volumeMounts, so the variables go before it
-    s = replace(s, r'        (?:\{\{- with include "[\w-]+\.componentClientEnv"|imagePullPolicy:)', lambda m: env + m[0],
-                f"the deployment of {name}: componentClientEnv or imagePullPolicy after env")
+    # identityMounts starts volumeMounts, so the variables go before it
+    s = replace(s, r'        (?:\{\{- include "[\w-]+\.identityEnv"|imagePullPolicy:)', lambda m: env + m[0],
+                f"the deployment of {name}: identityEnv or imagePullPolicy after env")
     return replace(s, r"(startupProbe:\s*\n\s*httpGet:\s*\n\s*path: )[^\n]*", lambda m: m[1] + "/healthz",
                    f"the deployment of {name}: startupProbe.httpGet.path")
 
 
 def edit_component_client(s, chart, rel):
-    """Mounts the credentials of the component's own Keycloak client."""
-    if "componentClientVolume" in s:
+    """Mounts the Canvas's settings for the identity provider, and the credentials of the component's own client."""
+    if "identityVolumes" in s:
         return s
-    part = lambda name, indent: f'{{{{- with include "{chart}.{name}" . }}}}{{{{ . | trim | nindent {indent} }}}}{{{{- end }}}}\n'
-    s = replace(s, r"(?m)^ *imagePullPolicy:", lambda m: "        " + part("componentClientEnv", 8) + "        " + part("componentClientMount", 8) + m[0],
-                f"{rel}: imagePullPolicy after env")
-    return replace(s, r"(?m)^      containers:", lambda m: "      " + part("componentClientVolume", 6) + m[0], f"{rel}: containers")
+    part = lambda name, indent: f'{" " * indent}{{{{- include "{chart}.{name}" . | nindent {indent} }}}}\n'
+    s = replace(s, r"(?m)^ *imagePullPolicy:", lambda m: part("identityEnv", 8) + part("identityMounts", 8) + m[0], f"{rel}: imagePullPolicy after env")
+    return replace(s, r"(?m)^      containers:", lambda m: part("identityVolumes", 6) + m[0], f"{rel}: containers")
 
 
 def edit_role_deployment(s, chart):
@@ -93,7 +93,14 @@ def edit_role_deployment(s, chart):
         f'        {{{{- include "{chart}.authorizationEnv" . | nindent 8 }}}}\n'
         "        - name: AUTHORIZATION_ADMIN_ROLE\n"
         "          value: {{ .Values.security.authorization.administratorRole | quote }}\n"
+        "        {{- /* It signs in too, to recognize the tokens of the component itself */}}\n"
+        f'        {{{{- include "{chart}.identityEnv" . | nindent 8 }}}}\n'
+        f'        {{{{- include "{chart}.identityMounts" . | nindent 8 }}}}\n'
         "        {{- end }}\n") + m[0], where + "imagePullPolicy after env")
+    first = replace(first, r"(?m)^      containers:", lambda m: (
+        '      {{- if ne $mode "off" }}\n'
+        f'      {{{{- include "{chart}.identityVolumes" . | nindent 6 }}}}\n'
+        "      {{- end }}\n") + m[0], where + "containers")
     first = replace(first, r"(startupProbe:\s*\n\s*httpGet:\s*\n\s*path: )[^\n]*", lambda m: m[1] + "/healthz",
                     where + "startupProbe.httpGet.path")
     return first + sep + rest
@@ -137,6 +144,9 @@ def apply(folder: Path, apis, listener=True, dry_run=False):
             raise CannotApply(f"{what} (found {len(matches)} files)")
         return matches[0]
 
+    if any("componentClientVolume" in s for s in files.values()):
+        raise CannotApply("the chart has the older _component-client.tpl. Replace it with templates/chart/_component-client.tpl, "
+                          "its values with those of values-authorization.yaml, and the three componentClient lines in the deployments with the identity ones first")
     for i, name in enumerate(apis):
         label = re.compile(r"impl: \{\{\s*\.Release\.Name\s*\}\}-" + re.escape(name) + r"\s*$", re.M)
         rel = only(f"the deployment of {name}", [r for r, s in files.items() if re.search(r"^kind: Deployment", s, re.M) and label.search(s)])

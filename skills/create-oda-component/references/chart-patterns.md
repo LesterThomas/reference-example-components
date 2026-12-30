@@ -79,16 +79,21 @@ component:
 
 security:
   canvasSystemRole: canvasRole
-  # The Keycloak client that the Canvas creates for this component. The component signs in with it to
-  # call other components, which decide what its roles allow
+  # The client that the Canvas creates for this component at the identity provider. The component signs
+  # in with it to call other components, which decide what its roles allow
   componentClient:
-    # Keycloak's token endpoint, as the pods reach it, for example
-    # http://<keycloak service>:<port>/realms/odari/protocol/openid-connect/token.
-    # Without it, calls to other components have no token
-    tokenUrl: ""
     # The Secret with client_id and client_secret, which the Canvas's credentials operator creates.
     # Defaults to <release name>-<component name>-secret
     secretName: ""
+    # The rest overrides what the Canvas says about the identity provider. Leave it empty
+    #
+    # The token endpoint, if it is not the one in the discovery document
+    tokenUrl: ""
+    # Some providers need a scope that says which API a token is for. This is the one for this
+    # component's own APIs
+    scope: ""
+    # The scope for each API that the component calls, by the name of the dependent API
+    scopes: {}
 
 mongodb:
   port: 27017
@@ -310,7 +315,7 @@ spec:
         impl: {{.Release.Name}}-{apishortname}api
         version: {{.Values.api.versionLabel}}
     spec:
-      {{- with include "{componentname}.componentClientVolume" . }}{{ . | trim | nindent 6 }}{{- end }}
+      {{- include "{componentname}.identityVolumes" . | nindent 6 }}
       containers:
       - name: {{.Release.Name}}-{apishortname}api
         image: {{.Values.api.image}}
@@ -337,8 +342,8 @@ spec:
           value: "{{.Values.canvasinfo.host}}"
         - name: CANVAS_INFO_BASEPATH
           value: "{{.Values.canvasinfo.basepath}}"
-        {{- with include "{componentname}.componentClientEnv" . }}{{ . | trim | nindent 8 }}{{- end }}
-        {{- with include "{componentname}.componentClientMount" . }}{{ . | trim | nindent 8 }}{{- end }}
+        {{- include "{componentname}.identityEnv" . | nindent 8 }}
+        {{- include "{componentname}.identityMounts" . | nindent 8 }}
         imagePullPolicy: Always
         ports:
         - name: {{.Release.Name}}-{abbrapi}
@@ -352,7 +357,7 @@ spec:
           failureThreshold: 30
 ```
 
-The three `componentClient` lines let the API call other components as itself. Copy `templates/charts/templates/_component-client.tpl` into the chart, and replace `@@CHART@@` with the chart's name.
+The three `identity` lines let the API call other components as itself, with the client and the settings of the identity provider that the Canvas provides. Copy `templates/charts/templates/_component-client.tpl` into the chart, and replace `@@CHART@@` with the chart's name.
 
 For the `startupProbe` path, use the first/primary resource from the API spec (e.g. `catalog` for ProductCatalog, `product` for ProductInventory).
 

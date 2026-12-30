@@ -24,6 +24,9 @@ spec:
         impl: {{.Release.Name}}-permissionspecapi
         version: {{.Values.permissionspec.versionLabel}}
     spec:
+      {{- if ne $mode "off" }}
+      {{- include "productinventory.identityVolumes" . | nindent 6 }}
+      {{- end }}
       containers:
       - name: {{.Release.Name}}-permissionspecapi
         image: {{.Values.permissionspec.image}}
@@ -44,6 +47,9 @@ spec:
         {{- include "productinventory.authorizationEnv" . | nindent 8 }}
         - name: AUTHORIZATION_ADMIN_ROLE
           value: {{ .Values.security.authorization.administratorRole | quote }}
+        {{- /* It signs in too, to recognize the tokens of the component itself */}}
+        {{- include "productinventory.identityEnv" . | nindent 8 }}
+        {{- include "productinventory.identityMounts" . | nindent 8 }}
         {{- end }}
         imagePullPolicy: Always
         ports:
