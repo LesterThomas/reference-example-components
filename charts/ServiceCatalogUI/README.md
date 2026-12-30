@@ -42,7 +42,7 @@ Any role connects the interface. It calls the APIs with the token of the person 
 
 ## ExposedUI
 
-`ExposedUI` is a proposed addition to the ODA Canvas, with an operator in [TMFOP013-User-Interface-Management](https://github.com/LesterThomas/TMFOP013-User-Interface-Management). On a Canvas that has it, this chart declares an `ExposedUI` named `<component name>-ui`, and the Canvas publishes the interface, creates its Keycloak client and gives it the client's secret. You don't create a client or set `signIn` values, and everything is removed with the release:
+`ExposedUI` is a proposed addition to the ODA Canvas, with an operator in [TMFOP013-User-Interface-Exposure](https://github.com/LesterThomas/TMFOP013-User-Interface-Exposure). On a Canvas that has it, this chart declares an `ExposedUI` named `<component name>-ui`, and the Canvas publishes the interface, creates its Keycloak client and gives it the client's secret. You don't create a client or set `signIn` values, and everything is removed with the release:
 
 ```
 kubectl get exposeduis -n components

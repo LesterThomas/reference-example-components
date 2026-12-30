@@ -8,7 +8,7 @@ Each component checks the token of the person when it is installed with `securit
 
 ## Installation
 
-Install the components first. On a Canvas with the [ExposedUI](https://github.com/LesterThomas/TMFOP013-User-Interface-Management) resource:
+Install the components first. On a Canvas with the [ExposedUI](https://github.com/LesterThomas/TMFOP013-User-Interface-Exposure) resource:
 
 ```
 helm install ui oda-components/productordercaptureui -n components

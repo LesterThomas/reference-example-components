@@ -386,7 +386,7 @@ Keycloak has one client for each component, and a second one for each interface.
 
 | | `poui-productordercaptureui` | `poui-productordercaptureui-ui` |
 |---|---|---|
-| Who creates it | The Identity Config operator, TMFOP003, as for every component | The ExposedUI operator, [TMFOP013](https://github.com/LesterThomas/TMFOP013-User-Interface-Management), as for every `ExposedUI` |
+| Who creates it | The Identity Config operator, TMFOP003, as for every component | The ExposedUI operator, [TMFOP013](https://github.com/LesterThomas/TMFOP013-User-Interface-Exposure), as for every `ExposedUI` |
 | What it is for | The identity of the interface as a component. It holds the role that opens the interface, and its service account has the roles in the table above | Signing in |
 | Whose token it gets | The component's own. The interface never asks for one, but [Product Order Capture does](#the-components-own-token) with its client | The user's |
 | Where it can send people after signing in | Nowhere | Only to this interface |
@@ -397,7 +397,7 @@ One client could do both jobs. They are separate for these reasons:
 - **A leaked secret does less.** The interface only has the secret of the second client, which has no service account. Nobody can use it to call other components as this one.
 - **Tokens have separate limits.** **Full scope allowed**, below, is a setting of the whole client. On a shared client, it would limit the tokens of users and those of the component together.
 
-[The README of the ExposedUI operator](https://github.com/LesterThomas/TMFOP013-User-Interface-Management#why-signing-in-has-its-own-keycloak-client) has more about this choice.
+[The README of the ExposedUI operator](https://github.com/LesterThomas/TMFOP013-User-Interface-Exposure#why-signing-in-has-its-own-keycloak-client) has more about this choice.
 
 ### Which components a token is for
 
@@ -513,7 +513,7 @@ Folder 5 ends with what the component's own token is good for:
 - An ODA Canvas, with `kubectl` connected to it, and with:
   - the dependency operator that uses [Keycloak authorization](https://github.com/tmforum-oda/oda-canvas/tree/main/source/operators/TMFOP005-Dependency-Management/dependency-management-using-keycloak-authorization)
   - the credentials operator, which gives components their Keycloak secret
-  - the ExposedUI operator, [TMFOP013](https://github.com/LesterThomas/TMFOP013-User-Interface-Management), which publishes the interfaces at `https://ui.localhost`
+  - the ExposedUI operator, [TMFOP013](https://github.com/LesterThomas/TMFOP013-User-Interface-Exposure), which publishes the interfaces at `https://ui.localhost`
 - Keycloak at an address that both you and your browser can reach, such as `http://localhost:8083/auth`
 - [Helm](https://helm.sh), Node.js 22 or later with `npx`, and a copy of this repository
 
