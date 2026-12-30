@@ -27,6 +27,7 @@ HELM = os.environ.get("HELM") or shutil.which("helm")
 NPM = shutil.which("npm")
 EXPOSED_UI = ["--api-versions", "oda.tmforum.org/v1alpha1/ExposedUI"]
 COPIES = [
+    "server/identityProvider.js", "test/identityProvider.test.js",
     "test/characteristics.test.js", "test/log.test.js", "vite.config.js", "web/public/authentication-diagram.svg", "web/public/icon.svg",
     "web/src/Characteristics.jsx", "web/src/CharacteristicsEditor.jsx", "web/src/characteristics.js", "web/src/log.js", "web/src/router.js",
     "web/src/ui.jsx", "web/src/useSave.js",

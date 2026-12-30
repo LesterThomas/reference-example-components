@@ -3,7 +3,7 @@ name: create-ui-component
 description: >
   Create a user interface for one or more ODA Components, on top of one or more of their TM Forum
   Open APIs. It generates a solution component based on the Service Catalog UI: a web interface with
-  lists, forms, a map of how the resources connect, help and Keycloak sign-in, plus its Helm chart
+  lists, forms, a map of how the resources connect, help and OpenID Connect sign-in, plus its Helm chart
   with the dependent APIs. Use it whenever the user wants to:
   - Create a UI, web interface, portal, admin console or front end for a component or a TMF API
   - Put one interface on top of several components, such as an Inventory UI for Product and Service Inventory
@@ -127,4 +127,4 @@ do both.
 - which components check no tokens, so who can change their data
 - that the image has to be published before the chart can be installed elsewhere, and that the build
   workflow does this from `dockerbuild-config.yaml`
-- what to do on the Canvas to connect it: a role on **each** component's Keycloak client
+- what to do on the Canvas to connect it: a role on **each** component's client at the identity provider

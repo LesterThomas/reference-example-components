@@ -66,20 +66,20 @@ The **Authentication** topics follow a sign-in and a call from the browser to th
 
 ## Sign-in
 
-Sign-in is on when `OIDC_ISSUER` is set. The server then runs the OpenID Connect authorization code flow with PKCE.
+Sign-in is on when `OIDC_ISSUER` is set. The server then runs the OpenID Connect authorization code flow with PKCE, at any provider.
 
 - The tokens stay in the server's memory. The browser gets a random session id in an `HttpOnly` cookie.
 - The server adds the person's token to each request to the component, which does the checking. An `Authorization` header from the browser is ignored.
 - The server asks the component what the person may do, with their token, and refuses the rest. This hides menus and buttons that would not work. The entry points of the TMF633, TMF657 and TMF672 APIs list the operations that a token allows, which needs Service Catalog Management chart 1.0.12 or later. Upgrade the component first: the TMF657 API of an older chart checks no tokens, so everyone who signs in could then change service levels.
 - If the component does not say what the person may do, everything is refused. If its access checks are off, its entry points list everything, and so does the interface.
 - Only the component's administrator role can change permission sets. Others see the sets of their own roles.
-- Signing out also ends the Keycloak session.
+- Signing out also ends the session at the identity provider, if it has an address for that.
 
 ## API log
 
-**Show API log**, under the signed-in person's name, opens a panel with the calls that the interface's server made to Keycloak and the component for that person:
+**Show API log**, under the signed-in person's name, opens a panel with the calls that the interface's server made to the identity provider and the component for that person:
 
-- being sent to Keycloak's sign-in page, and each token that Keycloak issued, renewed or refused to renew
+- being sent to the identity provider's sign-in page, and each token that it issued, renewed or refused to renew
 - each call to the component, with its result and how long its token was still valid
 - each call that the component rejected, with the component's reason
 - each call that the interface stopped itself because the role does not allow it
@@ -96,7 +96,7 @@ The interface normally renews a token 30 seconds before it expires, so the compo
 
 If the component accepts a token that expired more than 10 seconds ago, it is not checking tokens, and the interface turns the setting off again.
 
-The log is kept in the server's memory with the session, and holds the newest 300 calls. It ends at sign-out, so signing out is not in it. It does not include calls that the component makes itself, such as fetching Keycloak's keys. Without sign-in there is no log.
+The log is kept in the server's memory with the session, and holds the newest 300 calls. It ends at sign-out, so signing out is not in it. It does not include calls that the component makes itself, such as fetching the identity provider's keys. Without sign-in there is no log.
 
 ## Permission sets
 
@@ -151,13 +151,18 @@ The component enforces these permissions when its chart is installed with `secur
 | `PERMISSIONS_URL` | `http://<release>-permissionspecapi:8080/<component>/rolesAndPermissionsManagement/v5` | TMF672 base URL |
 | `COMPONENT_NAME` | empty | The interface's own component name. Required with `CANVAS_INFO_URL` |
 | `LOCAL_GATEWAY_URL` | empty | Used in place of `localhost` addresses from the Canvas, without checking the certificate |
-| `OIDC_ISSUER` | empty | Keycloak realm as browsers reach it. Empty means no sign-in |
-| `OIDC_INTERNAL_URL` | the issuer | Keycloak realm as the server reaches it |
-| `OIDC_CLIENT_ID` | `service-catalog-ui` | Keycloak client that people sign in with |
+| `OIDC_ISSUER` | empty | Issuer of the identity provider, exactly as its tokens have it. Empty means no sign-in |
+| `OIDC_INTERNAL_URL` | the issuer | The issuer at the address where the server reaches it |
+| `OIDC_AUTHORIZATION_ENDPOINT`, `OIDC_TOKEN_ENDPOINT`, `OIDC_END_SESSION_ENDPOINT` | from `<issuer>/.well-known/openid-configuration` | Addresses of the provider. Set the first two together |
+| `OIDC_CLIENT_ID` | `service-catalog-ui` | Client that people sign in with |
 | `OIDC_CLIENT_SECRET` | empty | Its secret, if it is confidential |
+| `OIDC_SCOPE` | `openid profile` | What to ask for at sign-in |
+| `OIDC_PROMPT` | empty | `consent` for a provider that only gives refresh tokens after asking the person |
 | `PUBLIC_URL` | required with sign-in | Where browsers reach the interface, without `BASE_PATH` |
-| `CATALOG_CLIENT_ID` | the component's name | Keycloak client that holds the component's roles |
-| `REQUIRED_ROLE` | empty | Role on the Keycloak client `COMPONENT_NAME` that people need to use the interface |
+| `CATALOG_CLIENT_ID` | the component's name | What the component's tokens have as their audience |
+| `REQUIRED_ROLE` | empty | Role that people need to use the interface |
+| `IDENTITY_DIR` | `/var/run/config/identity` | Directory with the identity settings of the Canvas. The file `roles_claim` names the claim that holds the roles, with dots for nested claims |
+| `ROLES_CLAIM` | the setting of the Canvas | Overrides that file |
 | `METRICS_PORT`, `METRICS_PATH` | none, `/metrics` | Where metrics are served. Without a port there are none |
 | `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | empty | Where traces are sent. Empty means no traces |
 | `BASE_PATH` | empty | Path the interface is served under |

@@ -7,6 +7,7 @@ import { accessInLinks } from '../server/access.js';
 import { createAuth } from '../server/auth.js';
 import { fixedConnection } from '../server/dependencies.js';
 import { RESOURCES, createHandler } from '../server/handler.js';
+import { createIdentityProvider } from '../server/identityProvider.js';
 
 const COMPONENT = 'r1-servicecatalogmanagement';
 
@@ -31,10 +32,10 @@ const OFFERS = {
   boss: { permissions: ['POST permissionSpecificationSet'] },
 };
 
-// --- A stand-in for Keycloak and the component --------------------------------------------
+// --- A stand-in for the identity provider and the component --------------------------------------------
 
 const open = [];
-let keycloak;
+let standIn;
 let ui;
 let state; // what the stand-in does and saw
 
@@ -48,7 +49,7 @@ const encoded = (value) => Buffer.from(JSON.stringify(value)).toString('base64ur
 const jwt = (claims) => `${encoded({ alg: 'RS256' })}.${encoded(claims)}.signature`;
 
 beforeAll(async () => {
-  keycloak = await listen(async (req, res) => {
+  standIn = await listen(async (req, res) => {
     let body = '';
     for await (const chunk of req) body += chunk;
     const [, service, rest] = req.url.split('/');
@@ -57,7 +58,7 @@ beforeAll(async () => {
       const token = req.headers.authorization;
       state.accessReads.push([req.url, token]);
       if (!token || state.rejects?.(token)) { res.writeHead(401); return res.end('{"message":"The access token has expired"}'); }
-      const { roles } = JSON.parse(Buffer.from(token.split('.')[1], 'base64url')).resource_access[COMPONENT];
+      const roles = state.rolesOf?.(token) ?? JSON.parse(Buffer.from(token.split('.')[1], 'base64url')).component_roles;
       res.writeHead(state.accessStatus);
       return res.end(JSON.stringify(offers(['GET permissionSpecificationSet'].filter(() => service === 'permissions')
           .concat(roles.flatMap((role) => OFFERS[role]?.[service] || [])))));
@@ -75,24 +76,31 @@ beforeAll(async () => {
       }
       return res.end('[]');
     }
+    if (req.url === '/tenant/.well-known/openid-configuration') {
+      return res.end(JSON.stringify({
+        issuer: 'http://id.test/tenant', authorization_endpoint: 'http://id.test/tenant/authorize', token_endpoint: 'http://id.test/tenant/token',
+        end_session_endpoint: 'http://id.test/tenant/logout', token_endpoint_auth_methods_supported: ['client_secret_post'], ...state.document,
+      }));
+    }
     const form = Object.fromEntries(new URLSearchParams(body));
-    state.tokenRequests.push({ host: req.headers.host, ...form });
+    state.tokenRequests.push({ host: req.headers.host, ...(req.headers.authorization && { authorization: req.headers.authorization }), ...form });
     if (state.refuse) { res.writeHead(400); return res.end('{"error":"invalid_grant"}'); }
     return res.end(JSON.stringify({
-      access_token: jwt({ n: state.tokenRequests.length, aud: state.audience, resource_access: { [COMPONENT]: { roles: state.roles }, 'ui-servicecatalogui': { roles: state.ownRoles } } }),
+      access_token: jwt({ n: state.tokenRequests.length, aud: state.audience, component_roles: state.roles, own: { roles: state.ownRoles } }),
       refresh_token: 'refresh', expires_in: state.expiresIn, refresh_expires_in: 1800,
-      id_token: jwt({ iss: 'http://keycloak.test/realms/r', aud: 'ui', nonce: state.nonce, name: 'Ann', ...state.claims }),
+      id_token: jwt({ iss: 'http://id.test/tenant', aud: 'ui', nonce: state.nonce, name: 'Ann', ...state.claims }),
+      ...state.answer,
     }));
   });
   const staticDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ui-'));
   ui = await listen((...args) => state.handler(...args));
   state = {};
-  const connection = fixedConnection(COMPONENT, { catalog: `${keycloak}/catalog`, quality: `${keycloak}/quality`, permissions: `${keycloak}/permissions` });
-  open.makeHandler = (requiredRole) => createHandler({
+  const connection = fixedConnection(COMPONENT, { catalog: `${standIn}/catalog`, quality: `${standIn}/quality`, permissions: `${standIn}/permissions` });
+  open.makeHandler = (requiredRole, options = {}) => createHandler({
     staticDir, basePath: '/ui', connection,
     auth: createAuth({
-      issuer: 'http://keycloak.test/realms/r', internalUrl: `${keycloak}/realms/r`, clientId: 'ui', publicUrl: 'https://ui.test/', prefix: '/ui',
-      connection, resources: RESOURCES, requiredRole, ownClientId: 'ui-servicecatalogui',
+      provider: createIdentityProvider({ issuer: 'http://id.test/tenant', internalUrl: `${standIn}/tenant`, rolesClaim: 'own.roles', ...options }), clientId: 'ui', publicUrl: 'https://ui.test/', prefix: '/ui',
+      connection, resources: RESOURCES, requiredRole, ...options,
     }),
   });
 });
@@ -133,7 +141,7 @@ test('signs in with PKCE and keeps the tokens on the server', async () => {
   const { response, session } = await signIn('#/serviceCatalog');
   expect(response.headers.get('location')).toBe('https://ui.test/ui/#/serviceCatalog');
   expect(cookieOf(response, 'svcatui_session')).toMatch(/; Path=\/ui\/; HttpOnly; SameSite=Lax; Secure$/);
-  expect(state.tokenRequests[0]).toMatchObject({ host: 'keycloak.test', code: 'c', code_verifier: expect.any(String) });
+  expect(state.tokenRequests[0]).toMatchObject({ host: 'id.test', code: 'c', code_verifier: expect.any(String) });
 
   const config = await (await get('/config.json', session)).json();
   expect(config).toEqual({ component: COMPONENT, signIn: 'https://ui.test/ui/auth/login', user: { name: 'Ann', access: { serviceCatalog: 'Read', permissionSpecificationSet: 'Read' }, noPermission: false } });
@@ -248,7 +256,7 @@ test('asks to sign in again when the session ends while the component is asked',
   expect((await get('/api/catalog/serviceCatalog', session)).status).toBe(401);
 });
 
-test('refreshes a token once, and ends the session when Keycloak refuses', async () => {
+test('refreshes a token once, and ends the session when the identity provider refuses', async () => {
   state.expiresIn = 10; // always due
   const { session } = await signIn();
   await Promise.all([get('/api/catalog/serviceCatalog', session), get('/api/catalog/serviceCatalog', session)]);
@@ -258,12 +266,60 @@ test('refreshes a token once, and ends the session when Keycloak refuses', async
   expect((await (await get('/config.json', session)).json()).user).toBeUndefined();
 });
 
-test('sign-out ends the session here and gives the address that ends it in Keycloak', async () => {
+test('sign-out ends the session here and gives the address that ends it at the identity provider', async () => {
   const { session } = await signIn();
   expect((await get('/auth/logout', session)).status).not.toBe(200); // a link cannot sign anyone out
   const { url } = await (await get('/auth/logout', session, { method: 'POST' })).json();
-  expect(url).toMatch(/^http:\/\/keycloak\.test\/realms\/r\/protocol\/openid-connect\/logout\?.*post_logout_redirect_uri=https%3A%2F%2Fui\.test%2Fui%2F/);
+  expect(url).toMatch(/^http:\/\/id\.test\/tenant\/logout\?.*post_logout_redirect_uri=https%3A%2F%2Fui\.test%2Fui%2F/);
   expect((await get('/api/catalog/serviceCatalog', session)).status).toBe(401);
+});
+
+// --- Other providers -------------------------------------------------------------------------
+
+test('works with a provider that follows only the standards', async () => {
+  // Its access tokens are opaque, the roles are in the ID token, and it says nothing about refresh tokens or signing out
+  state.handler = open.makeHandler('catalogUIUser', { rolesClaim: 'roles', clientSecret: 's:1', scope: 'openid profile offline_access', prompt: 'consent' });
+  Object.assign(state, {
+    document: { end_session_endpoint: undefined, token_endpoint_auth_methods_supported: undefined, authorization_endpoint: 'http://id.test/tenant/authorize?p=policy' },
+    claims: { roles: ['catalogUIUser'] }, rolesOf: () => ['viewer'],
+    answer: { access_token: 'opaque-1', refresh_expires_in: undefined, expires_in: 10 },
+  });
+  const { query } = await start();
+  expect(['p', 'scope', 'prompt'].map((name) => query.get(name))).toEqual(['policy', 'openid profile offline_access', 'consent']);
+  const { session } = await signIn();
+  expect(state.tokenRequests[0].authorization).toBe(`Basic ${Buffer.from('ui:s%3A1').toString('base64')}`);
+  expect(state.tokenRequests[0]).not.toHaveProperty('client_secret');
+
+  // It is due for renewal. The answer has no new refresh token and no ID token
+  state.answer = { access_token: 'opaque-2', refresh_token: undefined, id_token: undefined, refresh_expires_in: undefined, expires_in: 10 };
+  expect((await get('/api/catalog/serviceCatalog', session)).status).toBe(200);
+  expect(state.calls.at(-1).authorization).toBe('Bearer opaque-2');
+  expect((await get('/api/catalog/serviceCatalog', session)).status).toBe(200);
+  expect(state.tokenRequests.slice(-2).map(({ refresh_token: token }) => token)).toEqual(['refresh', 'refresh']);
+  expect((await (await get('/auth/logout', session, { method: 'POST' })).json()).url).toBe('https://ui.test/ui/');
+});
+
+test('without a refresh token, a session lasts as long as its token', async () => {
+  state.answer = { refresh_token: undefined, refresh_expires_in: undefined, expires_in: 10 };
+  const { session } = await signIn();
+  expect((await get('/api/catalog/serviceCatalog', session)).status).toBe(200);
+  expect(state.tokenRequests).toHaveLength(1);
+  state.answer.expires_in = 0;
+  const { session: over } = await signIn();
+  expect((await get('/api/catalog/serviceCatalog', over)).status).toBe(401);
+});
+
+test('nobody gets in while it is not known which claim holds the roles', async () => {
+  state.handler = open.makeHandler('catalogUIUser', { rolesClaim: undefined, settingsDir: '/nowhere' });
+  state.ownRoles = ['catalogUIUser'];
+  const { session } = await signIn();
+  expect((await (await get('/config.json', session)).json()).user).toMatchObject({ missingRole: 'catalogUIUser' });
+  expect((await get('/api/catalog/serviceCatalog', session)).status).toBe(403);
+});
+
+test('says so when the provider cannot be reached', async () => {
+  state.handler = open.makeHandler(undefined, { internalUrl: 'http://127.0.0.1:1' });
+  expect((await get('/auth/login')).headers.get('location')).toBe('https://ui.test/ui/?signin=failed');
 });
 
 // --- The log ---------------------------------------------------------------------------------
@@ -277,12 +333,12 @@ test('logs sign-in and calls, without any secret', async () => {
   const { session } = await signIn();
   await get('/api/catalog/serviceCatalog', session);
   const log = await readLog(session);
-  expect(brief(log)).toEqual([['keycloak', 'Redirect'], ['keycloak', 200], ['component', 200], ['component', 200]]);
+  expect(brief(log)).toEqual([['identityProvider', 'Redirect'], ['identityProvider', 200], ['component', 200], ['component', 200]]);
   expect(log.entries.slice(0, 3).map(({ url }) => url)).toEqual([
-    'http://keycloak.test/realms/r/protocol/openid-connect/auth', `${keycloak}/realms/r/protocol/openid-connect/token`, `${keycloak}/catalog/`,
+    'http://id.test/tenant/authorize', `${standIn}/tenant/token`, `${standIn}/catalog/`,
   ]);
   expect(log.entries[1].text).toMatch(/exchanged the sign-in code for a token. Token 1 is valid for (5 min|4 min 59 s|4 min 60 s)/);
-  expect(log.entries[3]).toMatchObject({ method: 'GET', url: `${keycloak}/catalog/serviceCatalog`, text: expect.stringMatching(/^Sent with token 1, valid/) });
+  expect(log.entries[3]).toMatchObject({ method: 'GET', url: `${standIn}/catalog/serviceCatalog`, text: expect.stringMatching(/^Sent with token 1, valid/) });
   expect(log.token).toMatchObject({ number: 1, decoded: { header: { alg: 'RS256' }, claims: { n: 1 } } });
   expect(JSON.stringify(log)).not.toMatch(/eyJ|signature|"refresh"|code_verifier|code=/);
   expect((await readLog(session, log.entries.at(-1).id)).entries).toEqual([]);

@@ -47,9 +47,10 @@ PORT=8081 COMPONENT_NAME=r1-<component> MONGODB_HOST=127.0.0.1 MONGODB_PORT=2701
 Use one port and one database for each component. The README in the generated source has an `UPSTREAMS` value for
 components on ports 8081 and up. Then `npm start`.
 
-To try sign-in, run `keycloak/keycloak:20.0.5` with `start-dev`, create a realm, a public client with the redirect
+Sign-in works with any OpenID Connect provider. To try it, run `keycloak/keycloak:20.0.5` with `start-dev`, create a realm, a public client with the redirect
 address `http://localhost:8080/auth/callback`, and a user. Then set `OIDC_ISSUER=http://<keycloak>/realms/<realm>`
-and `PUBLIC_URL=http://localhost:8080`. Generate passwords, and never commit or print one.
+and `PUBLIC_URL=http://localhost:8080`. To try the role too, set `REQUIRED_ROLE`,
+`COMPONENT_NAME` and `ROLES_CLAIM=resource_access.<client>.roles`, which is where Keycloak has the roles of a client. Generate passwords, and never commit or print one.
 
 ## Things that look like errors of the interface
 

@@ -1,5 +1,5 @@
 {{- if include "servicecatalogui.usesExposedUI" . }}
-# The Canvas publishes the interface at this path, and creates its Keycloak client and the Secret
+# The Canvas publishes the interface at this path, and creates its client at the identity provider and the Secret
 # <name>-oidc that the deployment reads.
 apiVersion: oda.tmforum.org/v1alpha1
 kind: ExposedUI

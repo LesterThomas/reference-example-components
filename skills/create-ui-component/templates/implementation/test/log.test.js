@@ -15,10 +15,10 @@ test('the log keeps the newest calls', () => {
 });
 
 test('merges overlapping reads, and filters', () => {
-  const [a, b, c] = [{ id: 1, to: 'keycloak' }, { id: 2, to: 'component', rejected: true }, { id: 3, to: 'component', noPermission: true }];
+  const [a, b, c] = [{ id: 1, to: 'identityProvider' }, { id: 2, to: 'component', rejected: true }, { id: 3, to: 'component', noPermission: true }];
   const merged = mergeLog([a, b], [b, c]);
   expect(merged).toEqual([a, b, c]);
-  expect(['all', 'keycloak', 'component', 'rejected'].map((filter) => filterLog(merged, filter).length)).toEqual([3, 1, 2, 2]);
+  expect(['all', 'identityProvider', 'component', 'rejected'].map((filter) => filterLog(merged, filter).length)).toEqual([3, 1, 2, 2]);
 });
 
 test('an address has no query, user name or password', () => {
