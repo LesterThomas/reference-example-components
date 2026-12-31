@@ -2,7 +2,8 @@ apiVersion: v2
 name: servicecatalogmanagement
 description: A reference example TMFC006-ServiceCatalogManagement ODA Component
 type: application
-version: 1.0.14
+version: 1.1.0
+# version: 1.1.0 - Works with any OpenID Connect provider. The Canvas describes the provider in a ConfigMap, so the chart needs no settings for it (servicecatalogapi 1.0.6, servicequalityapi 1.0.4, processflowapi 1.0.3, permissionspecapi 1.0.5)
 # version: 1.0.14 - The APIs read permission sets on the TMF672 API's normal port with the caller's token, so the internal port and its NetworkPolicy are gone. For events, and for calls to other components, they sign in with the component's own Keycloak client
 # version: 1.0.13 - Prometheus finds the metrics on a Canvas that uses ServiceMonitors
 # version: 1.0.12 - Role-based access covers the TMF657 Service Quality Management API too, limited by the organizations whose specifications use a service level

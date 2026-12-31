@@ -25,13 +25,7 @@ if (mode !== 'off') {
     if (!process.env[name]) throw new Error(name + ' is required when AUTHORIZATION_MODE is ' + mode);
     return process.env[name];
   };
-  const clientId = process.env.AUTHORIZATION_CLIENT_ID || required('COMPONENT_NAME');
-  validateToken = createTokenValidator({
-    issuers: required('AUTHORIZATION_ISSUER').split(',').map(issuer => issuer.trim()).filter(Boolean),
-    jwksUrl: required('AUTHORIZATION_JWKS_URL'),
-    audience: process.env.AUTHORIZATION_AUDIENCE || clientId,
-    clientId
-  });
+  validateToken = createTokenValidator();
   grantsFor = createRoleLookup(required('AUTHORIZATION_PERMISSIONS_URL'));
 }
 console.log('authorization: mode is ' + mode);

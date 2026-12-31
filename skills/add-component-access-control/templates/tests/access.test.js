@@ -69,6 +69,7 @@ async function start(service, mode) {
       PORT: String(port), COMPONENT_NAME: COMPONENT, NODE_ENV: 'production', NO_PROXY: '127.0.0.1',
       MONGODB_HOST: mongoHost, MONGODB_PORT: mongoPort, MONGODB_DATABASE: database,
       AUTHORIZATION_MODE: mode, AUTHORIZATION_ISSUER: ISSUER, AUTHORIZATION_JWKS_URL: supportUrl + '/certs',
+      AUTHORIZATION_ROLES_CLAIM: `resource_access.${COMPONENT}.roles`,
       AUTHORIZATION_PERMISSIONS_URL: supportUrl + '/permissionSpecificationSet',
       COMPONENT_CLIENT_TOKEN_URL: supportUrl + '/token', COMPONENT_CLIENT_DIR: credentials(CLIENT_SECRET)
     })
@@ -229,7 +230,7 @@ for (const service of config.services) {
         expired: await token(['administrator'], { expires: Math.floor(Date.now() / 1000) - 60 }),
         'other issuer': await token(['administrator'], { issuer: 'http://keycloak.test/realms/other' }),
         'other audience': await token(['administrator'], { audience: 'another-component' }),
-        'ID token': await token(['administrator'], { claims: { typ: 'ID' } }),
+        'ID token': await token(['administrator'], { claims: { at_hash: 'x' } }),
         unsigned: new jose.UnsecuredJWT({ resource_access: { [COMPONENT]: { roles: ['administrator'] } } })
           .setIssuer(ISSUER).setAudience(COMPONENT).setSubject('x').setExpirationTime('5m').encode()
       };

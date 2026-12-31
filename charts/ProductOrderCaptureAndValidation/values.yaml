@@ -46,36 +46,47 @@ security:
   authorization:
     # "off", "log" (record what enforcing would do, and refuse nothing) or "enforce"
     mode: "off"
-    # The "iss" claim of the tokens, for example https://keycloak.example.com/realms/odari.
-    # Separate several values with commas. The issuer at jwksUrl's address, with
-    # and without its port, is accepted too, because other components sign in there.
-    issuer: ""
-    # Where the API can read the issuer's public keys, for example
-    # http://<keycloak service>:<port>/realms/odari/protocol/openid-connect/certs
-    jwksUrl: ""
-    # The Keycloak client whose roles apply. Defaults to <release name>-<component name>.
-    clientId: ""
-    # The value that the "aud" claim must contain. Defaults to clientId.
-    audience: ""
     # The only role that may change the permission sets in the TMF672 API. It can always read them all
     administratorRole: permissionsAdministrator
-  # The Keycloak client that the Canvas creates for this component. The component signs in with it to
-  # call other components, which decide what its roles allow
+    # The rest describes the identity provider. Leave it empty: the Canvas's identity operator writes
+    # these settings to a ConfigMap, and the APIs read them there. A value here overrides the
+    # ConfigMap, for a Canvas that does not write it
+    #
+    # The ConfigMap. Defaults to <release name>-<component name>-identity
+    configMapName: ""
+    # The "iss" claim of the tokens. Separate several values with commas
+    issuer: ""
+    # The provider's OpenID Connect discovery document, as the pods reach it. Defaults to
+    # <issuer>/.well-known/openid-configuration
+    discoveryUrl: ""
+    # Where the public keys are, if it is not the address in the discovery document
+    jwksUrl: ""
+    # The claim that holds the roles of the caller. Dots lead into nested claims. Defaults to roles
+    rolesClaim: ""
+    # The value that the "aud" claim must contain. Defaults to <release name>-<component name>
+    audience: ""
+  # The client that the Canvas creates for this component at the identity provider. The component signs
+  # in with it to call other components, which decide what its roles allow
   componentClient:
-    # Keycloak's token endpoint, as the pods reach it, for example
-    # http://<keycloak service>:<port>/realms/odari/protocol/openid-connect/token.
-    # Without it, calls to other components have no token. Defaults to
-    # authorization.jwksUrl with /token instead of /certs
-    tokenUrl: ""
     # The Secret with client_id and client_secret, which the Canvas's credentials operator creates.
     # Defaults to <release name>-<component name>-secret
     secretName: ""
+    # The rest overrides what the Canvas says, like the settings above
+    #
+    # The token endpoint, if it is not the one in the discovery document
+    tokenUrl: ""
+    # Some providers need a scope that says which API a token is for. This is the one for this
+    # component's own APIs
+    scope: ""
+    # The scope for each API that the component calls, by the name of the dependent API:
+    # downstreamproductcatalog or downstreamproductinventory
+    scopes: {}
 mongodb:
   port: 27017
   database: tmf
 api:
-  image: lesterthomas/productorderingapi:1.0.3
-  versionLabel: productorderingapi-1.0.3
+  image: lesterthomas/productorderingapi:1.0.4
+  versionLabel: productorderingapi-1.0.4
   otlp:
     console:
       enabled: false
@@ -93,8 +104,8 @@ partyrole:
   image: tmforumodacanvas/partyroleapi:1.0.0
   versionLabel: partyroleapi-1.0.0
 permissionspec:
-  image: lesterthomas/permissionspecapi:1.0.4
-  versionLabel: permissionspecapi-1.0.4
+  image: lesterthomas/permissionspecapi:1.0.5
+  versionLabel: permissionspecapi-1.0.5
   enabled: true
 canvasinfo:
   host: info.canvas.svc.cluster.local

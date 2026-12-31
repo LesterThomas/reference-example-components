@@ -14,11 +14,11 @@ const root = path.join(__dirname, '../../..');
 const utils = path.join(__dirname, '../serviceCatalogMicroservice/implementation/utils');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'component-client-'));
 const log = [];
-let server, url, tokens, calls, accepted, lifetime, componentClient, downstream;
+let server, url, tokens, calls, accepted, lifetime, scope, scopes, componentClient, downstream;
 
 const credentials = secret => Object.entries({ client_id: 'c1', client_secret: secret }).forEach(([name, value]) => fs.writeFileSync(path.join(dir, name), value + '\n'));
 const load = () => {
-  for (const name of ['componentClient', 'downstreamAPI']) delete require.cache[path.join(utils, name + '.js')];
+  for (const name of ['componentClient', 'identityProvider', 'downstreamAPI']) delete require.cache[path.join(utils, name + '.js')];
   componentClient = require(path.join(utils, 'componentClient.js'));
   downstream = require(path.join(utils, 'downstreamAPI.js'));
 };
@@ -33,12 +33,14 @@ before(async () => {
         const form = Object.fromEntries(new URLSearchParams(data));
         if (form.grant_type !== 'client_credentials' || form.client_id !== 'c1' || form.client_secret !== 's1') return answer(401, {});
         tokens++;
+        scopes.push(form.scope);
         return answer(200, { access_token: 'token-' + tokens, expires_in: lifetime });
       }
       calls.push({ url: req.url, authorization: req.headers.authorization });
       if (req.url === '/info/service') {
         return answer(200, [{ serviceCharacteristic: [{ name: 'dependencyName', value: 'downstreamproductcatalog' },
-          { name: 'componentName', value: 'c1' }, { name: 'url', value: url + '/other' }] }]);
+          { name: 'componentName', value: 'c1' }, { name: 'url', value: url + '/other' },
+          ...(scope ? [{ name: 'scope', value: scope }] : [])] }]);
       }
       if (accepted && !accepted.includes(req.headers.authorization)) return answer(401, {});
       return answer(200, req.url.endsWith('/thing') ? [{ id: '1' }] : { id: '1' });
@@ -51,7 +53,7 @@ before(async () => {
 });
 
 beforeEach(() => {
-  tokens = 0; calls = []; accepted = undefined; lifetime = 300;
+  tokens = 0; calls = []; accepted = undefined; lifetime = 300; scope = undefined; scopes = [];
   process.env.COMPONENT_CLIENT_TOKEN_URL = url + '/token';
   credentials('s1');
   load();
@@ -66,6 +68,16 @@ test('calls to other components carry one token, and the Canvas\'s inventory get
   assert.deepEqual([list, one], [[{ id: '1' }], { id: '1' }]);
   assert.deepEqual(toOther(), ['Bearer token-1', 'Bearer token-1']);
   assert.deepEqual(calls.filter(call => call.url === '/info/service').map(call => call.authorization), [undefined, undefined]);
+});
+
+test('the scope that the Canvas gives for a called API is asked for, and a setting overrides it', async () => {
+  await downstream.listFromDownstreamAPI('thing');
+  scope = 'api://other/.default';
+  await downstream.listFromDownstreamAPI('thing');
+  process.env.COMPONENT_CLIENT_SCOPES = JSON.stringify({ downstreamproductcatalog: 'mine' });
+  try { load(); } finally { delete process.env.COMPONENT_CLIENT_SCOPES; }
+  await downstream.retrieveFromDownstreamAPI('thing', '1');
+  assert.deepEqual(scopes, [undefined, 'api://other/.default', 'mine']);
 });
 
 test('a token that is about to expire is replaced', async () => {
@@ -111,9 +123,12 @@ test('neither the secret nor a token is logged when a call fails', async () => {
   for (const line of log) assert.doesNotMatch(line, /a-wrong-secret|token-\d|\bs1\b/);
 });
 
-test('every component has the same copy', () => {
-  const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard', 'source', 'skills'], { cwd: root, encoding: 'utf8' }).split('\n').filter(file => file.endsWith('/componentClient.js'));
-  assert.ok(files.length > 9);
-  const expected = fs.readFileSync(path.join(utils, 'componentClient.js'), 'utf8');
-  for (const file of files) assert.equal(fs.readFileSync(path.join(root, file), 'utf8'), expected, file);
+test('every component has the same copies', () => {
+  const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard', 'source', 'skills'], { cwd: root, encoding: 'utf8' }).split('\n');
+  for (const [name, count] of [['componentClient.js', 14], ['identityProvider.js', 14], ['accessToken.js', 10]]) {
+    const copies = files.filter(file => file.endsWith('/' + name));
+    assert.ok(copies.length >= count, name + ': ' + copies.length);
+    const expected = fs.readFileSync(path.join(utils, name), 'utf8');
+    for (const file of copies) assert.equal(fs.readFileSync(path.join(root, file), 'utf8'), expected, file);
+  }
 });

@@ -16,7 +16,7 @@ spec:
         impl: {{.Release.Name}}-promgmtapi
         version: {{.Values.promotionmgmt.versionLabel}}
     spec:
-      {{- with include "productcatalog.componentClientVolume" . }}{{ . | trim | nindent 6 }}{{- end }}
+      {{- include "productcatalog.identityVolumes" . | nindent 6 }}
       containers:
       - name: {{.Release.Name}}-promgmtapi
         image: {{.Values.promotionmgmt.image}}
@@ -43,8 +43,8 @@ spec:
         {{- include "productcatalog.authorizationEnv" . | nindent 8 }}
         {{- include "productcatalog.permissionsEnv" . | nindent 8 }}
         {{- end }}
-        {{- with include "productcatalog.componentClientEnv" . }}{{ . | trim | nindent 8 }}{{- end }}
-        {{- with include "productcatalog.componentClientMount" . }}{{ . | trim | nindent 8 }}{{- end }}
+        {{- include "productcatalog.identityEnv" . | nindent 8 }}
+        {{- include "productcatalog.identityMounts" . | nindent 8 }}
         imagePullPolicy: Always
         ports:
         - name: {{.Release.Name}}-pmapi

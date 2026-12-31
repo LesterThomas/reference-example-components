@@ -5,7 +5,9 @@ const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const { createRequire } = require('node:module');
 const http = require('node:http');
+const fs = require('node:fs');
 const net = require('node:net');
+const os = require('node:os');
 const path = require('node:path');
 
 // Role-based access to the component's TMF672 API, with a stand-in for Keycloak.
@@ -24,7 +26,7 @@ const database = 'svcat_roles_test_' + process.pid;
 
 const children = [];
 const events = [];
-let support, supportUrl, mongoClient, keys, open, logged, enforced;
+let support, supportUrl, secretDir, mongoClient, keys, open, logged, enforced;
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -56,7 +58,8 @@ async function start(env) {
       PORT: String(port), COMPONENT_NAME: COMPONENT, NODE_ENV: 'production', NO_PROXY: '127.0.0.1',
       MONGODB_HOST: mongoHost, MONGODB_PORT: mongoPort, MONGODB_DATABASE: database
     }, env && { AUTHORIZATION_ISSUER: ISSUER + ',' + INTERNAL_ISSUER, AUTHORIZATION_JWKS_URL: supportUrl + '/certs',
-      AUTHORIZATION_ADMIN_ROLE: ADMIN }, env)
+      AUTHORIZATION_ROLES_CLAIM: `resource_access.${COMPONENT}.roles`, AUTHORIZATION_ADMIN_ROLE: ADMIN,
+      COMPONENT_CLIENT_TOKEN_URL: supportUrl + '/token', COMPONENT_CLIENT_DIR: secretDir }, env)
   });
   child.stdout.on('data', data => { instance.output += data; });
   child.stderr.on('data', data => { instance.output += data; });
@@ -71,6 +74,11 @@ async function start(env) {
 const token = roles => new jose.SignJWT({ typ: 'Bearer', resource_access: { [COMPONENT]: { roles } } })
   .setProtectedHeader({ alg: 'RS256', kid: 'k1' }).setIssuer(ISSUER).setAudience(COMPONENT)
   .setSubject('user').setIssuedAt().setExpirationTime('5m').sign(keys.privateKey);
+
+// Like Keycloak: a token for the component itself does not have the component in its audience
+const own = (subject = 'service-account', client = COMPONENT, issuer = INTERNAL_ISSUER) => new jose.SignJWT({ typ: 'Bearer', azp: client })
+  .setProtectedHeader({ alg: 'RS256', kid: 'k1' }).setIssuer(issuer).setAudience('account')
+  .setSubject(subject).setIssuedAt().setExpirationTime('5m').sign(keys.privateKey);
 
 async function call(method, url, { roles, body } = {}) {
   const headers = { 'Content-Type': 'application/json' };
@@ -99,7 +107,8 @@ before(async () => {
   support = http.createServer((req, res) => {
     let data = '';
     req.on('data', chunk => { data += chunk; });
-    req.on('end', () => {
+    req.on('end', async () => {
+      if (req.url === '/token') return res.end(JSON.stringify({ access_token: await own(), expires_in: 300 }));
       if (req.method === 'POST') events.push(JSON.parse(data));
       res.setHeader('Content-Type', 'application/json');
       res.end(JSON.stringify(req.url === '/certs' ? { keys: [jwk] } : {}));
@@ -107,6 +116,9 @@ before(async () => {
   });
   await new Promise(resolve => support.listen(0, '127.0.0.1', resolve));
   supportUrl = 'http://127.0.0.1:' + support.address().port;
+  secretDir = fs.mkdtempSync(path.join(os.tmpdir(), 'component-client-'));
+  fs.writeFileSync(path.join(secretDir, 'client_id'), COMPONENT);
+  fs.writeFileSync(path.join(secretDir, 'client_secret'), 'secret');
   mongoClient = await serviceRequire('mongodb').MongoClient.connect(`mongodb://${mongoHost}:${mongoPort}`, { useNewUrlParser: true, useUnifiedTopology: true });
 
   // One at a time, because each writes its API description to the same file when it starts
@@ -118,6 +130,7 @@ before(async () => {
 after(async () => {
   children.forEach(child => child.kill());
   if (support) support.close();
+  if (secretDir) fs.rmSync(secretDir, { recursive: true });
   if (mongoClient) {
     await mongoClient.db(database).dropDatabase();
     await mongoClient.close();
@@ -245,9 +258,6 @@ test('PATCH can change the permissions in a set', async () => {
 });
 
 test('the component\'s own client can read every set, and change none', async () => {
-  const own = (name = 'service-account-' + COMPONENT, client = COMPONENT, issuer = INTERNAL_ISSUER) => new jose.SignJWT({ typ: 'Bearer', azp: client, preferred_username: name })
-    .setProtectedHeader({ alg: 'RS256', kid: 'k1' }).setIssuer(issuer).setAudience('account')
-    .setSubject('service-account').setIssuedAt().setExpirationTime('5m').sign(keys.privateKey);
   const send = async (method, url, bearer, body) => fetch(enforced.url + url, { method, body: body && JSON.stringify(body),
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + bearer } });
   const target = await create('for-the-component', permission('ServiceCatalog', 'Read', limit('a')));

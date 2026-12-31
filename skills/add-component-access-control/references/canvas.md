@@ -1,25 +1,36 @@
-# Keycloak and the Canvas
+# The identity provider and the Canvas
 
-Seen on a local ODA Canvas with Keycloak 20.0.5. Check them again on another version.
+`docs/identity-provider.md` lists the settings that the Canvas's identity operator writes to the ConfigMap
+`<release name>-<component name>-identity`. What is said of Keycloak here was seen on a local ODA Canvas
+with Keycloak 20.0.5. Check it again on another version.
+
+## A token gets a 503
+
+The component does not know the provider yet: the ConfigMap is missing or has no `issuer`, or the keys
+cannot be read. Look at `kubectl get configmap <release name>-<component name>-identity -o yaml`. The
+APIs read it again every 10 seconds, and Kubernetes can take a minute to pass on a change.
 
 ## A token is refused with 401
 
 The answer's `message`, and the API's log line `refused with 401`, say why.
 
-- **Wrong issuer.** Keycloak writes the address that the token was fetched from in `iss`. The same realm
-  gives a different issuer through `localhost` and through the cluster's service name. `issuer` must match
-  what clients use. `jwksUrl` can be the address inside the cluster. Keycloak can have the path `/auth`.
-- **Missing audience.** Keycloak adds the component's client to `aud` when a user signs in through
-  *another* client and has a role on the component. A token of the component's own client lacks it. So
-  does the token of a user who has no role on the component, which is why that user gets a 401 and not a 403.
-- **`admin-cli`.** Its tokens have no roles. Use a client of your own.
+- **Wrong issuer.** The token's `iss` must be one of the values of `issuer`. Keycloak writes the address
+  that the token was fetched from, so the same realm gives a different issuer through `localhost` and
+  through the cluster's service name. `jwks_uri` can be the address inside the cluster.
+- **Missing audience.** `aud` must contain the value of `audience`. Keycloak adds the component's client
+  when a user signs in through *another* client and has a role on the component. A token of the
+  component's own client lacks it. So does the token of a user who has no role on the component, which is
+  why that user gets a 401 and not a 403.
+- **Keycloak's `admin-cli`.** Its tokens have no roles. Use a client of your own.
 - **An ID token.** Only access tokens are accepted.
+- **Not a JWT.** Some providers issue opaque access tokens. The APIs cannot check those.
 - **Expired.** The Canvas gives access tokens for 5 minutes. A script must renew them.
 
 ## A token is accepted, and refused with 403
 
+- `roles_claim` names another claim than the one that holds the roles. The default is `roles`.
 - The permission has no `organizationId`, or another name for it.
-- The role's name in Keycloak is not the set's `involvementRole`. The Canvas creates the Keycloak role
+- The role's name in the token is not the set's `involvementRole`. The Canvas creates the role
   from the set's `name`, so keep `name` and `involvementRole` the same.
 - `@baseType` must be exactly `PermissionSpecificationSet`, or the Canvas creates no role.
 - A change to a permission set takes up to 10 seconds. A changed role needs a new token.
@@ -31,6 +42,7 @@ The answer's `message`, and the API's log line `refused with 401`, say why.
 - **From `enforce` back to `off`.** The role Job runs again and adds a second set for the Canvas role.
   Delete the existing one first, while you still can with the administrator role.
 - **`helm upgrade --reuse-values`** keeps the old image tags. Save `helm get values <release>` and pass it with `-f`.
+- **`issuer`, `jwksUrl` and `clientId`** of older charts override the ConfigMap or do nothing. Take them out of the values.
 - **Order.** Upgrade the component before a user interface that depends on its entry point.
 - **Conformance kits** need `mode=off`. A whole-component kit can ask for TMF669, which needs
   `permissionspec.enabled=false`, and that works only with `off`.

@@ -114,13 +114,14 @@ use an account of its own, which would give every caller that account's data. Se
 ## The TMF672 API
 
 Its source is `source/ProductCatalog/permissionSpecificationSetMicroservice`, which every component uses.
-It has its own checks. Use `permissionspecapi` 1.0.4 or later: it keeps changes to the
+It has its own checks. Use `permissionspecapi` 1.0.5 or later: it keeps changes to the
 administrator role, lets people read the sets of their own roles, and has a `/healthz` for the startup probe.
 
 The other APIs read the caller's permission sets from it with the caller's own token, so nothing needs a
 port without a token. An event has no such token: whoever registered the listener is not there when
-somebody else changes a resource. For events only, `componentClient.js` signs in with the Keycloak client
-that the Canvas creates for the component, and the TMF672 API lets that client's service account read every set.
+somebody else changes a resource. For events only, `componentClient.js` signs in with the client that
+the Canvas creates for the component at the identity provider, and the TMF672 API lets that client read every set.
 
 Calls to other components use the same client. Services made by an older `create-oda-component` call them
-without a token: copy `downstreamAPI.js` from its `templates/source/utils/`.
+without a token: copy `downstreamAPI.js` from its `templates/source/utils/`. `identityProvider.js` reads the Canvas's
+ConfigMap for both uses. No other file may know where a token comes from.

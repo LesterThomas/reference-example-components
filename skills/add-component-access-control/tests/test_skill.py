@@ -30,10 +30,10 @@ import apply_access  # noqa: E402
 import apply_chart  # noqa: E402
 
 BEFORE = "ea9370e"  # the last commit in which Service Catalog had no access control
+OLD_CLIENT = "79ca9fe"  # a commit whose charts have the Keycloak-specific _component-client.tpl
 HELM = os.environ.get("HELM") or shutil.which("helm")
 CATALOG = "source/ServiceCatalogManagement"
 CATALOG_SERVICES = ("serviceCatalogMicroservice", "serviceQualityManagementMicroservice")
-KEYS = ["--set", "security.authorization.issuer=http://k/realms/o", "--set", "security.authorization.jwksUrl=http://k/certs"]
 
 
 def run(*cmd, cwd=REPO, ok=True):
@@ -164,7 +164,7 @@ class PartyManagement(Base):
 @unittest.skipUnless(HELM, "needs helm")
 class Chart(Base):
     def render(self, chart, mode, *more, ok=True):
-        r = run(HELM, "template", "r1", str(chart), *KEYS, "--set", f"security.authorization.mode={mode}", *more, ok=ok)
+        r = run(HELM, "template", "r1", str(chart), "--set", f"security.authorization.mode={mode}", *more, ok=ok)
         return r if not ok else re.sub(r"(?m)^\s*#.*\n", "", r.stdout)
 
     @unittest.skipUnless(HISTORY, "needs git history")
@@ -178,16 +178,17 @@ class Chart(Base):
 
     def test_party_management(self):
         chart = self.checkout("charts/PartyManagement") / "charts/PartyManagement"
-        before = self.render(chart, "off", "--set", "security.authorization.jwksUrl=").splitlines()
+        before = self.render(chart, "off").splitlines()
         self.assertEqual(apply_chart.apply(chart, ["partymanagementapi"], dry_run=True)[0], apply_chart.apply(chart, ["partymanagementapi"])[0])
         self.assertEqual(apply_chart.apply(chart, ["partymanagementapi"])[0], [], "second run")
 
-        after = self.render(chart, "off", "--set", "security.authorization.jwksUrl=").splitlines()
+        after = self.render(chart, "off").splitlines()
         self.assertEqual([b.strip() for a, b in zip(before, after, strict=True) if a != b], ["path: /healthz"] * 2, "the probes of the API and of the TMF672 API")
         for mode in ("off", "log", "enforce"):
-            run(HELM, "lint", str(chart), *KEYS, "--set", f"security.authorization.mode={mode}")
+            run(HELM, "lint", str(chart), "--set", f"security.authorization.mode={mode}")
         docs = [d for d in yaml.safe_load_all(self.render(chart, "enforce")) if d]
         self.assertFalse([d for d in docs if d["kind"] == "Job"])
+        self.assertNotRegex(self.render(chart, "enforce").lower(), "keycloak|realms|resource_access", "knows no product")
         # Kubernetes refuses a variable that ends up under volumeMounts. Helm does not notice it
         containers = [c for d in docs if d["kind"] == "Deployment" for c in d["spec"]["template"]["spec"]["containers"]]
         self.assertEqual({key for c in containers for mount in c.get("volumeMounts", []) for key in mount} - {"name", "mountPath", "readOnly"}, set())
@@ -196,8 +197,14 @@ class Chart(Base):
         roles = next(d for d in docs if d["kind"] == "Component")["spec"]["securityFunction"]["componentRole"]
         self.assertEqual([r["name"] for r in roles], ["canvasRole", "permissionsAdministrator"])
 
-        for more in (["--set", "permissionspec.enabled=false"], ["--set", "security.authorization.issuer="], ["--set", "security.authorization.mode=on"]):
+        for more in (["--set", "permissionspec.enabled=false"], ["--set", "security.authorization.mode=on"]):
             self.assertNotEqual(self.render(chart, "enforce", *more, ok=False).returncode, 0, more)
+
+    @unittest.skipUnless(HISTORY, "needs git history")
+    def test_refuses_the_older_client_template(self):
+        chart = self.checkout("charts/PartyManagement", commit=OLD_CLIENT) / "charts/PartyManagement"
+        with self.assertRaisesRegex(apply_chart.CannotApply, "older _component-client.tpl"):
+            apply_chart.apply(chart, ["partymanagementapi"])
 
     def test_refuses_a_name_that_is_not_there(self):
         chart = self.checkout("charts/PartyManagement") / "charts/PartyManagement"

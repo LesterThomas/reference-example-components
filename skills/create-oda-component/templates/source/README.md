@@ -38,7 +38,8 @@ Contains 15 shared utility files used by every Node.js API microservice. Copy al
 | `retrieveResource.js` | Standard single resource retrieval |
 | `writeResource.js` | Standard create, patch and delete, which publish the event |
 | `downstreamAPI.js` | Call downstream dependent APIs |
-| `componentClient.js` | Sign in as the component's own Keycloak client, and add the token to calls to other components. Every call to another component goes through its `request` |
+| `identityProvider.js` | Read the identity provider's settings from the ConfigMap that the Canvas provides. Nothing here knows which product it is |
+| `componentClient.js` | Sign in as the component's own client at the identity provider, and add the token to calls to other components. Every call to another component goes through its `request` |
 | `writer.js` | Response writing helpers |
 
 ### `index.html_replacement` — Copy Verbatim

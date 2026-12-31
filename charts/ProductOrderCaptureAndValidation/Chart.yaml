@@ -4,7 +4,8 @@ description: A reference example TMFC002-ProductOrderCaptureAndValidation ODA Co
 
 type: application
 
-version: 0.3.2
+version: 0.4.0
+# version: 0.4.0 - Works with any OpenID Connect provider. The Canvas describes the provider in a ConfigMap, so the chart needs no settings for it (productorderingapi 1.0.4, permissionspecapi 1.0.5)
 # version: 0.3.2 - A user can only order the offerings that the Product Catalog lets that user retrieve (productorderingapi 1.0.3)
 # version: 0.3.1 - The owner of an order is the organization of the user who places it (productorderingapi 1.0.2). That image is only pulled if the node does not have it
 # version: 0.3.0 - Role-based access to the TMF622 and TMF672 APIs (security.authorization, off by default; productorderingapi 1.0.1, permissionspecapi 1.0.4)

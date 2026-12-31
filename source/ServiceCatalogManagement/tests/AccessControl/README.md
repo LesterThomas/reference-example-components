@@ -66,7 +66,7 @@ node access-test.mjs cleanup
 |---|---|---|
 | `KEYCLOAK_REALM` | `odari` | The realm that the component trusts |
 | `KEYCLOAK_ADMIN` | `admin` | An administrator in the `master` realm |
-| `AUTHORIZATION_CLIENT_ID` | `COMPONENT_NAME` | The chart's `clientId`, if you set one |
+| `AUTHORIZATION_CLIENT_ID` | `COMPONENT_NAME` | The Keycloak client of the component, if it has another name |
 | `ADMINISTRATOR_ROLE` | `permissionsAdministrator` | The chart's `administratorRole` |
 | `CATALOG_URL`, `QUALITY_URL`, `ROLES_URL` | from `BASE_URL` | The addresses of the TMF633, TMF657 and TMF672 APIs, if they are not behind one gateway |
 

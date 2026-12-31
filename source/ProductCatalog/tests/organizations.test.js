@@ -84,6 +84,7 @@ async function start(name) {
       PORT: String(port), COMPONENT_NAME: COMPONENT, NO_PROXY: '127.0.0.1', OTL_EXPORTER_TRACE_PROTO_ENABLED: 'false',
       MONGODB_HOST: mongoHost, MONGODB_PORT: mongoPort, MONGODB_DATABASE: database,
       AUTHORIZATION_MODE: 'enforce', AUTHORIZATION_ISSUER: ISSUER, AUTHORIZATION_JWKS_URL: supportUrl + '/certs',
+      AUTHORIZATION_ROLES_CLAIM: `resource_access.${COMPONENT}.roles`,
       AUTHORIZATION_PERMISSIONS_URL: supportUrl + '/permissionSpecificationSet',
       COMPONENT_CLIENT_TOKEN_URL: supportUrl + '/token', COMPONENT_CLIENT_DIR: secretDir
     })
