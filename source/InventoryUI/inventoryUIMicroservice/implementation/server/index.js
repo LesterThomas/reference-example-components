@@ -5,6 +5,7 @@ import config from '../ui.config.json' with { type: 'json' };
 import { createAuth } from './auth.js';
 import { createDiscovery, fixedConnection } from './dependencies.js';
 import { createHandler } from './handler.js';
+import { createIdentityProvider } from './identityProvider.js';
 import { reportState, serveMetrics } from './metrics.js';
 import { modelOf } from './model.js';
 import { startTracing } from './tracing.js';
@@ -32,14 +33,24 @@ let auth;
 if (issuer) {
   if (!process.env.PUBLIC_URL) throw new Error('PUBLIC_URL is required when OIDC_ISSUER is set');
   auth = createAuth({
-    issuer,
-    internalUrl: process.env.OIDC_INTERNAL_URL,
+    provider: createIdentityProvider({
+      issuer,
+      internalUrl: process.env.OIDC_INTERNAL_URL,
+      endpoints: {
+        authorization: process.env.OIDC_AUTHORIZATION_ENDPOINT,
+        token: process.env.OIDC_TOKEN_ENDPOINT,
+        endSession: process.env.OIDC_END_SESSION_ENDPOINT,
+      },
+      rolesClaim: process.env.ROLES_CLAIM,
+      settingsDir: process.env.IDENTITY_DIR || '/var/run/config/identity',
+    }),
+    scope: process.env.OIDC_SCOPE,
+    prompt: process.env.OIDC_PROMPT,
     clientId: process.env.OIDC_CLIENT_ID || config.component,
     clientSecret: process.env.OIDC_CLIENT_SECRET,
     publicUrl: process.env.PUBLIC_URL,
     prefix: basePath.replace(/^\/*|\/*$/g, '').replace(/^(?=.)/, '/'),
     requiredRole: process.env.REQUIRED_ROLE,
-    ownClientId: componentName,
     cookieName: config.component,
     model,
     connection,

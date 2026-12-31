@@ -45,40 +45,40 @@ const TOPICS = [
   {
     id: 'authentication', group: 'Authentication', title: 'How authentication works',
     text: [
-      'Authentication is how a component knows who is calling it. You prove who you are to Keycloak, which gives this interface an access token for you. A component that checks tokens returns only what your roles allow.',
+      'Authentication is how a component knows who is calling it. You prove who you are to an identity provider, which gives this interface an access token for you. A component that checks tokens returns only what your roles allow.',
       'The access token never reaches your browser. Four parties take part:',
     ],
     points: [
       ['Your browser', 'Shows the pages. It holds a cookie that identifies your session, and nothing that a component would accept.'],
       ['This interface', 'Its server signs you in, keeps your tokens in memory, and adds your access token to each call to a component.'],
-      ['Keycloak', 'The identity system. It holds the accounts and the roles that each person has, checks passwords and issues tokens.'],
+      ['Identity provider', 'The system that people sign in to, such as Keycloak or Microsoft Entra ID. It holds the accounts and the roles that each person has, checks passwords and issues tokens.'],
       ['The component', 'If it checks tokens, it does so itself, without relying on this interface. It then looks up what the roles in the token may do.'],
     ],
     diagram: {
       src: './authentication-diagram.svg', width: 736, height: 1022,
-      alt: 'Sequence diagram in three parts, between your browser, this interface, Keycloak and the component. The numbered steps under Signing in, How each call is checked and Staying signed in describe it in words.',
+      alt: 'Sequence diagram in three parts, between your browser, this interface, the identity provider and the component. The numbered steps under Signing in, How each call is checked and Staying signed in describe it in words.',
       caption: 'The steps have the same numbers in the topics below. Dashed lines are answers.',
     },
     see: ['authenticationSetup'],
   },
   {
     id: 'signingIn', group: 'Authentication', title: 'Signing in',
-    text: ['The interface uses the OpenID Connect authorization code flow with PKCE, so your password goes only to Keycloak.'],
+    text: ['The interface uses the OpenID Connect authorization code flow with PKCE, so your password goes only to the identity provider.'],
     steps: {
       first: 1,
       list: [
         'You select **Sign in**.',
-        'The interface sends your browser to Keycloak, which asks for your password unless you are already signed in there. The interface keeps a random secret and sends along only its hash.',
-        'Keycloak sends your browser back with a code that works once and only for a short time.',
+        'The interface sends your browser to the identity provider, which asks for your password unless you are already signed in there. The interface keeps a random secret and sends along only its hash.',
+        'The identity provider sends your browser back with a code that works once and only for a short time.',
         'Your browser passes the code on to the interface.',
-        'The interface sends the code to Keycloak, with the secret from step 2. This proves that it started the sign-in, so a stolen code is useless.',
-        'Keycloak returns an access token for calling the components, a refresh token for getting new ones, and an ID token that says who you are. The interface keeps all three.',
+        'The interface sends the code to the identity provider, with the secret from step 2. This proves that it started the sign-in, so a stolen code is useless.',
+        'The identity provider returns an access token for calling the components, a refresh token for getting new ones, and an ID token that says who you are. The interface keeps all three.',
         'Your browser gets a cookie with a random session ID. Scripts on the page cannot read it.',
       ],
     },
     after: [
       'The interface can also require a role before it lets you in. That role opens the interface only.',
-      'On an ODA Canvas, Keycloak has two clients for this interface. You sign in through the one whose name ends in `-ui`. The other is the interface’s own identity. It holds the role that opens the interface, and connects the interface to the components, but the interface never uses it to call them for you.',
+      'On an ODA Canvas, the identity provider has two clients for this interface. You sign in through the one whose name ends in `-ui`. The other is the interface’s own identity. It holds the role that opens the interface, and connects the interface to the components, but the interface never uses it to call them for you.',
     ],
   },
   {
@@ -89,8 +89,8 @@ const TOPICS = [
       list: [
         'Your browser sends the request to the interface, with the cookie.',
         'The interface finds your session and passes the request to the component with your access token.',
-        'The component needs Keycloak’s public keys to check tokens. It fetches them when it does not have them, and keeps them for a while.',
-        'It checks that Keycloak signed the token, that the token is meant for this component and that it has not expired. It then looks up what your roles allow.',
+        'The component needs the identity provider’s public keys to check tokens. It fetches them when it does not have them, and keeps them for a while.',
+        'It checks that the identity provider signed the token, that the token is meant for this component and that it has not expired. It then looks up what your roles allow.',
         'It answers with only the resources that your roles cover.',
         'The interface passes the answer to your browser.',
       ],
@@ -100,7 +100,7 @@ const TOPICS = [
       'When a component refuses a call, the status says why:',
     ],
     outcomes: [
-      ['401', 'There is no token, or it is not valid or has expired. A component also answers this when you have no role in it, because Keycloak then leaves it out of your token. The interface shows that as having no permission.'],
+      ['401', 'There is no token, or it is not valid or has expired. A component also answers this when you have no role in it, because the identity provider can leave it out of your token. The interface shows that as having no permission.'],
       ['403', 'The token is good, but none of your roles allows this. The interface shows that as having no permission, and not as an error.'],
       ['404', 'The resource does not exist, or your roles do not cover it.'],
       ['503', 'The component could not read the keys or the permissions, so it refuses the call.'],
@@ -113,13 +113,13 @@ const TOPICS = [
     steps: {
       first: 14,
       list: [
-        'When you make a call with less than 30 seconds left on the access token, the interface first sends the refresh token to Keycloak. It does the same if a component refuses an expired token, and then repeats the call.',
-        'Keycloak returns new tokens, with any change to your roles.',
+        'When you make a call with less than 30 seconds left on the access token, the interface first sends the refresh token to the identity provider. It does the same if a component refuses an expired token, and then repeats the call.',
+        'The identity provider returns new tokens, with any change to your roles.',
       ],
     },
     after: [
-      'If Keycloak refuses, for example because you have been away for longer than the refresh token lasts, your session ends and you sign in again.',
-      '**Sign out** deletes the tokens from the interface and ends your session in Keycloak.',
+      'If the identity provider refuses, for example because you have been away for longer than the refresh token lasts, your session ends and you sign in again.',
+      '**Sign out** deletes the tokens from the interface and ends your session at the identity provider, if it supports that.',
     ],
     see: ['log'],
   },
@@ -127,7 +127,7 @@ const TOPICS = [
     id: 'authenticationSetup', group: 'Authentication', title: 'What has to be switched on',
     text: ['The components and this interface are installed separately, and each has its own setting.', ...accessText],
     points: [
-      ['Sign-in', 'On an ODA Canvas that supports the `ExposedUI` resource, the Canvas sets up sign-in for the interface and registers it in Keycloak. Elsewhere, sign-in is on when `signIn.issuer` is set. Without it nobody signs in, and there is no API log.'],
+      ['Sign-in', 'On an ODA Canvas that supports the `ExposedUI` resource, the Canvas sets up sign-in for the interface and registers it at the identity provider. Elsewhere, sign-in is on when `signIn.issuer` is set. Without it nobody signs in, and there is no API log.'],
     ],
   },
 
@@ -142,7 +142,7 @@ const TOPICS = [
   {
     id: 'log', group: 'This interface', title: 'API log',
     text: [
-      'Lists the calls that this interface makes for you to the components and to Keycloak, with the result of each. It shows how your sign-in token is issued, used, renewed and rejected. Point at the time left on the token to see what the token says about you.',
+      'Lists the calls that this interface makes for you to the components and to the identity provider, with the result of each. It shows how your sign-in token is issued, used, renewed and rejected. Point at the time left on the token to see what the token says about you.',
       'It is available when the interface is set up with sign-in. Open it from the menu, under your name.',
     ],
     see: ['authentication'],

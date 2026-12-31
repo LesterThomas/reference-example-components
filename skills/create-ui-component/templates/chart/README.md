@@ -23,9 +23,11 @@ helm install ui oda-components/__COMPONENT__ -n components \
   --set-string 'podAnnotations.traffic\.sidecar\.istio\.io/excludeOutboundPorts=8083'
 ```
 
-It needs a Keycloak client named `__COMPONENT__`, with the redirect address `https://localhost/ui-__COMPONENT__/ui/auth/callback` and the post logout redirect address `https://localhost/ui-__COMPONENT__/ui/`.
+It needs a client at the identity provider, named `__COMPONENT__`, with the redirect address `https://localhost/ui-__COMPONENT__/ui/auth/callback` and the post logout redirect address `https://localhost/ui-__COMPONENT__/ui/`.
 
 Without `signIn.issuer` there is no sign-in, so anyone who can reach the gateway can change the data. Set `gateway.enabled=false` in that case.
+
+The addresses above are those of the reference Canvas, which has Keycloak. [Any OpenID Connect provider](#identity-provider) works.
 
 Then connect the [dependent APIs](#dependent-apis), and open https://localhost/ui-__COMPONENT__/ui/.
 
@@ -48,13 +50,22 @@ The Canvas finds an API by the address of its specification. A component that de
 
 ## Who can use it
 
-People need the role `__ROLE__` on the interface's own Keycloak client, such as `ui-__COMPONENT__`. The Canvas creates the role, and you assign it to people or groups. It only opens the interface. Set `security.userRole` to an empty value to let in everyone who can sign in.
+People need the role `__ROLE__` on the interface's own client at the identity provider, such as `ui-__COMPONENT__`. The Canvas creates the role, and you assign it to people or groups. It only opens the interface. Set `security.userRole` to an empty value to let in everyone who can sign in.
 
-Someone without permission in one of the components can still open the interface. It leaves out what they may not see and says so, and does not show an error. This covers a `403`, and also the `401` that a component answers when someone has no role in it, because Keycloak then leaves it out of their token. An expired token still leads to signing in again.
+Someone without permission in one of the components can still open the interface. It leaves out what they may not see and says so, and does not show an error. This covers a `403`, and also the `401` that a component answers when someone has no role in it, because the identity provider can leave it out of their token. An expired token still leads to signing in again.
 
-By default, Keycloak puts all of a person's roles in their token, also those for other components. To limit that, turn off **Full scope allowed** in the client that people sign in with, such as `ui-__COMPONENT__-ui`, and add the roles of the components in the table above and `__ROLE__` to its scope. [The end-to-end demo](../../source/EndToEndDemo/README.md#which-components-a-token-is-for) has a script for it.
+A token can hold all of a person's roles, also those for other components. Keycloak does that by default. To limit it there, turn off **Full scope allowed** in the client that people sign in with, such as `ui-__COMPONENT__-ui`, and add the roles of the components in the table above and `__ROLE__` to its scope. [The end-to-end demo](../../source/EndToEndDemo/README.md#which-components-a-token-is-for) has a script for it.
 
 The Canvas deletes that client when you uninstall the interface. After installing it again, assign this role and the ones for the dependent APIs once more. An upgrade keeps them.
+
+## Identity provider
+
+The interface uses only what OpenID Connect and OAuth 2.0 standardize, so it works with any provider, such as Keycloak or Microsoft Entra ID. What differs between them comes from the Canvas:
+
+- **The addresses, and the client to sign in with:** from the Secret that belongs to the `ExposedUI`, or from the `signIn` values and the provider's discovery document.
+- **The claim that holds the roles:** from `roles_claim` in the ConfigMap `<component name>-identity`, which the Canvas's [Identity Config operator](https://github.com/tmforum-oda/oda-canvas/pull/768) writes. The interface looks for it in the ID token and in the access token. On a Canvas that does not write it, set `security.rolesClaim`. For Keycloak that is `resource_access.<component name>.roles`. **Until one of them is there, nobody can open the interface**, unless `security.userRole` is empty.
+
+Some providers need more in `signIn.scope`: `offline_access` to renew a sign-in, with `signIn.prompt=consent` if the provider follows OpenID Connect strictly there, or a scope for the components that the interface calls. It has not been tested with Entra ID itself, only with Keycloak and with a stand-in that follows the standards.
 
 ## Metrics and traces
 
@@ -68,7 +79,7 @@ The component declares its metrics as a management API at `/<component name>/met
 | `__COMPONENT___connected` | Gauge | `component` | 1 if the dependent APIs of that component are resolved |
 | `__COMPONENT___sessions` | Gauge | | People who are signed in |
 
-Each request from a browser starts a trace, which continues into Keycloak and the components with B3 headers. Traces go to `tracing.url`, and hold no tokens, ids or names. Set `tracing.enabled=false` on a Canvas without a collector.
+Each request from a browser starts a trace, which continues into the identity provider and the components with B3 headers. Traces go to `tracing.url`, and hold no tokens, ids or names. Set `tracing.enabled=false` on a Canvas without a collector.
 
 ## Without an ODA Canvas
 
@@ -87,22 +98,27 @@ Then open http://localhost:8080. The interface builds the addresses of the APIs 
 | `image` | `__IMAGE__` | Docker image |
 | `component.enabled` | `true` | Installs it as an ODA Component. The `components` values are only used without it |
 | `component.id`, `component.name` | `__ID__`, `__COMPONENT__` | Identity of the solution component |
-| `security.canvasSystemRole` | `canvasRole` | Keycloak role that the Canvas creates for its own use |
+| `security.canvasSystemRole` | `canvasRole` | Role that the Canvas creates for its own use |
 | `security.userRole` | `__ROLE__` | Role that people need to use the interface. Empty lets in everyone who can sign in |
+| `security.rolesClaim` | from the Canvas | Claim that holds the roles of the interface's own client, if the Canvas does not say |
+| `security.identityConfigMapName` | `<component name>-identity` | ConfigMap where the Canvas says it |
 | `metrics.port` | `4000` | Port of the metrics |
 | `tracing.enabled`, `tracing.url` | `true`, the collector of the Canvas observability stack | Where traces are sent, with OTLP over HTTP |
 | `canvas.infoUrl` | `http://info.canvas.svc.cluster.local` | Canvas information service, which has the addresses of the dependent APIs |
 | `canvas.localGatewayUrl` | `https://istio-ingress.istio-ingress.svc.cluster.local` | Used in place of `https://localhost` in those addresses, without checking the certificate |
 | `gateway.enabled` | `true` | Publishes the interface on the gateway |
 | `gateway.name`, `gateway.host` | `canvas/component-gateway`, `*` | Istio Gateway and host name of the VirtualService |
-| `exposedUI.enabled` | `true` | Uses the `ExposedUI` resource, if the Canvas has it, in place of that VirtualService and the `signIn` settings |
+| `exposedUI.enabled` | `true` | Uses the `ExposedUI` resource, if the Canvas has it, in place of that VirtualService and the other `signIn` settings |
 | `exposedUI.title` | `__TITLE__` | The name that people see, for example in a portal |
 __VALUES_TABLE__
-| `signIn.issuer` | empty | Keycloak realm as browsers reach it. Empty means no sign-in |
-| `signIn.internalUrl` | the issuer | Keycloak realm as the pod reaches it |
+| `signIn.issuer` | empty | Issuer of the identity provider, exactly as its tokens have it. Empty means no sign-in |
+| `signIn.internalUrl` | the issuer | The issuer at the address where the pod reaches it |
+| `signIn.endpoints.authorization`, `.token`, `.endSession` | from the discovery document | Addresses of the identity provider, if the ones in that document do not work from the pod. Set the first two together |
 | `signIn.publicUrl` | `https://localhost` | Where browsers reach the interface, without `basePath` |
-| `signIn.clientId` | `__COMPONENT__` | Keycloak client that people sign in with |
+| `signIn.clientId` | `__COMPONENT__` | Client that people sign in with |
 | `signIn.clientSecretName` | empty | Secret with the key `client-secret`, if that client is confidential |
+| `signIn.scope` | `openid profile` | What to ask for at sign-in. Also used with an `ExposedUI` |
+| `signIn.prompt` | empty | `consent` for a provider that only gives refresh tokens after asking the person. Also used with an `ExposedUI` |
 | `podAnnotations` | empty | Annotations on the pod |
 | `basePath` | `/<component name>/ui`, or the root without a Canvas | Path to serve the interface under |
 | `service.type`, `service.port` | `ClusterIP`, `8080` | Kubernetes Service |

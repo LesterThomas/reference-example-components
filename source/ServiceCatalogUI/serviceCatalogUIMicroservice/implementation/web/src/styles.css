@@ -297,7 +297,7 @@ dialog.about { width: min(72rem, calc(100vw - 2rem)); max-width: none; height: m
 .log-rows tr[data-no-permission] { background: var(--panel); }
 .log-rows tr[data-rejected] td:nth-child(4) strong { color: var(--danger); }
 .to { display: block; width: fit-content; max-width: clamp(8rem, 16vw, 20rem); overflow: hidden; text-overflow: ellipsis; padding: .0625rem .5rem; border-radius: 3px; background: #d8e6f5; color: #0b3f78; }
-.to[data-to='keycloak'] { background: #e7defa; color: #4b2391; }
+.to[data-to='identityProvider'] { background: #e7defa; color: #4b2391; }
 .call { display: flex; gap: .375rem; }
 /* Right to left puts the ellipsis at the start, so that the resource stays readable. */
 .url { max-width: clamp(12rem, 26vw, 44rem); overflow: hidden; text-overflow: ellipsis; direction: rtl; }

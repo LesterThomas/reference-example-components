@@ -8,13 +8,13 @@ import { describeClaim, describeHeader } from './tokenFields.js';
 const POLL_MS = 1500;
 const HOVER_MS = 300;
 const OPEN = 'svcatui.log';
-const FILTERS = [['all', 'All'], ['keycloak', 'Keycloak'], ['component', 'Component'], ['rejected', 'Rejected']];
+const FILTERS = [['all', 'All'], ['identityProvider', 'Identity provider'], ['component', 'Component'], ['rejected', 'Rejected']];
 // The resources whose API checks tokens.
 const CHECKED = NAVIGATION.filter(({ title }) => title !== 'Service levels').flatMap(({ types }) => types);
 
 const TIME = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
-/** Whether the panel is open. This survives the trip to Keycloak's sign-in page. */
+/** Whether the panel is open. This survives the trip to the identity provider's sign-in page. */
 export function useLogOpen() {
   const [open, setOpen] = useState(() => sessionStorage.getItem(OPEN) === 'yes');
   return [open, (value) => {
@@ -102,11 +102,11 @@ function TokenDetails({ number, decoded }) {
   );
 }
 
-/** Every call that the interface's server made to Keycloak and the component for this person. */
+/** Every call that the interface's server made to the identity provider and the component for this person. */
 export default function LogPanel({ onClose }) {
   const { log, failed, setLetExpire } = useLog();
   const { canRead } = useAccess();
-  const names = { keycloak: 'Keycloak', component: useConfig().data?.component || 'Component' };
+  const names = { identityProvider: 'Identity provider', component: useConfig().data?.component || 'Component' };
   const [filter, setFilter] = useState('all');
   const [cleared, setCleared] = useState(0);
   const list = useRef(null);

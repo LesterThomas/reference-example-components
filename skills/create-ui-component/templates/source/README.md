@@ -35,9 +35,9 @@ If you add or remove an API, change the dependent APIs in `charts/__NAME__/templ
 
 ## Sign-in
 
-Sign-in is on when `OIDC_ISSUER` is set. The server then runs the OpenID Connect authorization code flow with PKCE, and keeps the tokens in memory. The browser gets a random session id in an `HttpOnly` cookie. The server adds the person's token to each request, so every component in the table receives it.
+Sign-in is on when `OIDC_ISSUER` is set. The server then runs the OpenID Connect authorization code flow with PKCE, at any provider, and keeps the tokens in memory. The browser gets a random session id in an `HttpOnly` cookie. The server adds the person's token to each request, so every component in the table receives it.
 
-**Show API log**, under the signed-in person's name, lists the calls that the server made to Keycloak and the components for that person. It holds the newest 300 calls until sign-out, without tokens or request bodies.
+**Show API log**, under the signed-in person's name, lists the calls that the server made to the identity provider and the components for that person. It holds the newest 300 calls until sign-out, without tokens or request bodies.
 
 ## Known limits
 
@@ -53,12 +53,17 @@ Sign-in is on when `OIDC_ISSUER` is set. The server then runs the OpenID Connect
 | `UPSTREAMS` | empty | Without a Canvas: the components and the base URLs of their APIs, as JSON |
 | `COMPONENT_NAME` | empty | The interface's own component name. Required with `CANVAS_INFO_URL` |
 | `LOCAL_GATEWAY_URL` | empty | Used in place of `localhost` addresses from the Canvas, without checking the certificate |
-| `OIDC_ISSUER` | empty | Keycloak realm as browsers reach it. Empty means no sign-in |
-| `OIDC_INTERNAL_URL` | the issuer | Keycloak realm as the server reaches it |
-| `OIDC_CLIENT_ID` | `__COMPONENT__` | Keycloak client that people sign in with |
+| `OIDC_ISSUER` | empty | Issuer of the identity provider, exactly as its tokens have it. Empty means no sign-in |
+| `OIDC_INTERNAL_URL` | the issuer | The issuer at the address where the server reaches it |
+| `OIDC_AUTHORIZATION_ENDPOINT`, `OIDC_TOKEN_ENDPOINT`, `OIDC_END_SESSION_ENDPOINT` | from `<issuer>/.well-known/openid-configuration` | Addresses of the provider. Set the first two together |
+| `OIDC_CLIENT_ID` | `__COMPONENT__` | Client that people sign in with |
 | `OIDC_CLIENT_SECRET` | empty | Its secret, if it is confidential |
+| `OIDC_SCOPE` | `openid profile` | What to ask for at sign-in |
+| `OIDC_PROMPT` | empty | `consent` for a provider that only gives refresh tokens after asking the person |
 | `PUBLIC_URL` | required with sign-in | Where browsers reach the interface, without `BASE_PATH` |
-| `REQUIRED_ROLE` | empty | Role on the Keycloak client `COMPONENT_NAME` that people need to use the interface |
+| `REQUIRED_ROLE` | empty | Role that people need to use the interface |
+| `IDENTITY_DIR` | `/var/run/config/identity` | Directory with the identity settings of the Canvas. The file `roles_claim` names the claim that holds the roles, with dots for nested claims |
+| `ROLES_CLAIM` | the setting of the Canvas | Overrides that file |
 | `METRICS_PORT`, `METRICS_PATH` | none, `/metrics` | Where metrics are served. Without a port there are none |
 | `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | empty | Where traces are sent. Empty means no traces |
 | `BASE_PATH` | empty | Path the interface is served under |

@@ -8,13 +8,13 @@ import { describeClaim, describeHeader } from './tokenFields.js';
 const POLL_MS = 1500;
 const HOVER_MS = 300;
 const OPEN = 'log';
-const FILTERS = [['all', 'All'], ['keycloak', 'Keycloak'], ...COMPONENTS.map(({ key, title }) => [key, title]), ['rejected', 'Rejected']];
+const FILTERS = [['all', 'All'], ['identityProvider', 'Identity provider'], ...COMPONENTS.map(({ key, title }) => [key, title]), ['rejected', 'Rejected']];
 // The resources of components that check tokens. Without one, there is nothing to see when a token expires.
 const CHECKED = Object.keys(RESOURCES).filter((type) => COMPONENTS.find(({ key }) => key === RESOURCES[type].component).accessControl);
 
 const TIME = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
-/** Whether the panel is open. This survives the trip to Keycloak's sign-in page. */
+/** Whether the panel is open. This survives the trip to the identity provider's sign-in page. */
 export function useLogOpen() {
   const [open, setOpen] = useState(() => sessionStorage.getItem(OPEN) === 'yes');
   return [open, (value) => {
@@ -102,12 +102,12 @@ function TokenDetails({ number, decoded }) {
   );
 }
 
-/** Every call that the interface's server made to Keycloak and the components for this person. */
+/** Every call that the interface's server made to the identity provider and the components for this person. */
 export default function LogPanel({ onClose }) {
   const { log, failed, setLetExpire } = useLog();
   const { canRead } = useAccess();
   const connected = useConfig().data?.components || [];
-  const names = { keycloak: 'Keycloak', ...Object.fromEntries(COMPONENTS.map(({ key, title }) => [key, connected.find((c) => c.key === key)?.name || title])) };
+  const names = { identityProvider: 'Identity provider', ...Object.fromEntries(COMPONENTS.map(({ key, title }) => [key, connected.find((c) => c.key === key)?.name || title])) };
   const [filter, setFilter] = useState('all');
   const [cleared, setCleared] = useState(0);
   const list = useRef(null);

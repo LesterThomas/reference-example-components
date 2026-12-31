@@ -12,6 +12,8 @@ The full demo takes about 30 minutes. [Set it up](#set-up-the-demo) before you s
 
 ![The users, the interfaces, the components and Keycloak, and whose token each call has](diagrams/overview.svg)
 
+The components and interfaces work with any identity provider that follows OpenID Connect. This demo uses Keycloak, which the reference Canvas comes with. The scripts and the Postman collection create users and roles there, so they only work with Keycloak.
+
 There is also an Inventory interface (https://ui.localhost/iui-inventoryui/ui/). The demo does not need it, but it shows the products that Part 3 creates.
 
 ## Who is who
@@ -47,7 +49,7 @@ What happened (OpenID Connect, authorization code flow with PKCE):
 
 ### Look at the calls and the token
 
-Choose **Service catalogs** in the menu, then **Show API log**. The log lists every call that the interface made for this user: first two to Keycloak, and then the ones to the component.
+Choose **Service catalogs** in the menu, then **Show API log**. The log lists every call that the interface made for this user: first two to the identity provider, which is Keycloak here, and then the ones to the component.
 
 ![The API log of the Service Catalog interface](images/api-log.png)
 
@@ -55,7 +57,7 @@ Point at **Token 1 expires in …** to see what the token says.
 
 ![The header and the first claims of the token](images/api-log-token.png)
 
-Scroll down in it to `resource_access`, which has the roles.
+Scroll down in it to `resource_access`, which has the roles. This claim is particular to Keycloak. Another provider may use `roles`, for example, and the Canvas tells each component and interface which claim to read.
 
 ![The roles in the token](images/api-log-roles.png)
 
@@ -512,6 +514,7 @@ Folder 5 ends with what the component's own token is good for:
 
 - An ODA Canvas, with `kubectl` connected to it, and with:
   - the dependency operator that uses [Keycloak authorization](https://github.com/tmforum-oda/oda-canvas/tree/main/source/operators/TMFOP005-Dependency-Management/dependency-management-using-keycloak-authorization)
+  - the Identity Config operator from version 2.1.0, which tells components and interfaces about the identity provider ([pull request 768](https://github.com/tmforum-oda/oda-canvas/pull/768))
   - the credentials operator, which gives components their Keycloak secret
   - the ExposedUI operator, [TMFOP013](https://github.com/LesterThomas/TMFOP013-User-Interface-Exposure), which publishes the interfaces at `https://ui.localhost`
 - Keycloak at an address that both you and your browser can reach, such as `http://localhost:8083/auth`
@@ -565,7 +568,7 @@ The defaults are for a Canvas on `localhost`.
 | `KEYCLOAK_ADMIN` | `admin` | The Keycloak administrator |
 | `PASSWORD_FILE` | required by `setup.mjs` | File that new passwords are added to. Keep it outside the repository |
 | `KEYCLOAK_URL` | `http://localhost:8083/auth` | Address of Keycloak for browsers, which is also in the tokens as `iss` |
-| `KEYCLOAK_INTERNAL_URL` | `http://canvas-keycloak.canvas.svc.cluster.local:8083/auth` | Address of Keycloak inside the cluster |
+| `KEYCLOAK_INTERNAL_URL` | `http://canvas-keycloak.canvas.svc.cluster.local:8083/auth` | Address of Keycloak inside the cluster, for the charts that do not get it from the Canvas yet |
 | `KEYCLOAK_REALM` | `odari` | Realm of the Canvas |
 | `NAMESPACE` | `components` | Where the components are |
 | `BASE_URL` | `https://localhost` | Address of the Canvas's gateway |
@@ -597,6 +600,7 @@ When you finish, send folder **6. Clean up**. It removes the order, the product 
 | A user cannot open an interface after it was reinstalled | Run `connect.mjs` and `setup.mjs`. The Canvas creates the Keycloak client again, without the roles |
 | A component stays at `In-Progress-DepApi` in `kubectl get components -n components` | Run `connect.mjs`. It waits for an API that no role connects it to |
 | `401` in Postman after some minutes | The token has expired. Send folder 1 again |
+| An interface says that you may not use it, although you have its role | It does not know which claim has the roles. Check that the ConfigMap `<component name>-identity` has `roles_claim`, and look at the log of the interface |
 | `503` from a component | It cannot reach Keycloak for the keys, or cannot read its permission sets. Look at its log |
 | A user with a new role still has no permission in an interface | Run `setup.mjs`, which adds the role to the tokens of the interfaces, and sign out and in again |
 | A changed role or permission set has no effect | A permission set takes up to a minute. A role in Keycloak is in the next token, so sign out and in again |

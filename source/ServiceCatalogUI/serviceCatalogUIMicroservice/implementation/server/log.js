@@ -1,4 +1,4 @@
-// The calls that this server made to Keycloak and the component for one person, shown in the
+// The calls that this server made to the identity provider and the component for one person, shown in the
 // interface's log panel. Tokens, codes, passwords and request bodies are never recorded.
 const MAX_ENTRIES = 300;
 
@@ -39,7 +39,7 @@ export function createLog() {
 
     /**
      * @param {object} entry
-     * @param {'keycloak'|'component'} entry.to
+     * @param {'identityProvider'|'component'} entry.to
      * @param {string} entry.url - where the call went, from addressOf
      * @param {number} [entry.status] - the HTTP status
      * @param {string} [entry.result] - shown instead, when there is no status

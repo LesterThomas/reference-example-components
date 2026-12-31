@@ -1,6 +1,6 @@
 # Default values for productordercaptureui.
 
-image: lesterthomas/productordercaptureui:1.3.1
+image: lesterthomas/productordercaptureui:1.4.0
 
 # The interface is a solution component: an ODA Component that TM Forum has no specification for.
 component:
@@ -13,12 +13,17 @@ component:
   publicationDate: 2026-12-28T00:00:00.000Z
 
 security:
-  # The Keycloak role that the Canvas creates for its own use.
+  # The role that the Canvas creates for its own use.
   canvasSystemRole: canvasRole
   # The role that people need to use the interface, when sign-in is on. The Canvas creates it on the
-  # interface's own Keycloak client. What they may do depends on their roles in the components that check them.
+  # interface's own client at the identity provider. What they may do depends on their roles in the components that check them.
   # Empty lets everyone in who can sign in. It is not used if component.enabled is false.
   userRole: productOrderCaptureUIUser
+  # Which claim of a token holds the roles of that client. Dots lead into nested claims. Leave it empty: the Canvas's
+  # Identity Config operator says so in the ConfigMap below. Set it on a Canvas that does not write one.
+  rolesClaim: ""
+  # Defaults to <component name>-identity.
+  identityConfigMapName: ""
 
 canvas:
   # The Canvas information service (TMF638), which holds the addresses of the dependent APIs.
@@ -43,7 +48,7 @@ gateway:
   host: "*"
 
 # On a Canvas that has the ExposedUI resource, the Canvas publishes the interface and sets up its sign-in.
-# The VirtualService above and the "signIn" settings below are then not used.
+# The VirtualService above and the "signIn" settings below, except scope and prompt, are then not used.
 exposedUI:
   enabled: true
   # The name that people see, for example in a portal.
@@ -104,20 +109,31 @@ components:
         port: 8080
         path: /tmf-api/serviceInventory/v4
 
-# Sign-in with Keycloak. Without an issuer there is no sign-in. Turn it on together with the
+# Sign-in with any OpenID Connect provider. Without an issuer there is no sign-in. Turn it on together with the
 # access checks of the components that have them (security.authorization.mode=enforce).
 signIn:
-  # The realm as browsers reach it, for example http://localhost:8083/auth/realms/odari.
-  # It must be an issuer that the components accept.
+  # The issuer of the provider, exactly as its tokens have it, for example https://login.microsoftonline.com/<tenant>/v2.0
+  # or http://localhost:8083/auth/realms/odari. It must be an issuer that the components accept.
   issuer: ""
-  # The realm as this pod reaches it. Defaults to the issuer.
+  # The issuer at the address where this pod reaches it. Defaults to the issuer.
   internalUrl: ""
+  # By default these come from <issuer>/.well-known/openid-configuration. Set the first two together, if the addresses
+  # there do not work from this pod.
+  endpoints:
+    authorization: ""
+    token: ""
+    endSession: ""
   # Where browsers reach the interface, without the basePath.
   publicUrl: https://localhost
-  # The Keycloak client that people sign in with. Its redirect address is <publicUrl><basePath>/auth/callback.
+  # The client that people sign in with. Its redirect address is <publicUrl><basePath>/auth/callback.
   clientId: productordercaptureui
   # A Secret with the key client-secret, if that client is confidential. PKCE is always used.
   clientSecretName: ""
+  # What to ask for at sign-in. Some providers need offline_access here to renew the sign-in, and a scope of their own
+  # for each component that the interface calls.
+  scope: openid profile
+  # "consent" for a provider that only honours offline_access after asking the person, as OpenID Connect allows.
+  prompt: ""
 
 # Path the interface is served under, for example /productordercaptureui, for use behind a
 # gateway that does not rewrite paths. By default it is /<component name>/ui, or the root if
@@ -129,8 +145,8 @@ service:
   type: ClusterIP
   port: 8080
 
-# In an Istio mesh, a sidecar changes the host name that Keycloak puts in the tokens. Exclude
-# Keycloak's port with traffic.sidecar.istio.io/excludeOutboundPorts: "8083".
+# In an Istio mesh, a sidecar changes the host name in calls. Some providers put that name in their tokens, such as
+# Keycloak inside the cluster. Exclude its port with traffic.sidecar.istio.io/excludeOutboundPorts: "8083".
 podAnnotations: {}
 
 resources:

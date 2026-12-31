@@ -22,6 +22,8 @@ helm install scui oda-components/servicecatalogui -n components \
   --set-string 'podAnnotations.traffic\.sidecar\.istio\.io/excludeOutboundPorts=8083'
 ```
 
+The addresses above are those of the reference Canvas, which has Keycloak. [Any OpenID Connect provider](#identity-provider) works.
+
 On a Canvas with the [ExposedUI](#exposedui) resource, leave out the `signIn` settings. Then connect its [dependent APIs](#dependent-apis), and open https://localhost/scui-servicecatalogui/ui/.
 
 Without `signIn.issuer` there is no sign-in, so anyone who can reach the gateway can change the catalog and its roles. Set `gateway.enabled=false` in that case.
@@ -42,7 +44,7 @@ Any role connects the interface. It calls the APIs with the token of the person 
 
 ## ExposedUI
 
-`ExposedUI` is a proposed addition to the ODA Canvas, with an operator in [TMFOP013-User-Interface-Exposure](https://github.com/LesterThomas/TMFOP013-User-Interface-Exposure). On a Canvas that has it, this chart declares an `ExposedUI` named `<component name>-ui`, and the Canvas publishes the interface, creates its Keycloak client and gives it the client's secret. You don't create a client or set `signIn` values, and everything is removed with the release:
+`ExposedUI` is a proposed addition to the ODA Canvas, with an operator in [TMFOP013-User-Interface-Exposure](https://github.com/LesterThomas/TMFOP013-User-Interface-Exposure). On a Canvas that has it, this chart declares an `ExposedUI` named `<component name>-ui`, and the Canvas publishes the interface, creates its client at the identity provider and gives it the client's secret. You don't create a client or set `signIn` values, and everything is removed with the release:
 
 ```
 kubectl get exposeduis -n components
@@ -52,24 +54,33 @@ On other Canvases, or with `exposedUI.enabled=false`, the chart publishes the in
 
 ## Sign-in without ExposedUI
 
-People can sign in with Keycloak and see only what their role allows. In Keycloak it needs a client for the interface, with the redirect address `<publicUrl><basePath>/auth/callback` and the post logout redirect address `<publicUrl><basePath>/`. The [demo users script](../../source/EndToEndDemo/USERS.md#a-service-catalog-interface-without-the-canvass-sign-in) creates that client and some users.
+People can sign in with any OpenID Connect provider and see only what their role allows. The provider needs a client for the interface, with the redirect address `<publicUrl><basePath>/auth/callback` and the post logout redirect address `<publicUrl><basePath>/`. For Keycloak, the [demo users script](../../source/EndToEndDemo/USERS.md#a-service-catalog-interface-without-the-canvass-sign-in) creates that client and some users.
 
 - `signIn.issuer` must be the address that browsers use, and an issuer that the component accepts.
-- `podAnnotations` is for namespaces with Istio sidecars, which otherwise change the host name that Keycloak puts in the tokens.
+- `podAnnotations` is for namespaces with Istio sidecars, which otherwise change the host name in calls. Some providers put that name in their tokens, such as Keycloak inside the cluster.
 - Use an `https` `signIn.publicUrl` for anything other than `localhost`. The session cookie is then only sent over HTTPS.
 - Sessions are kept in memory, so a restart signs everyone out, and the interface runs as one replica.
 
-The interface can then also show an [API log](../../source/ServiceCatalogUI/README.md#api-log) of its calls to Keycloak and the component.
+The interface can then also show an [API log](../../source/ServiceCatalogUI/README.md#api-log) of its calls to the identity provider and the component.
 
 ### Who can use it
 
-People need the role `catalogUIUser` on the interface's own Keycloak client, such as `scui-servicecatalogui`. The Canvas creates the role, and you assign it to people or groups. It only opens the interface: what they may do there comes from their roles in the Service Catalog Management component. Set `security.userRole` to an empty value to let in everyone who can sign in.
+People need the role `catalogUIUser` on the interface's own client at the identity provider, such as `scui-servicecatalogui`. The Canvas creates the role, and you assign it to people or groups. It only opens the interface: what they may do there comes from their roles in the Service Catalog Management component. Set `security.userRole` to an empty value to let in everyone who can sign in.
 
-Someone without permission in the component sees that, and not an error. This covers a `403`, and also the `401` that a component answers when someone has no role in it, because Keycloak then leaves it out of their token. An expired token still leads to signing in again.
+Someone without permission in the component sees that, and not an error. This covers a `403`, and also the `401` that a component answers when someone has no role in it, because the identity provider can leave it out of their token. An expired token still leads to signing in again.
 
-By default, Keycloak puts all of a person's roles in their token, also those for other components. To limit that, turn off **Full scope allowed** in the client that people sign in with, such as `scui-servicecatalogui-ui`, and add the roles of the component and `catalogUIUser` to its scope. [The end-to-end demo](../../source/EndToEndDemo/README.md#which-components-a-token-is-for) has a script for it.
+A token can hold all of a person's roles, also those for other components. Keycloak does that by default. To limit it there, turn off **Full scope allowed** in the client that people sign in with, such as `scui-servicecatalogui-ui`, and add the roles of the component and `catalogUIUser` to its scope. [The end-to-end demo](../../source/EndToEndDemo/README.md#which-components-a-token-is-for) has a script for it.
 
 The role is checked at sign-in and each time that the token is renewed.
+
+## Identity provider
+
+The interface uses only what OpenID Connect and OAuth 2.0 standardize, so it works with any provider, such as Keycloak or Microsoft Entra ID. What differs between them comes from the Canvas:
+
+- **The addresses, and the client to sign in with:** from the Secret that belongs to the `ExposedUI`, or from the `signIn` values and the provider's discovery document.
+- **The claim that holds the roles:** from `roles_claim` in the ConfigMap `<component name>-identity`, which the Canvas's [Identity Config operator](https://github.com/tmforum-oda/oda-canvas/pull/768) writes. The interface looks for it in the ID token and in the access token. On a Canvas that does not write it, set `security.rolesClaim`. For Keycloak that is `resource_access.<component name>.roles`. **Until one of them is there, nobody can open the interface**, unless `security.userRole` is empty.
+
+Some providers need more in `signIn.scope`: `offline_access` to renew a sign-in, with `signIn.prompt=consent` if the provider follows OpenID Connect strictly there, or a scope for the components that the interface calls. It has not been tested with Entra ID itself, only with Keycloak and with a stand-in that follows the standards.
 
 ## Metrics and traces
 
@@ -85,11 +96,11 @@ The component declares its metrics as a management API at `/<component name>/met
 
 The usual Node.js process metrics are included. No label names a person or a resource. Like the metrics of the other reference components, the Canvas also publishes them on its gateway, without a sign-in.
 
-Each request from a browser starts a trace, which continues into Keycloak and the Service Catalog Management component with B3 headers. Traces go to the OpenTelemetry collector at `tracing.url`, and hold no tokens, ids or names. Set `tracing.enabled=false` on a Canvas without a collector.
+Each request from a browser starts a trace, which continues into the identity provider and the Service Catalog Management component with B3 headers. Traces go to the OpenTelemetry collector at `tracing.url`, and hold no tokens, ids or names. Set `tracing.enabled=false` on a Canvas without a collector.
 
 ## Uninstalling
 
-The Canvas deletes the component's Keycloak client with it, along with the role `catalogUIUser` and the role that connects its dependent APIs. After installing it again, assign both once more. An upgrade keeps them.
+The Canvas deletes the component's client at the identity provider with it, along with the role `catalogUIUser` and the role that connects its dependent APIs. After installing it again, assign both once more. An upgrade keeps them.
 
 ## Without an ODA Canvas
 
@@ -104,36 +115,41 @@ Then open http://localhost:8080. The interface builds the addresses of the APIs 
 
 ## Upgrading from chart 1.7.0 or earlier
 
-Those charts were not ODA Components. To keep an installation as it was, add `component.enabled=false`, `gateway.enabled=false` and the `signIn.publicUrl` that you use. To make it a component, remove the `catalog` values, and add the new redirect address to its Keycloak client.
+Those charts were not ODA Components. To keep an installation as it was, add `component.enabled=false`, `gateway.enabled=false` and the `signIn.publicUrl` that you use. To make it a component, remove the `catalog` values, and add the new redirect address to its client at the identity provider.
 
 ## Configuration
 
 | Variable Name | Default | Explanation |
 |---|---|---|
-| `image` | `lesterthomas/servicecatalogui:1.12.1` | Docker image |
+| `image` | `lesterthomas/servicecatalogui:1.13.0` | Docker image |
 | `component.enabled` | `true` | Installs it as an ODA Component. The `catalog` values are only used without it |
 | `component.id`, `component.name` | `SOL-ServiceCatalogUI`, `servicecatalogui` | Identity of the solution component |
-| `security.canvasSystemRole` | `canvasRole` | Keycloak role that the Canvas creates for its own use |
+| `security.canvasSystemRole` | `canvasRole` | Role that the Canvas creates for its own use |
 | `security.userRole` | `catalogUIUser` | Role that people need to use the interface. Empty lets in everyone who can sign in |
+| `security.rolesClaim` | from the Canvas | Claim that holds the roles of the interface's own client, if the Canvas does not say |
+| `security.identityConfigMapName` | `<component name>-identity` | ConfigMap where the Canvas says it |
 | `metrics.port` | `4000` | Port of the metrics |
 | `tracing.enabled`, `tracing.url` | `true`, the collector of the Canvas observability stack | Where traces are sent, with OTLP over HTTP |
 | `canvas.infoUrl` | `http://info.canvas.svc.cluster.local` | Canvas information service, which has the addresses of the dependent APIs |
 | `canvas.localGatewayUrl` | `https://istio-ingress.istio-ingress.svc.cluster.local` | Used in place of `https://localhost` in those addresses, without checking the certificate |
 | `gateway.enabled` | `true` | Publishes the interface with an Istio VirtualService |
 | `gateway.name`, `gateway.host` | `canvas/component-gateway`, `*` | Istio Gateway and host name of that VirtualService |
-| `exposedUI.enabled` | `true` | Uses the `ExposedUI` resource, if the Canvas has it, in place of that VirtualService and the `signIn` settings |
+| `exposedUI.enabled` | `true` | Uses the `ExposedUI` resource, if the Canvas has it, in place of that VirtualService and the other `signIn` settings |
 | `exposedUI.title` | `Service Catalog` | The name that people see, for example in a portal |
 | `catalog.releaseName` | `r1` | Helm release name of the component |
 | `catalog.componentName` | `<releaseName>-servicecatalogmanagement` | Name of the component |
 | `catalog.urls.serviceCatalog` | built from the names | Base URL of the TMF633 API |
 | `catalog.urls.serviceQuality` | built from the names | Base URL of the TMF657 API |
 | `catalog.urls.permissions` | built from the names | Base URL of the TMF672 API |
-| `signIn.issuer` | empty | Keycloak realm as browsers reach it. Empty means no sign-in |
-| `signIn.internalUrl` | the issuer | Keycloak realm as the pod reaches it |
+| `signIn.issuer` | empty | Issuer of the identity provider, exactly as its tokens have it. Empty means no sign-in |
+| `signIn.internalUrl` | the issuer | The issuer at the address where the pod reaches it |
+| `signIn.endpoints.authorization`, `.token`, `.endSession` | from the discovery document | Addresses of the identity provider, if the ones in that document do not work from the pod. Set the first two together |
 | `signIn.publicUrl` | `https://localhost` | Where browsers reach the interface, without `basePath` |
-| `signIn.clientId` | `service-catalog-ui` | Keycloak client that people sign in with |
+| `signIn.clientId` | `service-catalog-ui` | Client that people sign in with |
 | `signIn.clientSecretName` | empty | Secret with the key `client-secret`, if that client is confidential |
-| `signIn.componentClientId` | the component's name | Keycloak client that holds the component's roles |
+| `signIn.scope` | `openid profile` | What to ask for at sign-in. Also used with an `ExposedUI` |
+| `signIn.prompt` | empty | `consent` for a provider that only gives refresh tokens after asking the person. Also used with an `ExposedUI` |
+| `signIn.componentClientId` | the component's name | What the component's tokens have as their audience |
 | `podAnnotations` | empty | Annotations on the pod |
 | `basePath` | `/<component name>/ui`, or the root without a Canvas | Path to serve the interface under |
 | `service.type` | `ClusterIP` | Kubernetes Service type |
