@@ -99,7 +99,8 @@ export const users = [
     interfaces: ['servicecatalogui']
   },
   {
-    // Not for demos: loads the sample data. One that already exists keeps the roles that it has.
+    // Not for demos: loads the sample data. One that already exists keeps the roles that it has in a component,
+    // and gets these only where it has none.
     username: LOADER, firstName: 'Catalog', lastName: 'Administrator', organization: EVERYONE, administrator: true, keep: true,
     description: 'Loads the sample data of every organization',
     // Orders belong to the organization of the user who places them, so the users in ORDERED_BY place those
