@@ -598,6 +598,7 @@ When you finish, send folder **6. Clean up**. It removes the order, the product 
 | What you see | What to do |
 |---|---|
 | A user cannot open an interface after it was reinstalled | Run `connect.mjs` and `setup.mjs`. The Canvas creates the Keycloak client again, without the roles |
+| `load-data.mjs` has no permission after a component was reinstalled | Run `connect.mjs` and `setup.mjs`. The Canvas creates the Keycloak client again, without the roles |
 | A component stays at `In-Progress-DepApi` in `kubectl get components -n components` | Run `connect.mjs`. It waits for an API that no role connects it to |
 | `401` in Postman after some minutes | The token has expired. Send folder 1 again |
 | An interface says that you may not use it, although you have its role | It does not know which claim has the roles. Check that the ConfigMap `<component name>-identity` has `roles_claim`, and look at the log of the interface |

@@ -52,8 +52,11 @@ export async function giveRoles(kc, userId, client, names) {
   if (mappings.length) await kc('POST', `/users/${userId}/role-mappings/clients/${client.id}`, mappings);
 }
 
-/** Gives the function a token with the roles that rolesIn names for each component, from a client that exists only for that long. */
-export async function withToken(kc, rolesIn, action) {
+/** The roles that a user has in one client. */
+export const rolesIn = (kc, userId, client) => kc('GET', `/users/${userId}/role-mappings/clients/${client.id}`);
+
+/** Gives the function a token with the roles that rolesFor names for each component, from a client that exists only for that long. */
+export async function withToken(kc, rolesFor, action) {
   const clientId = `demo-users-${crypto.randomUUID()}`;
   const secret = crypto.randomBytes(32).toString('base64url');
   await kc('POST', '/clients', { clientId, secret, publicClient: false, serviceAccountsEnabled: true, standardFlowEnabled: false });
@@ -62,7 +65,7 @@ export async function withToken(kc, rolesIn, action) {
     const { id } = await kc('GET', `/clients/${client.id}/service-account-user`);
     for (const { name } of components) {
       const component = await clientOf(kc, name);
-      await giveRoles(kc, id, component, await rolesIn(component));
+      await giveRoles(kc, id, component, await rolesFor(component));
     }
     const { access_token: token } = await must(200, 'POST', `${KEYCLOAK_URL}/realms/${REALM}/protocol/openid-connect/token`, {
       form: { grant_type: 'client_credentials', client_id: clientId, client_secret: secret }
@@ -76,7 +79,7 @@ export async function withToken(kc, rolesIn, action) {
 /** Gives the function a token with the roles that the user has now. It needs no password. */
 export async function asUser(kc, username, action) {
   const { id } = await only(kc, `/users?exact=true&username=${username}`, `user ${username}. Run setup.mjs first`);
-  return withToken(kc, async ({ id: client }) => (await kc('GET', `/users/${id}/role-mappings/clients/${client}`)).map(role => role.name), action);
+  return withToken(kc, async client => (await rolesIn(kc, id, client)).map(role => role.name), action);
 }
 
 /** Runs a program, and gives what it wrote. */
@@ -110,11 +113,12 @@ export async function complete(names) {
   }, 10);
 }
 
-/** Creates permission sets in a component, or puts them back as they should be. */
-export async function storeSets({ sets }, wanted, token) {
+/** Creates permission sets in a component, and puts those that exist back as they should be, unless change is false. */
+export async function storeSets({ sets }, wanted, token, { change = true } = {}) {
   const existing = await must(200, 'GET', sets, { token });
   for (const set of wanted) {
     const stored = existing.find(each => each.name === set.name);
+    if (stored && !change) continue;
     const { description, permissionSpecification } = set;
     if (stored) await must(200, 'PATCH', `${sets}/${stored.id}`, { token, body: { '@type': set['@type'], description, permissionSpecification } });
     else await must(201, 'POST', sets, { token, body: set });
