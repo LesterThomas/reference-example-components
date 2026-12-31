@@ -47,6 +47,11 @@ A user interface is a solution component: an ODA Component that TM Forum has no 
 | Product Catalog UI, for TMFC001 Product Catalog, with a read-only view of TMFC006 Service Catalog Management | `productcatalogui` | [charts/ProductCatalogUI](charts/ProductCatalogUI/) | [source/ProductCatalogUI](source/ProductCatalogUI/) |
 | Product ordering UI, for TMFC002 Product Order Capture and Validation, with a read-only view of TMFC001 Product Catalog, TMFC005 Product Inventory, TMFC006 Service Catalog Management and TMFC008 Service Inventory | `productordercaptureui` | [charts/ProductOrderCaptureUI](charts/ProductOrderCaptureUI/) | [source/ProductOrderCaptureUI](source/ProductOrderCaptureUI/) |
 
+
+## End-to-end demo
+
+[`source/EndToEndDemo`](source/EndToEndDemo/README.md) installs these components and interfaces on an ODA Canvas with sample data and [users with different jobs](source/EndToEndDemo/USERS.md). Its README is a guide for showing how sign-in, tokens and roles control what each user can see and do, in the interfaces and in Postman.
+
 ## Optional Features
 
 ### TMF620 v4 and v5 in the Product Catalog

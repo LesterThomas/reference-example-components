@@ -1,0 +1,22 @@
+sequenceDiagram
+  actor U as User
+  participant UI as Product Catalog interface
+  participant PC as Product Catalog Management
+  participant SC as Service Catalog Management
+  U->>UI: Open the map
+  par The user's token goes to both
+    UI->>PC: GET / (entry point)
+    PC-->>UI: List and retrieve
+  and
+    UI->>SC: GET / (entry point)
+    alt vodafone-sales-agent
+      SC-->>UI: 401, the token is not for this component
+      Note over UI: No permission there, so it<br/>leaves out the Service Catalog
+    else vodafone-operations
+      SC-->>UI: List and retrieve
+      UI->>SC: GET /serviceSpecification
+      SC-->>UI: The specifications of Vodafone
+    end
+  end
+  UI->>PC: GET /productSpecification
+  PC-->>UI: The specifications of Vodafone

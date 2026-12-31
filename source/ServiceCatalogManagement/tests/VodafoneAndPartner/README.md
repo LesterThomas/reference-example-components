@@ -1,6 +1,6 @@
 # Vodafone and Partner Test Data — Service Catalog Management
 
-Sample data for a **Service Catalog Management** component.
+Sample data for a **Service Catalog Management** component, to look at with the [demo users](../../../EndToEndDemo/USERS.md).
 
 | File | Purpose |
 |------|---------|
@@ -127,3 +127,7 @@ In Postman, import the collection, set its `baseUrl` variable and run every requ
 Both collections need the token of a role with `ReadWrite` on the four catalog resources and the two service level resources for all organizations (`*`). Set it as the collection variable `accessToken` in Postman, or pass `--env-var accessToken=<token>` to Newman. The [access control test data](../AccessControl/README.md) has such a role and user, `access-test-catalog-admin`.
 
 That test data also has the cases that these catalogs do not: a specification that both organizations offer, a reference from one organization to the other, and a catalog without an owner.
+
+## Accounts for the user interface
+
+The [demo users](../../../EndToEndDemo/USERS.md) match this data. `vodafone-service-designer` and `partner-service-manager` each change the catalog of their own organization, and `catalog-administrator` can load this data. The same script can create the client that the [Service Catalog UI](../../../ServiceCatalogUI/README.md#sign-in) signs in with.

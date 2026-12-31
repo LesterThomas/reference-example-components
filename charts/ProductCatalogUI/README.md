@@ -55,7 +55,7 @@ People need the role `productCatalogUIUser` on the interface's own client at the
 
 Someone without permission in one of the components can still open the interface. It leaves out what they may not see and says so, and does not show an error. This covers a `403`, and also the `401` that a component answers when someone has no role in it, because the identity provider can leave it out of their token. An expired token still leads to signing in again.
 
-A token can hold all of a person's roles, also those for other components. Keycloak does that by default. To limit it there, turn off **Full scope allowed** in the client that people sign in with, such as `ui-productcatalogui-ui`, and add the roles of the components in the table above and `productCatalogUIUser` to its scope.
+A token can hold all of a person's roles, also those for other components. Keycloak does that by default. To limit it there, turn off **Full scope allowed** in the client that people sign in with, such as `ui-productcatalogui-ui`, and add the roles of the components in the table above and `productCatalogUIUser` to its scope. [The end-to-end demo](../../source/EndToEndDemo/README.md#which-components-a-token-is-for) has a script for it.
 
 The Canvas deletes that client when you uninstall the interface. After installing it again, assign this role and the ones for the dependent APIs once more. An upgrade keeps them.
 

@@ -1,0 +1,21 @@
+sequenceDiagram
+  actor U as User
+  participant B as Browser
+  participant UI as Service Catalog interface<br/>(server)
+  participant K as Keycloak
+  participant C as Service Catalog Management
+  U->>B: Sign in
+  B->>UI: GET /auth/login
+  UI-->>B: Redirect to Keycloak
+  B->>K: Sign-in page
+  U->>K: User name and password
+  K-->>B: Redirect with a one-time code
+  B->>UI: GET /auth/callback?code=…
+  UI->>K: Code and client secret
+  K-->>UI: Access token (5 min) and refresh token
+  UI-->>B: Session cookie
+  Note over B,UI: The tokens stay on the server.<br/>The browser only has a cookie
+  B->>UI: Open the catalog
+  UI->>C: GET /serviceCatalog<br/>Authorization: Bearer (access token)
+  C-->>UI: The catalogs that the roles allow
+  UI-->>B: The catalogs

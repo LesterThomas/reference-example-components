@@ -52,7 +52,7 @@ helm upgrade <release name> oda-components/serviceinventory -n components \
 ```
 
 1. Give each service an owner: a `relatedParty` with the role `Owner` and the `@referredType` `Organization`. Until then, only a role for all organizations sees it.
-2. Create a permission set for each role in the component's TMF672 API, limited by `organizationId`. While the mode is not `enforce`, this needs no token. The [source README](../../source/ServiceInventory/README.md#role-based-access) has the format and the rules.
+2. Create a permission set for each role in the component's TMF672 API, limited by `organizationId`. While the mode is not `enforce`, this needs no token. The [source README](../../source/ServiceInventory/README.md#role-based-access) has the format and the rules, and the [demo users](../../source/EndToEndDemo/USERS.md) come with sample sets.
 3. If callers already use the API, install with `mode=log` first. The APIs then write what they would refuse to their logs, and refuse nothing.
 4. Change to `mode=enforce`.
 5. In the identity provider, give the role `permissionsAdministrator` on the component's client to whoever manages the permission sets. If the component was already installed, add the role to the client yourself first: the Canvas's component operator does not pass on roles that an upgrade adds.

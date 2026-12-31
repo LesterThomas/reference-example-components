@@ -54,7 +54,7 @@ On other Canvases, or with `exposedUI.enabled=false`, the chart publishes the in
 
 ## Sign-in without ExposedUI
 
-People can sign in with any OpenID Connect provider and see only what their role allows. The provider needs a client for the interface, with the redirect address `<publicUrl><basePath>/auth/callback` and the post logout redirect address `<publicUrl><basePath>/`.
+People can sign in with any OpenID Connect provider and see only what their role allows. The provider needs a client for the interface, with the redirect address `<publicUrl><basePath>/auth/callback` and the post logout redirect address `<publicUrl><basePath>/`. For Keycloak, the [demo users script](../../source/EndToEndDemo/USERS.md#a-service-catalog-interface-without-the-canvass-sign-in) creates that client and some users.
 
 - `signIn.issuer` must be the address that browsers use, and an issuer that the component accepts.
 - `podAnnotations` is for namespaces with Istio sidecars, which otherwise change the host name in calls. Some providers put that name in their tokens, such as Keycloak inside the cluster.
@@ -69,7 +69,7 @@ People need the role `catalogUIUser` on the interface's own client at the identi
 
 Someone without permission in the component sees that, and not an error. This covers a `403`, and also the `401` that a component answers when someone has no role in it, because the identity provider can leave it out of their token. An expired token still leads to signing in again.
 
-A token can hold all of a person's roles, also those for other components. Keycloak does that by default. To limit it there, turn off **Full scope allowed** in the client that people sign in with, such as `scui-servicecatalogui-ui`, and add the roles of the component and `catalogUIUser` to its scope.
+A token can hold all of a person's roles, also those for other components. Keycloak does that by default. To limit it there, turn off **Full scope allowed** in the client that people sign in with, such as `scui-servicecatalogui-ui`, and add the roles of the component and `catalogUIUser` to its scope. [The end-to-end demo](../../source/EndToEndDemo/README.md#which-components-a-token-is-for) has a script for it.
 
 The role is checked at sign-in and each time that the token is renewed.
 

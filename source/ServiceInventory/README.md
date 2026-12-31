@@ -122,6 +122,8 @@ The Service Inventory API can check every request against the roles in the calle
 cd tests && npm run install:services && npm test
 ```
 
+The [demo users](../EndToEndDemo/USERS.md) come with a check of a running installation.
+
 ## Building Docker images
 
 The images are published to the `tmforumodacanvas` Docker Hub organization by the

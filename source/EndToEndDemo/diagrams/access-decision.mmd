@@ -1,0 +1,11 @@
+flowchart TD
+  call[API call] --> token{Is there a token?}
+  token -->|no| e401[401 Unauthorized]
+  token -->|yes| valid{Signed by Keycloak, not expired,<br/>right issuer, meant for this component?}
+  valid -->|no| e401
+  valid -->|yes| roles[Take the roles for this component<br/>from resource_access]
+  roles --> allowed{Does a permission set of these roles<br/>allow this action on this resource?}
+  allowed -->|no| e403[403 Forbidden]
+  allowed -->|yes| scope{For which organizations?}
+  scope -->|a list| filtered[Return only the records<br/>whose owner is one of them]
+  scope -->|one record of another organization| e404[404 Not Found<br/>as if it did not exist]
